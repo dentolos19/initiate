@@ -60,13 +60,6 @@ export const Queues = Effect.gen(function* () {
   };
 });
 
-/**
- * RealtimeKit apps can be neither renamed nor deleted, so every deployed stage shares the one named after the
- * Worker, and destroying a stage only forgets it. Local development has no RealtimeKit emulation and reads the app
- * from its secrets instead, so it never needs Cloudflare credentials.
- */
-export const Calls = Cloudflare.RealtimeKit.App("Calls", { name: workerName });
-
 export const App = Cloudflare.Website.Vite(
   "App",
   Effect.gen(function* () {
@@ -75,7 +68,6 @@ export const App = Cloudflare.Website.Vite(
     const queues = yield* Queues;
     const production = stage === productionStage;
     const development = process.env.ALCHEMY_DEV === "true";
-    const calls = development ? undefined : yield* Calls;
     return {
       // A new Worker that replaced the `initiate` Worker deployed before Alchemy. Keep this name unused by any other
       // live Worker, since the stack's adopt policy would take it over. See decision 0002.
@@ -94,8 +86,12 @@ export const App = Cloudflare.Website.Vite(
       env: {
         BETTER_AUTH_SECRET: secret("BETTER_AUTH_SECRET"),
         BETTER_AUTH_URL: secret("BETTER_AUTH_URL"),
-        // The app's own Cloudflare API token, never the deployment token. See decision 0003.
-        CLOUDFLARE_APP_TOKEN: calls ? secret("CLOUDFLARE_APP_TOKEN") : optional("CLOUDFLARE_APP_TOKEN"),
+        // Calls: the app's own Cloudflare API token, never the deployment token, and the `initiate` RealtimeKit app,
+        // all read from secrets. Deployed stages fail to plan without them; local development runs without them and
+        // only calls fail. The shell's `CLOUDFLARE_ACCOUNT_ID` comes first and is the same account. See decision 0003.
+        CLOUDFLARE_APP_TOKEN: development ? optional("CLOUDFLARE_APP_TOKEN") : secret("CLOUDFLARE_APP_TOKEN"),
+        CLOUDFLARE_ACCOUNT_ID: development ? optional("CLOUDFLARE_ACCOUNT_ID") : secret("CLOUDFLARE_ACCOUNT_ID"),
+        REALTIMEKIT_APP_ID: development ? optional("REALTIMEKIT_APP_ID") : secret("REALTIMEKIT_APP_ID"),
         EMAIL_FROM_ADDRESS: secret("EMAIL_FROM_ADDRESS"),
         EMAIL_FROM_NAME: secret("EMAIL_FROM_NAME"),
         OPENROUTER_API_KEY: secret("OPENROUTER_API_KEY"),
@@ -105,8 +101,6 @@ export const App = Cloudflare.Website.Vite(
         OPENROUTER_REFERER: secret("OPENROUTER_REFERER"),
         OPENROUTER_TITLE: secret("OPENROUTER_TITLE"),
 
-        CLOUDFLARE_ACCOUNT_ID: calls ? calls.accountId : optional("CLOUDFLARE_ACCOUNT_ID"),
-        REALTIMEKIT_APP_ID: calls ? calls.appId : optional("REALTIMEKIT_APP_ID"),
         DB: yield* Database,
         BUCKET: yield* Bucket,
         VECTORIZE: yield* SearchIndex,

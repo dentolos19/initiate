@@ -1,6 +1,6 @@
 # 0003. Give the App Its Own Cloudflare Token
 
-- Status: Accepted
+- Status: Superseded in part by 0005
 - Date: 2026-12-20
 
 ## Context

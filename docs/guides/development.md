@@ -9,7 +9,7 @@ This guide covers what goes beyond the [README Setup](../../README.md#setup): th
 - D1 applies every migration in `migrations/` when `just start` begins. Delete `.alchemy/` to start again with an empty database.
 - Vectorize has no local emulation, so the first `just start` creates the stage's own index in Cloudflare, such as `initiate-search-dev-dennise`, and needs `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the shell. Production's index is never touched. Delete the index from the dashboard when it is no longer needed.
 - Email sent through the `EMAIL` binding is stored as `.eml` files under `.alchemy/local/email` instead of being delivered.
-- Calls need `CLOUDFLARE_APP_TOKEN`, `REALTIMEKIT_APP_ID`, and `CLOUDFLARE_ACCOUNT_ID` in the stage's secrets. Without them, the app runs and only calls fail. See [ADR 0003](../decisions/0003-app-cloudflare-token.md).
+- Calls need `CLOUDFLARE_APP_TOKEN`, `REALTIMEKIT_APP_ID`, and `CLOUDFLARE_ACCOUNT_ID`, which Infisical's `dev` holds. With a local `.env`, set all three there. Without them, the app runs and only calls fail. See [ADR 0005](../decisions/0005-realtimekit-app-from-secrets.md).
 
 ## Database
 

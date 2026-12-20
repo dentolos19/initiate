@@ -1,6 +1,6 @@
 # 0002. Deploy With Alchemy and Infisical
 
-- Status: Accepted
+- Status: Superseded in part by 0005
 - Date: 2026-12-20
 
 ## Context
