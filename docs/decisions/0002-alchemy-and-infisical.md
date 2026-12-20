@@ -46,8 +46,8 @@ Application secrets live in the `initiate` Infisical project, `prod` for product
 - Manual workflow runs deploy only `main`, because the Infisical identity trusts no other branch.
 - Losing `ALCHEMY_PASSWORD` loses access to the secrets stored in state.
 - The stack's adopt policy would take over any live Worker that shares the App's name, so the App keeps a name no other Worker uses.
-- Rolling back means redeploying `3cf8eb4` with the `cf` CLI, which recreates the `initiate` Worker, and moving the domains, consumer, and workflow back to it. Writes made after the cutover stay in D1, R2, and Vectorize.
-- The GitHub `Production` environment's secrets and variables become unused after the cutover in the [cutover plan](../plans/2026-12-20-alchemy-cutover.md).
+- Rolling back means redeploying `3cf8eb4` with the `cf` CLI and a `.env.production` rebuilt from Infisical `prod`, which recreates the `initiate` Worker, and moving the domains, consumer, and workflow back to it. Writes made after the cutover stay in D1, R2, and Vectorize.
+- The GitHub `Production` environment's secrets and variables became unused at the cutover and were removed.
 
 ### References
 
