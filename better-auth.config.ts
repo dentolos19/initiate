@@ -2,13 +2,11 @@ import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 
 import { createAuth } from "#/lib/auth/auth.server";
 
-import { DATABASE_ID } from "./database.config.ts";
-
+// The Better Auth CLI only reads the configuration, so an in-memory D1 database is enough.
 const miniflare = new Miniflare(
   convertV4MiniflareOptions({
     compatibilityDate: "2026-10-01",
-    d1Databases: { DB: DATABASE_ID },
-    resourcePersistencePath: ".wrangler/state/v3",
+    d1Databases: { DB: "better-auth" },
     modules: true,
     script: "export default { fetch() { return new Response(); } }",
   }),

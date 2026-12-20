@@ -3,6 +3,7 @@ import { ArchiveIcon, ArchiveRestoreIcon } from "lucide-react";
 import { Button } from "#/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "#/components/ui/dialog";
 import { Notification } from "#/lib/backend/connectors/notifications";
+import { sanitizeHtml } from "#/lib/sanitize";
 import { formatDateTime } from "#/lib/utils";
 
 interface NotificationDialogProps {
@@ -63,7 +64,8 @@ export default function NotificationDialog({
 
         <div
           className={"prose max-w-none dark:prose-invert"}
-          dangerouslySetInnerHTML={{ __html: notification.content || "" }}
+          // nosemgrep: typescript.react.security.audit.react-dangerouslysetinnerhtml.react-dangerouslysetinnerhtml -- sanitizeHtml strips scripts, handlers, and unsafe URLs.
+          dangerouslySetInnerHTML={{ __html: sanitizeHtml(notification.content || "") }}
         />
       </DialogContent>
     </Dialog>

@@ -1,4 +1,4 @@
-import { CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN, REALTIMEKIT_APP_ID } from "#/lib/server/environment.js";
+import { CLOUDFLARE_ACCOUNT_ID, REALTIMEKIT_API_TOKEN, REALTIMEKIT_APP_ID } from "#/lib/server/environment.js";
 
 type ApiResult<T> = {
   success: boolean;
@@ -12,7 +12,7 @@ export async function realtimeKitRequest<T>(path: string, init?: RequestInit): P
   const response = await fetch(`${baseUrl}${path}`, {
     ...init,
     headers: {
-      Authorization: `Bearer ${CLOUDFLARE_API_TOKEN}`,
+      Authorization: `Bearer ${REALTIMEKIT_API_TOKEN}`,
       "Content-Type": "application/json",
       ...init?.headers,
     },

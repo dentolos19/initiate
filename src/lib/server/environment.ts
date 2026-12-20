@@ -16,7 +16,7 @@ export const BETTER_AUTH_URL = BETTER_AUTH_URLS[0] || PLATFORM_URL;
 
 // Cloudflare RealtimeKit
 export const CLOUDFLARE_ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID as string;
-export const CLOUDFLARE_API_TOKEN = process.env.CLOUDFLARE_API_TOKEN as string;
+export const REALTIMEKIT_API_TOKEN = process.env.REALTIMEKIT_API_TOKEN as string;
 export const REALTIMEKIT_APP_ID = process.env.REALTIMEKIT_APP_ID as string;
 export const REALTIMEKIT_PRESET_NAME = "group_call_host";
 
