@@ -1,6 +1,6 @@
 # Agent Instructions
 
-Initiate is an AI-assisted marketplace and collaboration platform where small and medium-sized enterprises find, compare, buy, and manage AI and digital services from solution providers. It runs as a single Cloudflare Worker at [initiate.dennise.me](https://initiate.dennise.me), deployed with Alchemy.
+Initiate is an AI-assisted marketplace and collaboration platform where small and medium-sized enterprises find, compare, buy, and manage AI and digital services from solution providers. It runs as the `initiate-app` Cloudflare Worker at [initiate.dennise.me](https://initiate.dennise.me), deployed with Alchemy.
 
 ## Commands
 
@@ -20,8 +20,8 @@ TanStack Start with React 19 and Hono on Cloudflare Workers (D1, R2, Vectorize, 
 
 ## Rules
 
-- Declare Worker bindings and secrets in [`alchemy.run.ts`](alchemy.run.ts), list each secret in `.env.template`, and add it to the `dev` and `prod` environments of the `initiate` Infisical project. Keep production resource names unchanged, since production adopts them. See [0002](docs/decisions/0002-alchemy-and-infisical.md).
-- Never pass the deployment's `CLOUDFLARE_API_TOKEN` to the Worker. RealtimeKit uses the Realtime-only `REALTIMEKIT_API_TOKEN`. See [0003](docs/decisions/0003-realtimekit-token.md).
+- Declare Worker bindings and secrets in [`alchemy.run.ts`](alchemy.run.ts), list each secret in `.env.template`, and add it to the `dev` and `prod` environments of the `initiate` Infisical project. Keep production resource names unchanged, since production adopts them, and never give the App the name of a live Worker. See [0002](docs/decisions/0002-alchemy-and-infisical.md).
+- Never pass the deployment's `CLOUDFLARE_API_TOKEN` to the Worker. The app calls Cloudflare APIs, such as RealtimeKit, with its own `CLOUDFLARE_APP_TOKEN`, and a new call adds only the permission it needs to that token. See [0003](docs/decisions/0003-app-cloudflare-token.md).
 - Generate migrations into `migrations/` with `bun x drizzle-kit generate`, and never edit or rename one that has been deployed.
 - Render stored HTML only through `sanitizeHtml` from [`src/lib/sanitize.ts`](src/lib/sanitize.ts). See [0004](docs/decisions/0004-sanitize-rich-text.md).
 

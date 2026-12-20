@@ -19,10 +19,10 @@ const infisicalProject = "initiate";
 const domain = { name: "initiate.dennise.me", aliases: ["initiate.global"] };
 
 /**
- * Derives every resource name from `workerName`. Production keeps the names deployed before Alchemy, so adopting
- * them keeps their data, and every other stage appends its own name, so `initiate-search` becomes
- * `initiate-search-staging`. Names only allow lowercase letters, digits, and hyphens, so `dev_dennise` becomes
- * `dev-dennise`.
+ * Derives every resource name from `workerName`: the app Worker is `initiate-app`, the index `initiate-search`, and
+ * the database and bucket `initiate`. Production keeps the data resources deployed before Alchemy, so adopting them
+ * keeps their data, and every other stage appends its own name, so `initiate-app` becomes `initiate-app-staging`.
+ * Names only allow lowercase letters, digits, and hyphens, so `dev_dennise` becomes `dev-dennise`.
  */
 const names = Effect.gen(function* () {
   const { stage } = yield* Stack;
@@ -32,7 +32,7 @@ const names = Effect.gen(function* () {
 
 const secret = (key: string) => Config.Redacted(key);
 
-// Local development runs without RealtimeKit credentials; calls fail until they are set.
+// Local development runs without Cloudflare credentials for the app; calls fail until they are set.
 const optional = (key: string) => Config.Redacted(key).pipe(Config.withDefault(Redacted.make("")));
 
 export const Database = Effect.gen(function* () {
@@ -77,7 +77,9 @@ export const App = Cloudflare.Website.Vite(
     const development = process.env.ALCHEMY_DEV === "true";
     const calls = development ? undefined : yield* Calls;
     return {
-      name: name(),
+      // A new Worker that replaced the `initiate` Worker deployed before Alchemy. Keep this name unused by any other
+      // live Worker, since the stack's adopt policy would take it over. See decision 0002.
+      name: name("app"),
       main: "./src/server.ts",
       compatibility: { date: "2026-10-01", flags: ["nodejs_compat"] },
       // Production is served only on its custom domains; other stages use their workers.dev URL.
@@ -92,6 +94,8 @@ export const App = Cloudflare.Website.Vite(
       env: {
         BETTER_AUTH_SECRET: secret("BETTER_AUTH_SECRET"),
         BETTER_AUTH_URL: secret("BETTER_AUTH_URL"),
+        // The app's own Cloudflare API token, never the deployment token. See decision 0003.
+        CLOUDFLARE_APP_TOKEN: calls ? secret("CLOUDFLARE_APP_TOKEN") : optional("CLOUDFLARE_APP_TOKEN"),
         EMAIL_FROM_ADDRESS: secret("EMAIL_FROM_ADDRESS"),
         EMAIL_FROM_NAME: secret("EMAIL_FROM_NAME"),
         OPENROUTER_API_KEY: secret("OPENROUTER_API_KEY"),
@@ -100,8 +104,6 @@ export const App = Cloudflare.Website.Vite(
         OPENROUTER_MODEL: secret("OPENROUTER_MODEL"),
         OPENROUTER_REFERER: secret("OPENROUTER_REFERER"),
         OPENROUTER_TITLE: secret("OPENROUTER_TITLE"),
-        // A token scoped to Realtime only, never the deployment token. See decision 0003.
-        REALTIMEKIT_API_TOKEN: calls ? secret("REALTIMEKIT_API_TOKEN") : optional("REALTIMEKIT_API_TOKEN"),
 
         CLOUDFLARE_ACCOUNT_ID: calls ? calls.accountId : optional("CLOUDFLARE_ACCOUNT_ID"),
         REALTIMEKIT_APP_ID: calls ? calls.appId : optional("REALTIMEKIT_APP_ID"),
@@ -160,7 +162,8 @@ export default Alchemy.Stack(
     });
     return { url: app.url };
   }).pipe(
-    // Takes over the resources deployed before Alchemy, keeping their data, instead of failing on the conflict.
+    // Takes over the data resources, queues, workflow, and RealtimeKit app deployed before Alchemy, keeping their data,
+    // instead of failing on the conflict. The App's name matches no live Worker, so it is always created.
     Alchemy.AdoptPolicy.adopt(true),
   ),
 );
