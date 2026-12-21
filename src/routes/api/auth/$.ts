@@ -2,9 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { env } from "cloudflare:workers";
 
 import { createAuth } from "#/lib/auth/auth.server";
+import { limitAuthRequest } from "#/lib/auth/rate-limit";
 
 async function handle(request: Request) {
-  return createAuth(env.DB).handler(request);
+  return (await limitAuthRequest(request, env.AUTH_LIMITER)) ?? createAuth(env.DB).handler(request);
 }
 
 export const Route = createFileRoute("/api/auth/$")({

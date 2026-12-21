@@ -1,6 +1,6 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 
-import { getSession } from "#/lib/auth/auth.functions";
+import { getCaptchaSiteKey, getSession } from "#/lib/auth/auth.functions";
 import { getAuthDestination } from "#/lib/auth/redirect";
 
 export const Route = createFileRoute("/_standalone/auth")({
@@ -12,4 +12,5 @@ export const Route = createFileRoute("/_standalone/auth")({
     throw redirect({ href: getAuthDestination(searchParams.get("redirect")) });
   },
   component: Outlet,
+  loader: async () => ({ siteKey: await getCaptchaSiteKey() }),
 });

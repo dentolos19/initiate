@@ -1,6 +1,6 @@
 # 0002. Deploy With Alchemy and Infisical
 
-- Status: Superseded in part by 0005
+- Status: Superseded in part by 0005 and 0006
 - Date: 2026-12-20
 
 ## Context
@@ -45,7 +45,7 @@ Application secrets live in the `initiate` Infisical project, `prod` for product
 - Local email is stored on disk instead of being sent, unlike the `cf` CLI's remote binding.
 - Manual workflow runs deploy only `main`, because the Infisical identity trusts no other branch.
 - Losing `ALCHEMY_PASSWORD` loses access to the secrets stored in state.
-- The stack's adopt policy would take over any live Worker that shares the App's name, so the App keeps a name no other Worker uses.
+- Deploying with `--adopt` would take over any live Worker that shares the App's name, so the App keeps a name no other Worker uses. The stack no longer adopts by default; see [0006](0006-protect-production-and-harden-auth.md).
 - Rolling back means redeploying `3cf8eb4` with the `cf` CLI and a `.env.production` rebuilt from Infisical `prod`, which recreates the `initiate` Worker, and moving the domains, consumer, and workflow back to it. Writes made after the cutover stay in D1, R2, and Vectorize.
 - The GitHub `Production` environment's secrets and variables became unused at the cutover and were removed.
 

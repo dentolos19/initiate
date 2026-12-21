@@ -18,6 +18,10 @@ export const BETTER_AUTH_URL = BETTER_AUTH_URLS[0] || PLATFORM_URL;
 export const CLOUDFLARE_ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID as string;
 export const CLOUDFLARE_APP_TOKEN = process.env.CLOUDFLARE_APP_TOKEN as string;
 
+// Cloudflare Turnstile
+export const TURNSTILE_SECRET_KEY = process.env.TURNSTILE_SECRET_KEY as string;
+export const TURNSTILE_SITE_KEY = process.env.TURNSTILE_SITE_KEY as string;
+
 // Cloudflare RealtimeKit
 export const REALTIMEKIT_APP_ID = process.env.REALTIMEKIT_APP_ID as string;
 export const REALTIMEKIT_PRESET_NAME = "group_call_host";

@@ -1,6 +1,8 @@
+import { getRouteApi } from "@tanstack/react-router";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
+import { Turnstile } from "#/components/turnstile";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "#/components/ui/card";
 import { Input } from "#/components/ui/input";
@@ -9,12 +11,17 @@ import { authClient } from "#/lib/auth/auth";
 import { getAuthDestination } from "#/lib/auth/redirect";
 import Link, { useSearchParams } from "#/lib/router";
 
+const authRoute = getRouteApi("/_standalone/auth");
+
 export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
+  const { siteKey } = authRoute.useLoaderData();
   const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string>();
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
+  const [captchaKey, setCaptchaKey] = useState(0);
+  const [captchaToken, setCaptchaToken] = useState<string>();
   const [pending, setPending] = useState(false);
 
   const isSignUp = mode === "sign-up";
@@ -32,13 +39,20 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
       return;
     }
 
+    if (!captchaToken) {
+      setError("Complete the verification and try again.");
+      return;
+    }
+
     setPending(true);
+    const fetchOptions = { headers: { "x-captcha-response": captchaToken } };
     try {
       const [firstName = "", ...lastNameParts] = cleanName.split(/\s+/);
       const result = isSignUp
         ? await authClient.signUp.email({
             callbackURL: onboardingDestination,
             email: email.trim(),
+            fetchOptions,
             lastName: lastNameParts.join(" ") || undefined,
             name: firstName,
             password,
@@ -46,6 +60,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
         : await authClient.signIn.email({
             callbackURL: destination,
             email: email.trim(),
+            fetchOptions,
             password,
           });
 
@@ -59,6 +74,9 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
       console.error("Failed to authenticate the user.", requestError);
       setError("We couldn't reach the sign-in service. Try again.");
     } finally {
+      // A token works once, so every attempt needs a fresh one.
+      setCaptchaToken(undefined);
+      setCaptchaKey((key) => key + 1);
       setPending(false);
     }
   };
@@ -116,12 +134,13 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
               required
             />
           </div>
+          <Turnstile key={captchaKey} onToken={setCaptchaToken} siteKey={siteKey} />
           {error && (
             <p className="text-sm text-destructive" role="alert">
               {error}
             </p>
           )}
-          <Button className="w-full" disabled={pending} type="submit">
+          <Button className="w-full" disabled={pending || !captchaToken} type="submit">
             {pending ? (
               <Loader2 className="animate-spin motion-reduce:animate-none" />
             ) : (

@@ -5,6 +5,7 @@
 | Command                           | Action                                                               |
 | --------------------------------- | -------------------------------------------------------------------- |
 | `just plan`                       | Preview the changes `just deploy` would make, with the same options. |
+| `just drift`                      | Compare the `production` stage with the live account. Never repairs. |
 | `just deploy`                     | Deploy the `production` stage with Infisical's `prod` secrets.       |
 | `just environment=staging deploy` | Deploy a separate `staging` stage with Infisical's `dev` secrets.    |
 | `just environment=<name> destroy` | Delete every resource of a stage. Without `environment`, it refuses. |
@@ -25,9 +26,9 @@
 | Durable Object    | `Messenger` on the Worker    | `Messenger` on the stage's Worker    |
 | Domains           | Both custom domains          | The stage's `workers.dev` URL        |
 
-The `production` stage adopts the resources deployed before Alchemy under these names, keeping their data. The App is a new Worker, `initiate-app`, which replaced the `initiate` Worker that the `cf` CLI deployed; never give it the name of a live Worker, since the stack would adopt it. Every stage shares the `initiate` RealtimeKit app, which the stack does not manage; see [Secrets](#secrets).
+The `production` stage adopted the resources deployed before Alchemy under these names, keeping their data, and now tracks them in state. The stack no longer adopts by default; pass `--adopt` (`just deploy --adopt`) only to recover from lost state. The App is a new Worker, `initiate-app`, which replaced the `initiate` Worker that the `cf` CLI deployed; never give it the name of a live Worker, since `--adopt` would take it over. Every stage shares the `initiate` RealtimeKit app, which the stack does not manage; see [Secrets](#secrets).
 
-Deployed stages keep their state in Cloudflare, in the `initiate-state` Worker, so CI and every machine with the Cloudflare credentials share it. Secrets stored in state are encrypted with `ALCHEMY_PASSWORD`; keep it in a password manager, since losing it loses access to them. The deployment token needs access to Workers Scripts, D1, R2, Vectorize, Queues, Workflows, and the Workers routes and custom domains of the `dennise.me` and `initiate.global` zones.
+Deployed stages keep their state in Cloudflare, in the `initiate-state` Worker, so CI and every machine with the Cloudflare credentials share it. Secrets stored in state are encrypted with `ALCHEMY_PASSWORD`; keep it in a password manager, since losing it loses access to them. The deployment token needs access to Workers Scripts, D1, R2, Vectorize, Queues, Workflows, Turnstile, and the Workers routes and custom domains of the `dennise.me` and `initiate.global` zones.
 
 ## Secrets
 
@@ -41,7 +42,24 @@ Supply `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `ALCHEMY_PASSWORD` t
 
 ## Automatic Deployment
 
-A push to `main` runs the [Alchemy Deployment workflow](../../.github/workflows/deploy.yml) after the [Quality Gate](../../.github/workflows/test.yml) passes. It uses the GitHub `Production` environment, sets the deployment credentials from repository secrets, logs into Infisical with its OIDC token through the machine identity in `INFISICAL_IDENTITY_ID`, and runs `just deploy --yes`, since a push to `main` approves the plan printed in the log. A manual run deploys the selected branch, but the Infisical identity trusts only `main`, so a manual run from another branch fails before deploying.
+A push to `main` runs the [Alchemy Deployment workflow](../../.github/workflows/deploy.yml) after the [Quality Gate](../../.github/workflows/test.yml) passes. It uses the GitHub `Production` environment, sets the deployment credentials from repository secrets, logs into Infisical with its OIDC token through the machine identity in `INFISICAL_IDENTITY_ID`, and runs `just deploy --yes`, since a push to `main` approves the plan printed in the log. Deployments queue: a second push waits for the running deploy instead of cancelling it mid-apply. A manual run deploys the selected branch, but the Infisical identity trusts only `main`, so a manual run from another branch fails before deploying.
+
+## Drift
+
+The [Alchemy Drift workflow](../../.github/workflows/drift.yml) runs `just drift` every Monday at 01:00 UTC and on demand. It reads the live `production` resources and compares them with state, never repairing them. Exit code 2 means drift, such as a dashboard edit, and 3 means a resource could not be checked because a deploy was interrupted; either fails the job and emails the owner. To fix drift, run `just plan` and `just deploy`. It does not use the `Production` environment, so the Infisical identity must trust the job's OIDC subject.
+
+## Protection
+
+On `production`, the D1 database, R2 bucket, Vectorize index, both queues, and the Worker carry the `protect` removal policy. A plan that would replace or delete one fails before anything is applied. To rename or recreate one on purpose, drop `protectProduction` from it in `alchemy.run.ts` in a reviewed commit first. The policy is not a prop, so the plan lists it as a noop. See [ADR 0006](../decisions/0006-protect-production-and-harden-auth.md).
+
+## Authentication Limits
+
+- **Turnstile**: `production` declares a managed `Auth` widget for both custom domains and binds its keys as `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. Local development and other stages use Cloudflare's always-pass test keys, which work on any hostname. Sign-in and sign-up send the token in `x-captcha-response`, and Better Auth's captcha plugin verifies it. Neither key lives in Infisical.
+- **Rate Limit**: the `AUTH_LIMITER` binding allows 10 credential requests per minute per client IP (`cf-connecting-ip`) across sign-in, sign-up, and password reset, then answers 429. The binding's namespace ID is `1100`; give each new rate limit binding in the account its own ID. Without a client IP, as in `alchemy dev`, or when the limiter fails, requests pass.
+
+## Search Index
+
+Vectorize filters only on indexed metadata. The `AggregatedMetadataIndex` resource indexes `aggregated`, the field `queryEmbedding` filters on. Vectors written before a metadata index exists are not indexed for it, so after the first deploy that creates it, re-write every vector by running the Synchronizer workflow once: sign in as an admin and `POST /api/admin/synchronize`. It re-embeds every service, user, and organization into the index.
 
 ## Data
 

@@ -30,6 +30,13 @@ const names = Effect.gen(function* () {
   return (resource?: string) => `${workerName}${resource ? `-${resource}` : ""}${suffix}`;
 });
 
+// Production data and the Worker (which holds Durable Object data) can never be replaced or deleted by a plan; only a
+// reviewed change that drops this policy allows it. Other stages stay destroyable.
+const protectProduction = Alchemy.RemovalPolicy.protect(Effect.map(Stack, ({ stage }) => stage === productionStage));
+
+// Cloudflare's documented always-pass Turnstile keys, for local development and non-production stages.
+const turnstileTestKeys = { secretKey: "1x0000000000000000000000000000000AA", siteKey: "1x00000000000000000000AA" };
+
 const secret = (key: string) => Config.Redacted(key);
 
 // Local development runs without Cloudflare credentials for the app; calls fail until they are set.
@@ -37,26 +44,57 @@ const optional = (key: string) => Config.Redacted(key).pipe(Config.withDefault(R
 
 export const Database = Effect.gen(function* () {
   const name = yield* names;
-  return yield* Cloudflare.D1.Database("Database", { name: name(), migrations: "./migrations" });
+  return yield* Cloudflare.D1.Database("Database", { name: name(), migrations: "./migrations" }).pipe(
+    protectProduction,
+  );
 });
 
 export const Bucket = Effect.gen(function* () {
   const name = yield* names;
-  return yield* Cloudflare.R2.Bucket("Bucket", { name: name() });
+  return yield* Cloudflare.R2.Bucket("Bucket", { name: name() }).pipe(protectProduction);
 });
 
 export const SearchIndex = Effect.gen(function* () {
   const name = yield* names;
-  return yield* Cloudflare.Vectorize.Index("SearchIndex", { name: name("search"), dimensions: 768, metric: "cosine" });
+  const index = yield* Cloudflare.Vectorize.Index("SearchIndex", {
+    name: name("search"),
+    dimensions: 768,
+    metric: "cosine",
+  }).pipe(protectProduction);
+  // A filter on `aggregated` (see `queryEmbedding`) only works with a metadata index, and vectors upserted before the
+  // index exists are not indexed. It is the only filtered field; namespaces are always filterable.
+  yield* Cloudflare.Vectorize.MetadataIndex("AggregatedMetadataIndex", {
+    indexName: index.indexName,
+    propertyName: "aggregated",
+    indexType: "boolean",
+  });
+  return index;
+});
+
+/**
+ * The Turnstile widget behind sign-up and sign-in. Production gets a managed widget for both custom domains, with its
+ * keys flowing from the widget into the Worker. Local development and other stages use Cloudflare's always-pass test
+ * keys, which work on any hostname, so they need no widget.
+ */
+export const Captcha = Effect.gen(function* () {
+  const { stage } = yield* Stack;
+  if (stage !== productionStage) return { ...turnstileTestKeys, secretKey: Redacted.make(turnstileTestKeys.secretKey) };
+  const widget = yield* Cloudflare.Turnstile.Widget("Auth", {
+    domains: [domain.name, ...domain.aliases],
+    mode: "managed",
+  });
+  return { secretKey: widget.secret, siteKey: widget.sitekey };
 });
 
 export const Queues = Effect.gen(function* () {
   const name = yield* names;
   return {
-    notifications: yield* Cloudflare.Queues.Queue("Notifications", { name: name("notifications") }),
+    notifications: yield* Cloudflare.Queues.Queue("Notifications", { name: name("notifications") }).pipe(
+      protectProduction,
+    ),
     notificationsDeadLetter: yield* Cloudflare.Queues.Queue("NotificationsDeadLetter", {
       name: name("notifications-dlq"),
-    }),
+    }).pipe(protectProduction),
   };
 });
 
@@ -66,11 +104,12 @@ export const App = Cloudflare.Website.Vite(
     const { stage } = yield* Stack;
     const name = yield* names;
     const queues = yield* Queues;
+    const captcha = yield* Captcha;
     const production = stage === productionStage;
     const development = process.env.ALCHEMY_DEV === "true";
     return {
       // A new Worker that replaced the `initiate` Worker deployed before Alchemy. Keep this name unused by any other
-      // live Worker, since the stack's adopt policy would take it over. See decision 0002.
+      // live Worker, since deploying with `--adopt` would take it over. See decision 0002.
       name: name("app"),
       main: "./src/server.ts",
       compatibility: { date: "2026-10-01", flags: ["nodejs_compat"] },
@@ -79,6 +118,7 @@ export const App = Cloudflare.Website.Vite(
       workersDev: !production,
       dev: { port: 3000 },
       observability: {
+        enabled: true,
         logs: { enabled: true, invocationLogs: true },
         traces: { enabled: true },
         issues: { enabled: true },
@@ -100,9 +140,13 @@ export const App = Cloudflare.Website.Vite(
         OPENROUTER_MODEL: secret("OPENROUTER_MODEL"),
         OPENROUTER_REFERER: secret("OPENROUTER_REFERER"),
         OPENROUTER_TITLE: secret("OPENROUTER_TITLE"),
+        TURNSTILE_SECRET_KEY: captcha.secretKey,
+        TURNSTILE_SITE_KEY: captcha.siteKey,
 
         DB: yield* Database,
         BUCKET: yield* Bucket,
+        // Counts sign-in, sign-up, and password reset attempts per client IP. See decision 0006.
+        AUTH_LIMITER: Cloudflare.RateLimit("AUTH_LIMITER", { namespaceId: 1100, simple: { limit: 10, period: 60 } }),
         VECTORIZE: yield* SearchIndex,
         EMAIL: yield* Cloudflare.Email.SendEmail("Email"),
         NOTIFICATIONS: queues.notifications,
@@ -146,7 +190,7 @@ export default Alchemy.Stack(
           ),
   },
   Effect.gen(function* () {
-    const app = yield* App;
+    const app = yield* App.pipe(protectProduction);
     const queues = yield* Queues;
     yield* Cloudflare.Queues.Consumer("NotificationsConsumer", {
       queueId: queues.notifications.queueId,
@@ -155,9 +199,5 @@ export default Alchemy.Stack(
       settings: { batchSize: 10, maxRetries: 3, maxWaitTimeMs: 5000 },
     });
     return { url: app.url };
-  }).pipe(
-    // Takes over the data resources, queues, workflow, and RealtimeKit app deployed before Alchemy, keeping their data,
-    // instead of failing on the conflict. The App's name matches no live Worker, so it is always created.
-    Alchemy.AdoptPolicy.adopt(true),
-  ),
+  }),
 );

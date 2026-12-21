@@ -1,10 +1,10 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
-import { organization } from "better-auth/plugins";
+import { captcha, organization } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 
 import * as schema from "#/lib/database/schema";
-import { BETTER_AUTH_SECRET, BETTER_AUTH_URL, BETTER_AUTH_URLS } from "#/lib/server/environment";
+import { BETTER_AUTH_SECRET, BETTER_AUTH_URL, BETTER_AUTH_URLS, TURNSTILE_SECRET_KEY } from "#/lib/server/environment";
 import { createDrizzleDatabase } from "#/lib/server/integrations/database";
 
 export function createAuth(connection: D1Database) {
@@ -19,6 +19,9 @@ export function createAuth(connection: D1Database) {
       provider: "sqlite",
       schema,
     }),
+    advanced: {
+      ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
+    },
     emailAndPassword: {
       enabled: true,
     },
@@ -47,6 +50,11 @@ export function createAuth(connection: D1Database) {
       modelName: "authVerification",
     },
     plugins: [
+      captcha({
+        endpoints: ["/sign-in/email", "/sign-up/email"],
+        provider: "cloudflare-turnstile",
+        secretKey: TURNSTILE_SECRET_KEY,
+      }),
       organization({
         schema: {
           organization: {
