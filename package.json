@@ -110,5 +110,8 @@
   "overrides": {
     "postcss-selector-parser": "7.1.6",
     "uuid": "11.1.1"
+  },
+  "patchedDependencies": {
+    "@alchemy.run/cloudflare@2.0.0-beta.88": "patches/@alchemy.run%2Fcloudflare@2.0.0-beta.88.patch"
   }
 }
