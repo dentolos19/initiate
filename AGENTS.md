@@ -22,6 +22,7 @@ TanStack Start with React 19 and Hono on Cloudflare Workers (D1, R2, Vectorize, 
 ## Rules
 
 - Declare Worker bindings and secrets in [`alchemy.run.ts`](alchemy.run.ts), list each secret in `.env.template`, and add it to the `dev` and `prod` environments of the `initiate` Infisical project. Keep production resource names unchanged, since they are the live data, and never give the App the name of a live Worker. Production data and the Worker are protected from replacement and deletion. See [0002](docs/decisions/0002-alchemy-and-infisical.md).
+- Derive values that follow from the stage, such as the app's URLs and display name, in `alchemy.run.ts` instead of storing them as secrets. See [0007](docs/decisions/0007-derive-deployment-values.md).
 - Never pass the deployment's `CLOUDFLARE_API_TOKEN` to the Worker. The app calls Cloudflare APIs, such as RealtimeKit, with its own `CLOUDFLARE_APP_TOKEN`, and a new call adds only the permission it needs to that token. See [0003](docs/decisions/0003-app-cloudflare-token.md).
 - Sign-in and sign-up check a Turnstile token and every credential request counts against a per-IP rate limit. See [0006](docs/decisions/0006-protect-production-and-harden-auth.md).
 - Generate migrations into `migrations/` with `bun x drizzle-kit generate`, and never edit or rename one that has been deployed.

@@ -14,6 +14,7 @@ import * as Redacted from "effect/Redacted";
 import type { Messenger } from "./src/lib/server/integrations/cloudflare/messenger.ts";
 
 const workerName = "initiate";
+const appName = "Initiate";
 const productionStage = "production";
 const infisicalProject = "initiate";
 const domain = { name: "initiate.dennise.me", aliases: ["initiate.global"] };
@@ -107,6 +108,8 @@ export const App = Cloudflare.Website.Vite(
     const captcha = yield* Captcha;
     const production = stage === productionStage;
     const development = process.env.ALCHEMY_DEV === "true";
+    // The name on emails and OpenRouter requests, marked outside production so they are told apart.
+    const displayName = production ? appName : `${appName} (${development ? "Development" : "Preview"})`;
     return {
       // A new Worker that replaced the `initiate` Worker deployed before Alchemy. Keep this name unused by any other
       // live Worker, since deploying with `--adopt` would take it over. See decision 0002.
@@ -125,21 +128,26 @@ export const App = Cloudflare.Website.Vite(
       },
       env: {
         BETTER_AUTH_SECRET: secret("BETTER_AUTH_SECRET"),
-        BETTER_AUTH_URL: secret("BETTER_AUTH_URL"),
+        // Production keeps its custom domains, the first being the canonical one, and never resolves to
+        // `workers.dev`. Every other stage uses the URL the Worker is served at, which is `workers.dev` when deployed
+        // and the local server under `alchemy dev`.
+        BETTER_AUTH_URL: production
+          ? [domain.name, ...domain.aliases].map((hostname) => `https://${hostname}`).join(",")
+          : Cloudflare.Worker.URL,
         // Calls: the app's own Cloudflare API token, never the deployment token, and the `initiate` RealtimeKit app,
         // all read from secrets. Deployed stages fail to plan without them; local development runs without them and
         // only calls fail. The shell's `CLOUDFLARE_ACCOUNT_ID` comes first and is the same account. See decision 0003.
         CLOUDFLARE_APP_TOKEN: development ? optional("CLOUDFLARE_APP_TOKEN") : secret("CLOUDFLARE_APP_TOKEN"),
         CLOUDFLARE_ACCOUNT_ID: development ? optional("CLOUDFLARE_ACCOUNT_ID") : secret("CLOUDFLARE_ACCOUNT_ID"),
         REALTIMEKIT_APP_ID: development ? optional("REALTIMEKIT_APP_ID") : secret("REALTIMEKIT_APP_ID"),
-        EMAIL_FROM_ADDRESS: secret("EMAIL_FROM_ADDRESS"),
-        EMAIL_FROM_NAME: secret("EMAIL_FROM_NAME"),
+        EMAIL_FROM_ADDRESS: "apps@dennise.me",
+        EMAIL_FROM_NAME: displayName,
         OPENROUTER_API_KEY: secret("OPENROUTER_API_KEY"),
         OPENROUTER_EMBEDDING_DIMENSIONS: secret("OPENROUTER_EMBEDDING_DIMENSIONS"),
         OPENROUTER_EMBEDDING_MODEL: secret("OPENROUTER_EMBEDDING_MODEL"),
         OPENROUTER_MODEL: secret("OPENROUTER_MODEL"),
-        OPENROUTER_REFERER: secret("OPENROUTER_REFERER"),
-        OPENROUTER_TITLE: secret("OPENROUTER_TITLE"),
+        OPENROUTER_REFERER: production ? `https://${domain.name}` : Cloudflare.Worker.URL,
+        OPENROUTER_TITLE: displayName,
         TURNSTILE_SECRET_KEY: captcha.secretKey,
         TURNSTILE_SITE_KEY: captcha.siteKey,
 
