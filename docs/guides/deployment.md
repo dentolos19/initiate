@@ -46,7 +46,7 @@ A push to `main` runs the [Alchemy Deployment workflow](../../.github/workflows/
 
 ## Drift
 
-The [Alchemy Drift workflow](../../.github/workflows/drift.yml) runs `just drift` every Friday at 16:00 UTC (Saturday 00:00 Singapore time) and on demand. It reads the live `production` resources and compares them with state, never repairing them. Exit code 2 means drift, such as a dashboard edit, and 3 means a resource could not be checked because a deploy was interrupted; either fails the job and emails the owner. To fix drift, run `just plan` and `just deploy`. It does not use the `Production` environment, so the Infisical identity must trust the job's OIDC subject.
+The [Alchemy Drift workflow](../../.github/workflows/drift.yml) runs `just drift` every Saturday at 00:00 UTC and on demand. It reads the live `production` resources and compares them with state, never repairing them. Exit code 2 means drift, such as a dashboard edit, and 3 means a resource could not be checked because a deploy was interrupted; either fails the job and emails the owner. To fix drift, run `just plan` and `just deploy`. It does not use the `Production` environment, so the Infisical identity must trust the job's OIDC subject.
 
 ## Protection
 
