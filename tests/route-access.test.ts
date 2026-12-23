@@ -462,6 +462,25 @@ describe("requests", () => {
     expect(await status(null, "/ai/enhance-problem", "POST", { content: "Help" })).toBe(401);
   });
 
+  test("editing a post without a deadline keeps its existing deadline", async () => {
+    const deadline = Date.UTC(2027, 5, 1);
+    await bindings.DATABASE.prepare(
+      "INSERT INTO community_posts (id, userId, title, content, type, deadline) VALUES ('dated-post', 'buyer', 'Old Title', '<p>Body</p>', 'problem', ?)",
+    )
+      .bind(deadline)
+      .run();
+    const response = await request("buyer", "/community/dated-post", "PUT", {
+      content: "<p>Updated</p>",
+      title: "New Title",
+      type: "problem",
+    });
+    expect(response.status).toBe(200);
+    const saved = await bindings.DATABASE.prepare("SELECT deadline FROM community_posts WHERE id = 'dated-post'").first(
+      "deadline",
+    );
+    expect(saved).toBe(deadline);
+  });
+
   test("saving text that becomes an embedding stops at its limit", async () => {
     const limits = { SEARCH_LIMIT: blockedLimit };
     for (const [method, path] of [

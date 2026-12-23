@@ -181,11 +181,12 @@ community.put("/:id", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
     return c.json({ message: "Not allowed." }, 403);
   }
 
+  const { deadline, ...rest } = data;
   await database
     .update(communityPost)
     .set({
-      ...data,
-      deadline: data.deadline ? new Date(data.deadline) : null,
+      ...rest,
+      ...(deadline !== undefined ? { deadline: new Date(deadline) } : {}),
     })
     .where(eq(communityPost.id, id));
   const post = await database.query.communityPost.findFirst({

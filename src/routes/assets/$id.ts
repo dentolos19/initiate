@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { env } from "cloudflare:workers";
 
-import { getAssetHeaders, getAssetId } from "#/lib/assets.server";
+import { getAssetHeaders, getAssetId, getByteRange } from "#/lib/assets.server";
 import { createAuth } from "#/lib/auth/auth.server";
 import { canReadAsset } from "#/lib/server/lib/asset-access";
 
@@ -22,19 +22,10 @@ async function head(request: Request) {
   return new Response(null, { headers });
 }
 
-function getRange(range: R2Range, size: number) {
-  if ("suffix" in range) {
-    const length = Math.min(range.suffix, size);
-    return { length, offset: size - length };
-  }
-
-  const offset = range.offset ?? 0;
-  return { length: Math.min(range.length ?? size - offset, size - offset), offset };
-}
-
 async function get(request: Request) {
   const id = getAssetId(request);
-  const object = id && (await env.BUCKET.get(id, { range: request.headers }));
+  const hasRange = request.headers.has("range");
+  const object = id && (await env.BUCKET.get(id, hasRange ? { range: request.headers } : undefined));
   if (!object) return new Response("Asset not found.", { status: 404 });
   if (!(await canRead(object, request))) {
     await object.body.cancel();
@@ -42,12 +33,12 @@ async function get(request: Request) {
   }
 
   const headers = getAssetHeaders(object, request);
-  if (!object.range) {
+  if (!hasRange || !object.range) {
     headers.set("Content-Length", object.size.toString());
     return new Response(object.body, { headers });
   }
 
-  const range = getRange(object.range, object.size);
+  const range = getByteRange(object.range, object.size);
   headers.set("Content-Length", range.length.toString());
   headers.set("Content-Range", `bytes ${range.offset}-${range.offset + range.length - 1}/${object.size}`);
   return new Response(object.body, { headers, status: 206 });

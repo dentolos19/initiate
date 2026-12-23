@@ -12,6 +12,19 @@ export function getAssetId(request: Request) {
   }
 }
 
+/** The bytes R2 returned for a `Range` request. R2 can list all three keys, with the ones it did not use undefined. */
+export function getByteRange(range: R2Range, size: number) {
+  if ("suffix" in range && range.suffix !== undefined) {
+    const length = Math.min(range.suffix, size);
+    return { length, offset: size - length };
+  }
+
+  const offset = "offset" in range ? (range.offset ?? 0) : 0;
+  const remaining = size - offset;
+  const requested = "length" in range ? (range.length ?? remaining) : remaining;
+  return { length: Math.min(requested, remaining), offset };
+}
+
 export function getAssetHeaders(object: R2Object, request: Request) {
   const type = object.httpMetadata?.contentType ?? object.customMetadata?.type ?? "application/octet-stream";
   const inline = INLINE_TYPES.test(type.split(";")[0].trim().toLowerCase());
