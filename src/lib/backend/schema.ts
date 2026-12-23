@@ -6,6 +6,9 @@ export const currencySchema = z.enum(["sgd", "myr", "usd", "eur", "krw", "cny", 
 
 export type Currency = z.infer<typeof currencySchema>;
 
+/** An amount in cents, as `sumByCurrency` gives it. */
+export const sumSchema = z.object({ amount: z.number(), currency: z.string() });
+
 export const userTypeSchema = z.enum(["user", "customer", "investor", "company", "admin"]);
 export const organizationTypeSchema = z.enum(["startup", "business"]);
 export const serviceTypeSchema = z.enum(["api", "mcp", "saas", "other"]);

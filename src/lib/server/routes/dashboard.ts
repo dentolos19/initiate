@@ -1,16 +1,27 @@
 import { generateText } from "ai";
-import { eq } from "drizzle-orm";
-import { Hono } from "hono";
+import { and, eq, gte } from "drizzle-orm";
+import { type Context, Hono } from "hono";
+import { z } from "zod";
 
 import { serviceCountExtras } from "#/lib/database/query-fragments.js";
 import { order } from "#/lib/database/schema.js";
 import { logError } from "#/lib/http.server.js";
+import { sumByCurrency } from "#/lib/money.js";
 import { generationOptions } from "#/lib/server/integrations/ai.js";
 import { database } from "#/lib/server/integrations/database.js";
 import { checkMembership, getOrganization, getUser } from "#/lib/server/lib/utils.js";
 import { createLimitMiddleware } from "#/lib/server/middlewares.js";
 
 const dashboard = new Hono();
+
+const DAY = 24 * 60 * 60 * 1000;
+const toDate = (date: Date) => date.toISOString().slice(0, 10);
+
+/** The start of the first day in the period that `days` asks for, today included. */
+function getSince(c: Context) {
+  const days = z.coerce.number().int().min(1).max(365).catch(7).parse(c.req.query("days"));
+  return new Date(Date.parse(toDate(new Date())) - (days - 1) * DAY);
+}
 
 //  core financial metrics
 dashboard.get("/metrics", async (c) => {
@@ -27,60 +38,31 @@ dashboard.get("/metrics", async (c) => {
   const whereClause = { order: { organizationId: organization.id } };
 
   try {
-    //  total revenue from paid invoices
-    const paidInvoices = await database.query.orderInvoice.findMany({
-      where: {
-        ...whereClause,
-        status: "paid",
-      },
-      columns: {
-        amount: true,
-        currency: true,
-        paidAt: true,
-      },
+    const since = getSince(c);
+    const [paidInvoices, orders] = await Promise.all([
+      database.query.orderInvoice.findMany({
+        columns: { amount: true, currency: true, orderId: true, paidAt: true },
+        where: { ...whereClause, status: "paid" },
+      }),
+      database.$count(order, and(eq(order.organizationId, organization.id), gte(order.createdAt, since))),
+    ]);
+
+    const recent = paidInvoices.filter((invoice) => invoice.paidAt && invoice.paidAt >= since);
+    const revenue = sumByCurrency(recent);
+    const averageOrder = revenue.map(({ amount, currency }) => {
+      const matches = recent.filter((invoice) => invoice.currency === currency);
+      const paidOrders = new Set(matches.map((invoice) => invoice.orderId));
+      return { amount: Math.round(amount / paidOrders.size), currency };
     });
 
-    const totalRevenue = paidInvoices.reduce((sum, invoice) => sum + invoice.amount, 0);
-
-    //  total transactions orders
-    const totalTransactions = await database.$count(order, eq(order.organizationId, organization.id));
-
-    //  average order value
-    const avgOrderValue = totalTransactions > 0 ? totalRevenue / totalTransactions : 0;
-
-    //  MRR
-    // revenue from last 30 days
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
-    const recentInvoices = await database.query.orderInvoice.findMany({
-      where: {
-        ...whereClause,
-        status: "paid",
-        paidAt: {
-          gte: thirtyDaysAgo,
-        },
-      },
-      columns: {
-        amount: true,
-      },
-    });
-
-    const monthlyRevenue = recentInvoices.reduce((sum, invoice) => sum + invoice.amount, 0);
-
-    return c.json({
-      totalRevenue: (totalRevenue / 100).toFixed(2), // Convert from cents
-      mrr: (monthlyRevenue / 100).toFixed(2),
-      totalTransactions,
-      avgOrderValue: (avgOrderValue / 100).toFixed(2),
-    });
+    return c.json({ averageOrder, orders, revenue, totalRevenue: sumByCurrency(paidInvoices) });
   } catch (error) {
     logError("dashboard_metrics_failed", error);
     return c.json({ message: "Failed to fetch metrics" }, 500);
   }
 });
 
-//  revenue chart data (last 7 days)
+//  revenue chart data
 dashboard.get("/charts/revenue", async (c) => {
   const user = await getUser(c);
   if (!user) {
@@ -95,44 +77,26 @@ dashboard.get("/charts/revenue", async (c) => {
   const whereClause = { order: { organizationId: organization.id } };
 
   try {
-    //  last 7 days of revenue
-    const sevenDaysAgo = new Date();
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-
-    //  invoices with dates for grouping
+    const since = getSince(c);
     const invoices = await database.query.orderInvoice.findMany({
-      where: {
-        ...whereClause,
-        status: "paid",
-        paidAt: {
-          gte: sevenDaysAgo,
-        },
-      },
-      columns: {
-        amount: true,
-        paidAt: true,
-      },
-      orderBy: {
-        paidAt: "asc",
-      },
+      columns: { amount: true, currency: true, paidAt: true },
+      where: { ...whereClause, paidAt: { gte: since }, status: "paid" },
     });
 
-    const dailyRevenue: { [key: string]: number } = {};
+    // Days without a payment count too, so the chart shows quiet days instead of skipping them.
+    const dates: string[] = [];
+    for (let time = since.getTime(); time <= Date.now(); time += DAY) dates.push(toDate(new Date(time)));
 
-    invoices.forEach((invoice) => {
-      if (invoice.paidAt) {
-        const date = invoice.paidAt.toISOString().split("T")[0];
-        dailyRevenue[date] = (dailyRevenue[date] || 0) + invoice.amount;
-      }
-    });
-
-    const chartData = Object.entries(dailyRevenue).map(([date, amount], index) => ({
-      day: index + 1,
-      revenue: amount / 100,
-      date: date,
+    const series = sumByCurrency(invoices).map(({ currency }) => ({
+      amounts: dates.map((date) =>
+        invoices
+          .filter((invoice) => invoice.currency === currency && invoice.paidAt && toDate(invoice.paidAt) === date)
+          .reduce((sum, invoice) => sum + invoice.amount, 0),
+      ),
+      currency,
     }));
 
-    return c.json(chartData);
+    return c.json({ dates, series });
   } catch (error) {
     logError("revenue_chart_failed", error);
     return c.json({ message: "Failed to fetch revenue data" }, 500);
@@ -217,6 +181,7 @@ dashboard.get("/services/top", async (c) => {
               },
               columns: {
                 amount: true,
+                currency: true,
               },
             },
           },
@@ -225,21 +190,15 @@ dashboard.get("/services/top", async (c) => {
     });
 
     // calculate revenue per service
-    const servicesWithRevenue = topServices.map((service) => {
-      const totalRevenue = service.orders.reduce((sum, order) => {
-        return sum + order.invoices.reduce((orderSum, invoice) => orderSum + invoice.amount, 0);
-      }, 0);
-
-      return {
-        id: service.id,
-        name: service.name,
-        sales: service.ordersCount,
-        revenue: (totalRevenue / 100).toFixed(2), // convert from cents
-      };
-    });
+    const servicesWithRevenue = topServices.map((service) => ({
+      id: service.id,
+      name: service.name,
+      revenue: sumByCurrency(service.orders.flatMap((order) => order.invoices)),
+      sales: service.ordersCount,
+    }));
 
     // sort by revenue
-    servicesWithRevenue.sort((a, b) => parseFloat(b.revenue) - parseFloat(a.revenue));
+    servicesWithRevenue.sort((a, b) => (b.revenue[0]?.amount ?? 0) - (a.revenue[0]?.amount ?? 0) || b.sales - a.sales);
 
     return c.json(servicesWithRevenue.slice(0, 10));
   } catch (error) {
@@ -285,6 +244,7 @@ dashboard.get("/transactions/recent", async (c) => {
         invoices: {
           columns: {
             amount: true,
+            currency: true,
             status: true,
           },
         },
@@ -296,15 +256,13 @@ dashboard.get("/transactions/recent", async (c) => {
     });
 
     const formattedOrders = recentOrders.map((order) => {
-      const totalAmount = order.invoices.reduce((sum, invoice) => sum + invoice.amount, 0);
-
       return {
         id: order.id,
-        date: order.createdAt.toISOString().split("T")[0],
+        date: order.createdAt.toISOString(),
         customer: order.user ? `${order.user.firstName} ${order.user.lastName ?? ""}`.trim() : "Unknown",
         service: order.service?.name ?? order.name,
         plan: order.plan?.name || "Custom",
-        amount: `$${(totalAmount / 100).toFixed(2)}`,
+        amount: sumByCurrency(order.invoices.filter((invoice) => invoice.status !== "void")),
         status: order.status,
       };
     });

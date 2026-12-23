@@ -30,6 +30,7 @@ const miniflare = new Miniflare({
 });
 let bindings: Env;
 let database: AppDatabase;
+const audiences: string[] = [];
 const notifications: string[] = [];
 const app = new Hono<{ Bindings: Env }>();
 
@@ -40,7 +41,8 @@ app.use("*", async (context, next) => {
     bucket: createBucketClient(context),
     notification: {
       ...createNotificationClient(context),
-      queueNotification: async (_audience: string[], data: { content?: ReactNode }) => {
+      queueNotification: async (audience: string[], data: { content?: ReactNode }) => {
+        audiences.push(...audience);
         notifications.push(typeof data.content === "string" ? data.content : renderToStaticMarkup(data.content));
       },
     },
@@ -86,6 +88,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  audiences.length = 0;
   notifications.length = 0;
   await bindings.DATABASE.prepare(
     "UPDATE service_orders SET status = 'proposed', name = 'Order' WHERE id = 'order'",
@@ -252,5 +255,14 @@ describe("order authorization", () => {
     expect(await ledger()).toEqual(before);
     expect(notifications.length).toBeGreaterThan(0);
     expect(notifications[0]).not.toMatch(/refund|processing time/i);
+  });
+
+  test("tells both sides about an order that came from a proposal, by its own name", async () => {
+    await bindings.DATABASE.prepare(
+      "UPDATE service_orders SET name = 'Faster Checkout', serviceId = NULL, planId = NULL, status = 'proposed' WHERE id = 'order'",
+    ).run();
+    expect((await request("buyer", "/orders/order/status", "PATCH", { status: "confirmed" })).status).toBe(200);
+    expect(audiences).toEqual(["buyer", "provider-org"]);
+    for (const content of notifications) expect(content).toContain("Faster Checkout");
   });
 });

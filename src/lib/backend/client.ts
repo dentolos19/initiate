@@ -5,8 +5,7 @@ import { generateMappings, generatePrimitives } from "#/lib/backend/primitives";
 
 export default function useBackend() {
   const { data: session } = authClient.useSession();
-  const { data: organization } = authClient.useActiveOrganization();
-  const organizationId = organization?.id ?? session?.session.activeOrganizationId;
+  const organizationId = session?.session.activeOrganizationId;
   const userId = session?.user.id;
 
   return useMemo(() => {

@@ -19,6 +19,7 @@ export const messageSchema = z
     roomId: z.string(),
     content: z.string().nullish(),
     attachments: z.array(attachmentSchema).optional().default([]),
+    user: userSchema.nullish(),
     updatedAt: z.string().datetime(),
     createdAt: z.string().datetime(),
   })

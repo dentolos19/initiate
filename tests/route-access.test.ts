@@ -329,6 +329,35 @@ describe("changes", () => {
     expect(await status("buyer", `/realtimekit/rooms/${encodeURIComponent("../../apps")}/leave`, "POST")).toBe(404);
   });
 
+  test("invoice totals stay apart per currency", async () => {
+    await bindings.DATABASE.batch(
+      [
+        ["sum-1", 1200, "sgd", "paid"],
+        ["sum-2", 300, "sgd", "open"],
+        ["sum-3", 500, "usd", "paid"],
+      ].map(([id, amount, currency, state]) =>
+        bindings.DATABASE.prepare(
+          "INSERT INTO service_invoices (id, userId, orderId, paymentAccountId, customerReference, reference, amount, currency, status) VALUES (?, 'admin', 'order', 'acct', 'customer', ?, ?, ?, ?)",
+        ).bind(id, id, amount, currency, state),
+      ),
+    );
+    expect(await (await request("admin", "/user/current/invoices/statistics")).json()).toMatchObject({
+      amounts: {
+        open: [{ amount: 300, currency: "sgd" }],
+        paid: [
+          { amount: 1200, currency: "sgd" },
+          { amount: 500, currency: "usd" },
+        ],
+        refunded: [],
+        total: [
+          { amount: 1500, currency: "sgd" },
+          { amount: 500, currency: "usd" },
+        ],
+      },
+      totalInvoices: 3,
+    });
+  });
+
   test("an invoice cannot point at another order's milestone", async () => {
     const invoice = { amount: 100, milestoneId: "milestone-2" };
     expect(await status("owner", "/orders/order/invoices", "POST", invoice)).toBe(404);

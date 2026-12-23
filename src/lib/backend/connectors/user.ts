@@ -14,6 +14,7 @@ import {
   organizationSchema,
   Service,
   serviceSchema,
+  sumSchema,
   User,
   userSchema,
 } from "#/lib/backend/schema";
@@ -111,9 +112,12 @@ export default function mapConnectors(primitives: BackendPrimitives) {
           openInvoices: z.number(),
           paidInvoices: z.number(),
           refundedInvoices: z.number(),
-          totalAmount: z.number(),
-          paidAmount: z.number(),
-          refundedAmount: z.number(),
+          amounts: z.object({
+            open: sumSchema.array(),
+            paid: sumSchema.array(),
+            refunded: sumSchema.array(),
+            total: sumSchema.array(),
+          }),
         })
         .parse(response);
     },

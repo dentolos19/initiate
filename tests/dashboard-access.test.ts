@@ -98,11 +98,44 @@ describe("dashboard access", () => {
       ].map((statement) => bindings.DATABASE.prepare(statement)),
     );
     expect(await (await request("member", "org", "/dashboard/metrics")).json()).toMatchObject({
-      totalRevenue: "2400.00",
-      totalTransactions: 1,
+      orders: 1,
+      totalRevenue: [{ amount: 240000, currency: "sgd" }],
     });
     expect(await (await request("member", "org", "/dashboard/transactions/recent")).json()).toMatchObject([
-      { service: "Faster Checkout" },
+      { amount: [{ amount: 240000, currency: "sgd" }], service: "Faster Checkout" },
     ]);
+  });
+
+  test("answers for the period it is asked for and keeps currencies apart", async () => {
+    const day = 24 * 60 * 60 * 1000;
+    await bindings.DATABASE.batch(
+      [
+        `INSERT INTO service_orders (id, userId, organizationId, name, status, createdAt) VALUES ('older', 'stranger', 'org', 'Older', 'completed', ${Date.now() - 20 * day})`,
+        `INSERT INTO service_invoices (id, orderId, paymentAccountId, customerReference, reference, amount, currency, status, paidAt) VALUES ('older', 'older', 'acct', 'customer', 'older', 5000, 'usd', 'paid', ${Date.now() - 20 * day})`,
+      ].map((statement) => bindings.DATABASE.prepare(statement)),
+    );
+    const week = { orders: 1, revenue: [{ amount: 240000, currency: "sgd" }] };
+    expect(await (await request("member", "org", "/dashboard/metrics?days=7")).json()).toMatchObject(week);
+    expect(await (await request("member", "org", "/dashboard/metrics?days=none")).json()).toMatchObject(week);
+    expect(await (await request("member", "org", "/dashboard/metrics?days=30")).json()).toMatchObject({
+      averageOrder: [
+        { amount: 240000, currency: "sgd" },
+        { amount: 5000, currency: "usd" },
+      ],
+      orders: 2,
+      revenue: [
+        { amount: 240000, currency: "sgd" },
+        { amount: 5000, currency: "usd" },
+      ],
+    });
+
+    const chart = (await (await request("member", "org", "/dashboard/charts/revenue?days=30")).json()) as {
+      dates: string[];
+      series: { amounts: number[]; currency: string }[];
+    };
+    expect(chart.dates).toHaveLength(30);
+    expect(chart.series.map((series) => series.currency)).toEqual(["sgd", "usd"]);
+    expect(chart.series[0].amounts.at(-1)).toBe(240000);
+    expect(chart.series[1].amounts.at(-21)).toBe(5000);
   });
 });

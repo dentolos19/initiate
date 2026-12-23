@@ -1,6 +1,6 @@
 # Product Specifications
 
-Last updated: August 30, 2026.
+Last updated: December 23, 2026.
 
 Initiate is an AI-assisted marketplace and collaboration platform that helps small and medium-sized enterprises find, evaluate, buy, and implement AI and digital services from solution providers.
 
@@ -72,19 +72,19 @@ The provider journey begins with organization setup, then service and plan creat
 
 ## Product Areas
 
-| Area                    | Current Capability                                                                                                                                                                    | Product Role                                                          |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Identity and onboarding | Authentication, user profiles, organization membership, customer, investor, company, and administrator account types.                                                                 | Gives recommendations and permissions the context they need.          |
-| Marketplace             | Service discovery, keyword and semantic search, profile-based recommendations, latest and popular listings, similar services, likes, reviews, and comparison for up to five services. | Helps buyers build and evaluate a shortlist.                          |
-| AI advisor              | Text chat, conversation history, suggested prompts, summaries, and problem-statement improvement.                                                                                     | Helps a buyer move from uncertainty to a clearer next action.         |
-| Service catalog         | Organization profiles, service pages, API, MCP, SaaS, and custom service types, plans, pricing, features, and publishing status.                                                      | Gives providers a structured offer and buyers comparable information. |
-| Orders and delivery     | Order states, instructions, milestones, invoices, due dates, and buyer and provider workspaces.                                                                                       | Carries a match into an accountable engagement.                       |
-| Payments                | Account balances, approved or declined payments, refunds, and invoice states.                                                                                                         | Supports the transaction experience across the order lifecycle.       |
-| Messaging and calls     | Personal and organization rooms, real-time messages, attachments, conversation summaries, voice calls, video calls, and call history.                                                 | Keeps buyer and provider collaboration attached to the engagement.    |
-| Community               | Posts, topics, follows, comments, likes, problem statements, proposals, and proposal decisions.                                                                                       | Lets demand emerge before a buyer knows which service to choose.      |
-| Resources               | Grants, documentation, application links, eligibility criteria, processes, and organization-specific AI grant analysis.                                                               | Connects solution adoption with funding and implementation guidance.  |
-| Provider analytics      | Revenue, recurring revenue, transaction count, average order value, top services, recent transactions, and AI insights.                                                               | Helps providers understand marketplace performance.                   |
-| Notifications           | In-app and email notifications for order and platform activity.                                                                                                                       | Keeps time-sensitive work moving.                                     |
+| Area                    | Current Capability                                                                                                                                                                                | Product Role                                                          |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Identity and onboarding | Authentication, user profiles, organization membership, customer, investor, company, and administrator account types.                                                                             | Gives recommendations and permissions the context they need.          |
+| Marketplace             | Service discovery, keyword and semantic search, profile-based recommendations, latest and popular listings, similar services, likes, reviews, and comparison for up to five services.             | Helps buyers build and evaluate a shortlist.                          |
+| AI advisor              | Text chat, conversation history, suggested prompts, summaries, and problem-statement improvement.                                                                                                 | Helps a buyer move from uncertainty to a clearer next action.         |
+| Service catalog         | Organization profiles, service pages, API, MCP, SaaS, and custom service types, plans, pricing, features, and publishing status.                                                                  | Gives providers a structured offer and buyers comparable information. |
+| Orders and delivery     | Order states, instructions, milestones, invoices, due dates, and buyer and provider workspaces.                                                                                                   | Carries a match into an accountable engagement.                       |
+| Payments                | Account balances, approved or declined payments, refunds, and invoice states.                                                                                                                     | Supports the transaction experience across the order lifecycle.       |
+| Messaging and calls     | Personal and organization rooms, real-time messages, attachments, conversation summaries, voice calls, video calls, and call history.                                                             | Keeps buyer and provider collaboration attached to the engagement.    |
+| Community               | Posts, topics, follows, comments, likes, problem statements, proposals, and proposal decisions.                                                                                                   | Lets demand emerge before a buyer knows which service to choose.      |
+| Resources               | Grants, documentation, application links, eligibility criteria, processes, and organization-specific AI grant analysis.                                                                           | Connects solution adoption with funding and implementation guidance.  |
+| Provider analytics      | Revenue, order count, and average paid order for a chosen period, all-time revenue, revenue by service, recent orders, and AI insights. Amounts in different currencies are never added together. | Helps providers understand marketplace performance.                   |
+| Notifications           | In-app and email notifications for order and platform activity.                                                                                                                                   | Keeps time-sensitive work moving.                                     |
 
 ## Product Principles
 

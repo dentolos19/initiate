@@ -159,6 +159,10 @@ orders.patch("/:id/status", async (c) => {
     return c.json({ message: "Order not found." }, 404);
   }
 
+  // An order made from a proposal has no service, so it goes by its own name and organization.
+  const orderName = order.service?.name ?? order.name;
+  const provider = order.organization ?? order.service?.organization;
+
   if (order.status === "confirmed") {
     await database
       .update(orderInvoice)
@@ -170,11 +174,11 @@ orders.patch("/:id/status", async (c) => {
       // TODO: Improve this email
       await notification.queueNotification([order.user.id], {
         title: "Service Confirmed",
-        description: `Your service "${order.service?.name ?? "Unknown"}" has been confirmed and will start soon.`,
+        description: `Your service "${orderName}" has been confirmed and will start soon.`,
         content: ServiceConfirmedMail({
           userName: order.user ? `${order.user.firstName} ${order.user.lastName ?? ""}`.trim() : "Unknown",
-          serviceName: order.service?.name ?? "Unknown",
-          serviceProvider: order.service?.organization?.name ?? "Unknown",
+          serviceName: orderName,
+          serviceProvider: provider?.name ?? "Unknown",
           orderNumber: order.id,
           startDate: new Date().toLocaleDateString(), // Could be more specific if available
           estimatedCompletion: "To be determined", // Could be more specific if available
@@ -184,13 +188,13 @@ orders.patch("/:id/status", async (c) => {
       });
     }
 
-    if (order.service?.organization) {
+    if (provider) {
       // Send notification to organization
       // TODO: Improve this email
-      await notification.queueNotification([order.service.organization.id], {
+      await notification.queueNotification([provider.id], {
         title: "Service Order Confirmed",
-        description: `A service order for "${order.service.name}" has been confirmed.`,
-        content: `A service order has been confirmed by ${order.user ? `${order.user.firstName} ${order.user.lastName ?? ""}`.trim() : "Unknown"} for the service "${order.service.name}". The order ID is ${order.id}. Please prepare to start the service as soon as possible.`,
+        description: `A service order for "${orderName}" has been confirmed.`,
+        content: `A service order has been confirmed by ${order.user ? `${order.user.firstName} ${order.user.lastName ?? ""}`.trim() : "Unknown"} for the service "${orderName}". The order ID is ${order.id}. Please prepare to start the service as soon as possible.`,
       });
     }
   } else if (order.status === "completed") {
@@ -199,11 +203,11 @@ orders.patch("/:id/status", async (c) => {
       // TODO: Improve this email
       await notification.queueNotification([order.user.id], {
         title: "Service Completed",
-        description: `Your service "${order.service?.name ?? "Unknown"}" has been completed successfully!`,
+        description: `Your service "${orderName}" has been completed successfully!`,
         content: ServiceCompletedMail({
           userName: `${order.user.firstName} ${order.user.lastName ?? ""}`.trim(),
-          serviceName: order.service?.name ?? "Unknown",
-          serviceProvider: order.service?.organization?.name ?? "Unknown",
+          serviceName: orderName,
+          serviceProvider: provider?.name ?? "Unknown",
           orderNumber: order.id,
           completionDate: new Date().toLocaleDateString(),
           deliverables: undefined, // Can be added if available
@@ -212,13 +216,13 @@ orders.patch("/:id/status", async (c) => {
       });
     }
 
-    if (order.service?.organization) {
+    if (provider) {
       // Send notification to organization
       // TODO: Improve this email
-      await notification.queueNotification([order.service.organization.id], {
+      await notification.queueNotification([provider.id], {
         title: "Service Order Completed",
-        description: `A service order for "${order.service.name}" has been completed.`,
-        content: `A service order has been completed by ${order.user ? `${order.user.firstName} ${order.user.lastName ?? ""}`.trim() : "Unknown"} for the service "${order.service.name}". The order ID is ${order.id}. Please review the deliverables and mark the order as complete in your system.`,
+        description: `A service order for "${orderName}" has been completed.`,
+        content: `A service order has been completed by ${order.user ? `${order.user.firstName} ${order.user.lastName ?? ""}`.trim() : "Unknown"} for the service "${orderName}". The order ID is ${order.id}.`,
       });
     }
   } else if (order.status === "cancelled") {
@@ -232,23 +236,23 @@ orders.patch("/:id/status", async (c) => {
       // TODO: Improve this email
       await notification.queueNotification([order.user.id], {
         title: "Service Order Cancelled",
-        description: `Your service order for "${order.service?.name ?? "Unknown"}" has been cancelled.`,
+        description: `Your service order for "${orderName}" has been cancelled.`,
         content: ServiceCancelledMail({
           userName: `${order.user.firstName} ${order.user.lastName ?? ""}`.trim(),
-          serviceName: order.service?.name ?? "Unknown",
+          serviceName: orderName,
           orderNumber: order.id,
           cancellationReason: undefined, // Can be added if provided
         }),
       });
     }
 
-    if (order.service?.organization) {
+    if (provider) {
       // Send notification to organization
       // TODO: Improve this email
-      await notification.queueNotification([order.service.organization.id], {
+      await notification.queueNotification([provider.id], {
         title: "Service Order Cancelled",
-        description: `A service order for "${order.service.name}" has been cancelled.`,
-        content: `A service order has been cancelled by ${order.user ? `${order.user.firstName} ${order.user.lastName ?? ""}`.trim() : "Unknown"} for the service "${order.service.name}". The order ID is ${order.id}. Please update your records accordingly.`,
+        description: `A service order for "${orderName}" has been cancelled.`,
+        content: `A service order has been cancelled by ${order.user ? `${order.user.firstName} ${order.user.lastName ?? ""}`.trim() : "Unknown"} for the service "${orderName}". The order ID is ${order.id}. Please update your records accordingly.`,
       });
     }
   } else if (order.status === "rejected") {

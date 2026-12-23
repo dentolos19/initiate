@@ -11,6 +11,7 @@ import {
   userCountExtras,
 } from "#/lib/database/query-fragments.js";
 import { order, user as userTable, userFollow } from "#/lib/database/schema.js";
+import { sumByCurrency } from "#/lib/money.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
 import { database, insertEmbedding } from "#/lib/server/integrations/database.js";
 import { indexEmbeddings } from "#/lib/server/lib/embeddings.js";
@@ -426,19 +427,15 @@ users.get("/:id/invoices/statistics", async (c) => {
 
   const invoiceRows = await database.query.orderInvoice.findMany({
     where: { userId: id },
-    columns: { amount: true, status: true },
+    columns: { amount: true, currency: true, status: true },
   });
   const totalInvoices = invoiceRows.length;
   const draftInvoices = invoiceRows.filter((invoice) => invoice.status === "draft").length;
   const openInvoices = invoiceRows.filter((invoice) => invoice.status === "open").length;
   const paidInvoices = invoiceRows.filter((invoice) => invoice.status === "paid").length;
   const refundedInvoices = invoiceRows.filter((invoice) => invoice.status === "refunded").length;
-  const totalAmount = invoiceRows.reduce((sum, invoice) => sum + invoice.amount, 0);
-  const paidAmount = invoiceRows.reduce((sum, invoice) => sum + (invoice.status === "paid" ? invoice.amount : 0), 0);
-  const refundedAmount = invoiceRows.reduce(
-    (sum, invoice) => sum + (invoice.status === "refunded" ? invoice.amount : 0),
-    0,
-  );
+  const sum = (status?: string) => sumByCurrency(invoiceRows.filter((invoice) => !status || invoice.status === status));
+  const amounts = { open: sum("open"), paid: sum("paid"), refunded: sum("refunded"), total: sum() };
 
   return c.json({
     totalInvoices,
@@ -446,9 +443,7 @@ users.get("/:id/invoices/statistics", async (c) => {
     openInvoices,
     paidInvoices,
     refundedInvoices,
-    totalAmount,
-    paidAmount,
-    refundedAmount,
+    amounts,
   });
 });
 

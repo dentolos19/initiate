@@ -1,27 +1,26 @@
 import { z } from "zod";
 
 import { BackendPrimitives } from "#/lib/backend/primitives";
+import { sumSchema } from "#/lib/backend/schema";
 
 // dashboard schemas
 export const dashboardMetricsSchema = z.object({
-  totalRevenue: z.string(),
-  mrr: z.string(),
-  totalTransactions: z.number(),
-  avgOrderValue: z.string(),
+  averageOrder: sumSchema.array(),
+  orders: z.number(),
+  revenue: sumSchema.array(),
+  totalRevenue: sumSchema.array(),
 });
 
 export const dashboardChartDataSchema = z.object({
-  day: z.number(),
-  revenue: z.number().optional(),
-  signups: z.number().optional(),
-  date: z.string(),
+  dates: z.string().array(),
+  series: z.object({ amounts: z.number().array(), currency: z.string() }).array(),
 });
 
 export const dashboardServiceSchema = z.object({
   id: z.string(),
   name: z.string(),
   sales: z.number(),
-  revenue: z.string(),
+  revenue: sumSchema.array(),
 });
 
 export const dashboardTransactionSchema = z.object({
@@ -30,7 +29,7 @@ export const dashboardTransactionSchema = z.object({
   customer: z.string(),
   service: z.string(),
   plan: z.string(),
-  amount: z.string(),
+  amount: sumSchema.array(),
   status: z.string(),
 });
 
@@ -52,14 +51,14 @@ export type DashboardInsights = z.infer<typeof dashboardInsightsSchema>;
 
 export default function mapConnectors_dashboard(primitives: BackendPrimitives) {
   return {
-    getMetrics: async (): Promise<DashboardMetrics> => {
-      const response = await primitives.get("/dashboard/metrics");
+    getMetrics: async (days: number): Promise<DashboardMetrics> => {
+      const response = await primitives.get(`/dashboard/metrics?days=${days}`);
       return dashboardMetricsSchema.parse(response);
     },
 
-    getRevenueChart: async (): Promise<DashboardChartData[]> => {
-      const response = await primitives.get("/dashboard/charts/revenue");
-      return z.array(dashboardChartDataSchema).parse(response);
+    getRevenueChart: async (days: number): Promise<DashboardChartData> => {
+      const response = await primitives.get(`/dashboard/charts/revenue?days=${days}`);
+      return dashboardChartDataSchema.parse(response);
     },
 
     getTopServices: async (): Promise<DashboardService[]> => {
