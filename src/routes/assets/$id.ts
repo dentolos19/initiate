@@ -1,32 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { env } from "cloudflare:workers";
 
-function getId(request: Request) {
-  const id = decodeURIComponent(new URL(request.url).pathname.split("/").at(-1) ?? "");
-  if (!id || id.includes("..") || id.includes("/")) throw new Error("Invalid asset identifier.");
-  return id;
-}
-
-function getHeaders(object: R2Object, request: Request) {
-  const headers = new Headers();
-  const name = new URL(request.url).searchParams.get("name") ?? object.customMetadata?.name;
-
-  object.writeHttpMetadata(headers);
-  headers.set("Accept-Ranges", "bytes");
-  headers.set("ETag", object.httpEtag);
-  if (name) headers.set("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(name)}`);
-  if (!headers.has("Content-Type") && object.customMetadata?.type) {
-    headers.set("Content-Type", object.customMetadata.type);
-  }
-
-  return headers;
-}
+import { getAssetHeaders, getAssetId } from "#/lib/assets.server";
 
 async function head(request: Request) {
-  const object = await env.BUCKET.head(getId(request));
+  const id = getAssetId(request);
+  const object = id && (await env.BUCKET.head(id));
   if (!object) return new Response("Asset not found.", { status: 404 });
 
-  const headers = getHeaders(object, request);
+  const headers = getAssetHeaders(object, request);
   headers.set("Content-Length", object.size.toString());
   return new Response(null, { headers });
 }
@@ -42,10 +24,11 @@ function getRange(range: R2Range, size: number) {
 }
 
 async function get(request: Request) {
-  const object = await env.BUCKET.get(getId(request), { range: request.headers });
+  const id = getAssetId(request);
+  const object = id && (await env.BUCKET.get(id, { range: request.headers }));
   if (!object) return new Response("Asset not found.", { status: 404 });
 
-  const headers = getHeaders(object, request);
+  const headers = getAssetHeaders(object, request);
   if (!object.range) {
     headers.set("Content-Length", object.size.toString());
     return new Response(object.body, { headers });
