@@ -1,6 +1,7 @@
 import { createRootRoute, HeadContent, Outlet, ScriptOnce, Scripts } from "@tanstack/react-router";
 
 import AppProvider from "#/components/app-provider";
+import ConceptNotice from "#/components/concept-notice";
 import { Toaster } from "#/components/ui/sonner";
 
 import styles from "../styles.css?url";
@@ -62,6 +63,7 @@ function Document({ children }: { children: React.ReactNode }) {
       </head>
       <body>
         {children}
+        <ConceptNotice />
         <Scripts />
       </body>
     </html>

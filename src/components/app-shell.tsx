@@ -13,7 +13,7 @@ export default function AppShell(props: { children?: ReactNode }) {
       </a>
       <main
         id="main-content"
-        className="h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain focus:outline-none"
+        className="h-[calc(100dvh-4rem-var(--concept-notice-height))] overflow-y-auto overscroll-contain focus:outline-none"
         tabIndex={-1}
       >
         {props.children}

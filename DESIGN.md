@@ -94,6 +94,8 @@ At narrow widths, stack header content and actions. Preserve touch targets near 
 
 **The Divider Grid Rule.** When several peer metrics or panels share a row, place them in one grid and separate them with rules. Do not render each metric as an elevated card.
 
+Every page ends with a slim notice that the app is a concept, not for use in real situations. [`src/components/concept-notice.tsx`](src/components/concept-notice.tsx) stays fixed at the bottom of the screen, so anything pinned there or sized to the screen subtracts `--concept-notice-height`.
+
 ## Elevation & Depth
 
 Initiate is flat by default. Page hierarchy comes from canvas color, subtle surface changes, and one-pixel borders. Static page sections and object cards do not need a shadow.

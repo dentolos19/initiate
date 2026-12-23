@@ -54,7 +54,7 @@ function NestedLayout(props: LayoutProps) {
 
   return (
     <>
-      <Sidebar className={"mt-16 h-[calc(100dvh-)]"} collapsible={"icon"}>
+      <Sidebar className={"mt-16 h-[calc(100dvh-4rem-var(--concept-notice-height))]"} collapsible={"icon"}>
         <SidebarContent>
           <Link className={"h-16 border-b md:hidden"} href={"/"}>
             <LogoTitle className={"mx-auto h-full w-auto"} />

@@ -54,7 +54,7 @@ export function CallInterface({ callType, realtimeKitRoom, onCallEnd }: CallInte
   }
 
   return (
-    <div className="relative h-[calc(100dvh-4rem)] overflow-hidden bg-background">
+    <div className="relative h-[calc(100dvh-4rem-var(--concept-notice-height))] overflow-hidden bg-background">
       <RtkMeeting className="size-full" meeting={meeting} mode="fill" showSetupScreen />
       <Button
         className="absolute top-4 right-4 z-50 shadow-lg"

@@ -151,7 +151,7 @@ export default function AdvisorProvider(props: LayoutProps) {
             aria-label="Open Advisor"
             type="button"
             className={cn(
-              "fixed right-4 bottom-4 z-50 cursor-pointer rounded-lg border bg-secondary p-3 transition focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              "fixed right-4 bottom-[calc(1rem+var(--concept-notice-height))] z-50 cursor-pointer rounded-lg border bg-secondary p-3 transition focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
               buttonVisible || "hidden",
             )}
             onClick={() => setPopoverOpen(true)}
