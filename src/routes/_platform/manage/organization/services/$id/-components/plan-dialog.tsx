@@ -1,6 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { SelectValue } from "@radix-ui/react-select";
-import { useEffect } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -17,237 +16,180 @@ import {
 } from "#/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "#/components/ui/form";
 import { Input } from "#/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover";
-import { Select, SelectContent, SelectItem, SelectTrigger } from "#/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { Textarea } from "#/components/ui/textarea";
 import useBackend from "#/lib/backend/client";
 import { Service, ServicePlan } from "#/lib/backend/schema";
-import PlanDeploymentTab from "#/routes/_platform/manage/organization/services/$id/-components/plan-deployment-tab";
-import PlanFeaturesTab from "#/routes/_platform/manage/organization/services/$id/-components/plan-features-tab";
-import PlanPricingTab from "#/routes/_platform/manage/organization/services/$id/-components/plan-pricing-tab";
+import { usePrompt } from "#/lib/providers/prompt";
+import { toMinorUnits } from "#/lib/utils";
+import PlanPricing from "#/routes/_platform/manage/organization/services/$id/-components/plan-pricing";
 
-export const schema = z.object({
-  id: z.string().optional(),
-  name: z.string(),
-  description: z.string().optional(),
-  status: z.string(),
-  default: z.boolean(),
-  type: z.string(),
+const schema = z.object({
+  amount: z.number({ error: "Enter a price." }).min(0, "Enter a price of 0 or more."),
   currency: z.string(),
-  amount: z.number(),
+  default: z.boolean(),
+  description: z.string().optional(),
+  id: z.string().optional(),
+  name: z.string().trim().min(1, "Enter a name."),
+  status: z.string(),
+  type: z.string(),
 });
 
-export default function PlanDialog(props: {
-  service: Service;
+export type PlanValues = z.infer<typeof schema>;
+
+export default function PlanDialog({
+  open,
+  plan,
+  service,
+  onOpenChange,
+  onSave,
+}: {
+  open: boolean;
   plan?: ServicePlan;
-  open?: boolean;
-  setOpen?: (open: boolean) => void;
-  reloadCallback?: () => void;
+  service: Service;
+  onOpenChange: (open: boolean) => void;
+  onSave: () => void;
 }) {
   const backend = useBackend();
-  const form = useForm({ resolver: zodResolver(schema) });
+  const { confirm } = usePrompt();
+  const [deleting, setDeleting] = useState(false);
+  const form = useForm<PlanValues>({ resolver: zodResolver(schema) });
   const { reset } = form;
-
-  function createSubmitHandler() {
-    return form.handleSubmit(async (data) => {
-      try {
-        if (props.plan) {
-          await backend.service.updateServicePlan(props.service.id, props.plan.id, data);
-          toast.success("Plan saved.");
-        } else {
-          await backend.service.createServicePlan(props.service.id, {
-            ...data,
-            data: {
-              type: data.type,
-              currency: data.currency,
-              unit_amount: Math.round(data.amount * 100),
-            },
-          });
-          toast.success("Plan created.");
-        }
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not save the plan.");
-        return;
-      }
-
-      props.reloadCallback?.();
-      props.setOpen?.(false);
-    });
-  }
-
-  function createDeleteHandler() {
-    return async () => {
-      if (!props.plan) return;
-
-      try {
-        await backend.service.deleteServicePlan(props.service.id, props.plan.id);
-        toast.success("Plan deleted.");
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not delete the plan.");
-        return;
-      }
-
-      props.reloadCallback?.();
-      props.setOpen?.(false);
-    };
-  }
-
-  function handleClose() {
-    props.setOpen?.(false);
-  }
+  const busy = deleting || form.formState.isSubmitting;
 
   useEffect(() => {
-    if (!props.open) return;
-    const price = props.plan?.priceData;
+    if (!open) return;
+    const price = plan?.priceData;
     reset({
-      id: props.plan?.id,
-      name: props.plan?.name,
-      description: props.plan?.description ?? undefined,
-      status: props.plan?.status ?? "active",
-      default: props.plan?.default ?? false,
-      type: props.plan?.priceData?.type ?? "one_time",
-      currency: props.plan?.priceData?.currency ?? "sgd",
-      amount: price && "unit_amount" in price ? price.unit_amount / 100 : 5,
+      amount: price && "unit_amount" in price ? price.unit_amount / 100 : undefined,
+      currency: price?.currency ?? "sgd",
+      default: plan?.default ?? false,
+      description: plan?.description ?? "",
+      id: plan?.id,
+      name: plan?.name ?? "",
+      status: plan?.status ?? "active",
+      type: price?.type ?? "one_time",
     });
-  }, [props.open, props.plan, reset]);
+  }, [open, plan, reset]);
+
+  const save = form.handleSubmit(async (values) => {
+    try {
+      if (plan) {
+        await backend.service.updateServicePlan(service.id, plan.id, values);
+      } else {
+        await backend.service.createServicePlan(service.id, {
+          ...values,
+          data: { currency: values.currency, type: values.type, unit_amount: toMinorUnits(values.amount) },
+        });
+      }
+      toast.success(plan ? "Plan saved." : "Plan created.");
+      onSave();
+      onOpenChange(false);
+    } catch (error) {
+      console.error("Failed to save the plan.", error);
+      toast.error(error instanceof Error ? error.message : "We couldn't save the plan.");
+    }
+  });
+
+  const handleSubmit = (event: FormEvent) => {
+    // The service form contains this dialog in React, so its submit would run too.
+    event.stopPropagation();
+    void save(event);
+  };
+
+  const handleDelete = async () => {
+    if (!plan) return;
+    if (!(await confirm(`People can no longer order “${plan.name}”. This cannot be undone.`, "Delete Plan?", "Delete")))
+      return;
+    setDeleting(true);
+    try {
+      await backend.service.deleteServicePlan(service.id, plan.id);
+      toast.success("Plan deleted.");
+      onSave();
+      onOpenChange(false);
+    } catch (error) {
+      console.error("Failed to delete the plan.", error);
+      toast.error(error instanceof Error ? error.message : "We couldn't delete the plan.");
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
-    <Dialog open={props.open} onOpenChange={props.setOpen}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{props.plan ? "Edit Plan" : "New Plan"}</DialogTitle>
-          <DialogDescription>
-            {props.plan ? "Edit the plan details." : "Create a new plan for your service."}
-          </DialogDescription>
-        </DialogHeader>
         <Form {...form}>
-          <div className={"space-y-4"}>
-            {/* Name */}
-            <FormField
-              control={form.control}
-              name={"name"}
-              render={({ field, formState }) => (
-                <FormItem>
-                  <FormLabel>Name</FormLabel>
-                  <FormControl>
-                    <Input
-                      value={field.value}
-                      placeholder={"My Plan"}
-                      onChange={field.onChange}
-                      disabled={formState.isSubmitting}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            {/* Description */}
-            <FormField
-              control={form.control}
-              name={"description"}
-              render={({ field, formState }) => (
-                <FormItem>
-                  <FormLabel>Description</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      value={field.value}
-                      placeholder={"Expect something amazing!"}
-                      onChange={field.onChange}
-                      disabled={formState.isSubmitting}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            {/* Status */}
-            <FormField
-              control={form.control}
-              name={"status"}
-              render={({ field, formState }) => (
-                <FormItem>
-                  <FormLabel>Status</FormLabel>
-
-                  <Select value={field.value} disabled={formState.isSubmitting} onValueChange={field.onChange}>
+          <form className={"contents"} noValidate onSubmit={handleSubmit}>
+            <DialogHeader>
+              <DialogTitle>{plan ? "Edit Plan" : "New Plan"}</DialogTitle>
+              <DialogDescription>
+                {plan
+                  ? "The price stays as it was when you created the plan."
+                  : "What people can order, and its price."}
+              </DialogDescription>
+            </DialogHeader>
+            <div className={"flex flex-col gap-4"}>
+              <FormField
+                control={form.control}
+                name={"name"}
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Name</FormLabel>
                     <FormControl>
-                      <SelectTrigger className={"w-full"}>
-                        <SelectValue />
-                      </SelectTrigger>
+                      <Input {...field} disabled={busy} placeholder={"Starter"} />
                     </FormControl>
-                    <SelectContent>
-                      <SelectItem value={"active"}>Active</SelectItem>
-                    </SelectContent>
-                  </Select>
-
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            {/* Status */}
-            <FormField
-              control={form.control}
-              name={"default"}
-              render={({ field, formState }) => (
-                <FormItem className={"flex items-center"}>
-                  <FormControl>
-                    <Checkbox
-                      checked={field.value}
-                      disabled={formState.isSubmitting}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                  <FormLabel>Default</FormLabel>
-                </FormItem>
-              )}
-            />
-
-            <Tabs defaultValue={"pricing"}>
-              <TabsList className={"w-full"}>
-                <TabsTrigger value={"pricing"}>Pricing</TabsTrigger>
-                <TabsTrigger value={"features"}>Features</TabsTrigger>
-                <TabsTrigger value={"deployment"}>Deployment</TabsTrigger>
-              </TabsList>
-
-              <TabsContent value={"pricing"}>
-                <PlanPricingTab form={form} />
-              </TabsContent>
-
-              <TabsContent value={"features"}>
-                <PlanFeaturesTab form={form} />
-              </TabsContent>
-
-              <TabsContent value={"deployment"}>
-                <PlanDeploymentTab form={form} />
-              </TabsContent>
-            </Tabs>
-          </div>
-        </Form>
-        <DialogFooter>
-          <Button variant={"outline"} onClick={handleClose}>
-            Cancel
-          </Button>
-          {props.plan && (
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant={"destructive"}>Delete</Button>
-              </PopoverTrigger>
-              <PopoverContent className={"w-60"}>
-                <h3 className={"mb-1 font-bold"}>Are you sure?</h3>
-                <p className={"mb-2 text-sm text-muted-foreground"}>This action is permanent!</p>
-                <Button variant={"destructive"} onClick={createDeleteHandler()}>
-                  Delete
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name={"description"}
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Description</FormLabel>
+                    <FormControl>
+                      <Textarea {...field} disabled={busy} placeholder={"What the buyer gets."} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <PlanPricing disabled={busy} form={form} locked={!!plan} />
+              <FormField
+                control={form.control}
+                name={"default"}
+                render={({ field }) => (
+                  <FormItem className={"flex items-center gap-2"}>
+                    <FormControl>
+                      <Checkbox checked={field.value} disabled={busy} onCheckedChange={field.onChange} />
+                    </FormControl>
+                    <FormLabel>Show this plan's price on the market</FormLabel>
+                  </FormItem>
+                )}
+              />
+              <p className={"text-sm text-muted-foreground"}>Plan features and deployment options are coming soon.</p>
+            </div>
+            <DialogFooter>
+              {plan && (
+                <Button
+                  className={"text-destructive sm:mr-auto"}
+                  disabled={busy}
+                  type={"button"}
+                  variant={"ghost"}
+                  onClick={handleDelete}
+                >
+                  Delete Plan
                 </Button>
-              </PopoverContent>
-            </Popover>
-          )}
-          <Button variant={"default"} onClick={createSubmitHandler()}>
-            {props.plan ? "Update" : "Create"}
-          </Button>
-        </DialogFooter>
+              )}
+              <Button disabled={busy} type={"button"} variant={"outline"} onClick={() => onOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button disabled={busy} type={"submit"}>
+                {plan ? "Save Plan" : "Create Plan"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

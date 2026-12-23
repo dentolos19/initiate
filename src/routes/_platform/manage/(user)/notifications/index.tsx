@@ -1,15 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ArchiveIcon, ArchiveRestoreIcon, BellIcon, InfoIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArchiveIcon, ArchiveRestoreIcon } from "lucide-react";
+import { useCallback, useState } from "react";
 import { toast } from "sonner";
 
-import LoadingSpinner from "#/components/loading-spinner";
 import { Button } from "#/components/ui/button";
+import Empty from "#/components/ui/empty";
 import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
-import { Tabs, TabsList, TabsTrigger } from "#/components/ui/tabs";
+import { Skeleton } from "#/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import useBackend from "#/lib/backend/client";
 import { Notification } from "#/lib/backend/connectors/notifications";
 import { useStateUrl } from "#/lib/hooks";
+import { useRequest } from "#/lib/hooks/use-request";
 import { formatDateTime } from "#/lib/utils";
 import NotificationDialog from "#/routes/_platform/manage/(user)/notifications/-components/notification-dialog";
 
@@ -17,76 +19,29 @@ export const Route = createFileRoute("/_platform/manage/(user)/notifications/")(
 
 function Page() {
   const backend = useBackend();
-
   const [tab, setTab] = useStateUrl("tab", "inbox");
+  const [moving, setMoving] = useState<string>();
+  const [selected, setSelected] = useState<Notification>();
+  const [open, setOpen] = useState(false);
+  const archived = tab === "archived";
 
-  const [loading, setLoading] = useState<boolean>(true);
-  const [archiving, setArchiving] = useState<string | null>(null);
-  const [unarchiving, setUnarchiving] = useState<string | null>(null);
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [selectedNotification, setSelectedNotification] = useState<Notification | null>(null);
-  const [isDialogOpen, setIsDialogOpen] = useState<boolean>(false);
+  const load = useCallback(() => backend.notifications.getUserNotifications(tab), [backend.notifications, tab]);
+  const notifications = useRequest(load);
 
-  useEffect(() => {
-    setLoading(true);
-    backend.notifications
-      .getUserNotifications(tab)
-      .then((notifications) => {
-        setNotifications(notifications);
-      })
-      .catch((error) => {
-        console.error(error);
-        toast.error(error.message);
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, [tab, backend.notifications]);
-
-  const handleArchiveNotification = (notificationId: string) => {
-    setArchiving(notificationId);
-    backend.notifications
-      .archiveUserNotification(notificationId)
-      .then(() => {
-        // Remove notification from current list
-        setNotifications((prev) => prev.filter((n) => n.id !== notificationId));
-        // Clear selected notification if it was the archived one
-        if (selectedNotification?.id === notificationId) {
-          setSelectedNotification(null);
-          setIsDialogOpen(false);
-        }
-        toast.success("Notification archived successfully");
-      })
-      .catch((error) => {
-        console.error(error);
-        toast.error(error.message);
-      })
-      .finally(() => {
-        setArchiving(null);
-      });
-  };
-
-  const handleUnarchiveNotification = (notificationId: string) => {
-    setUnarchiving(notificationId);
-    backend.notifications
-      .unarchiveUserNotification(notificationId)
-      .then(() => {
-        // Remove notification from current list
-        setNotifications((prev) => prev.filter((n) => n.id !== notificationId));
-        // Clear selected notification if it was the unarchived one
-        if (selectedNotification?.id === notificationId) {
-          setSelectedNotification(null);
-          setIsDialogOpen(false);
-        }
-        toast.success("Notification unarchived successfully");
-      })
-      .catch((error) => {
-        console.error(error);
-        toast.error(error.message);
-      })
-      .finally(() => {
-        setUnarchiving(null);
-      });
+  const handleMove = async (notification: Notification) => {
+    setMoving(notification.id);
+    try {
+      if (archived) await backend.notifications.unarchiveUserNotification(notification.id);
+      else await backend.notifications.archiveUserNotification(notification.id);
+      notifications.setData((current) => current.filter((item) => item.id !== notification.id));
+      setOpen(false);
+      toast.success(archived ? "Moved to your inbox." : "Notification archived.");
+    } catch (error) {
+      console.error("Failed to move the notification.", error);
+      toast.error(error instanceof Error ? error.message : "We couldn't move the notification.");
+    } finally {
+      setMoving(undefined);
+    }
   };
 
   return (
@@ -97,113 +52,94 @@ function Page() {
           <PageDescription>Updates about your orders, messages, and organization.</PageDescription>
         </PageHeading>
       </PageHeader>
-      <Tabs
-        value={tab}
-        onValueChange={(value) => {
-          setTab(value);
-          setSelectedNotification(null);
-          setIsDialogOpen(false);
-        }}
-      >
-        <TabsList className={"w-full rounded-none border-b bg-sidebar"}>
+
+      <Tabs className={"gap-0"} value={tab} onValueChange={setTab}>
+        <TabsList aria-label={"Notifications"} variant={"line"}>
           <TabsTrigger value={"inbox"}>Inbox</TabsTrigger>
           <TabsTrigger value={"archived"}>Archived</TabsTrigger>
         </TabsList>
-      </Tabs>
-
-      {loading && (
-        <div className={"my-20"}>
-          <LoadingSpinner />
-        </div>
-      )}
-
-      {!loading && notifications.length === 0 && (
-        <div className={"my-20 text-center text-muted-foreground"}>
-          <BellIcon className={"mx-auto mb-4 size-12"} />
-          <h2 className={"mb-2 text-lg font-medium"}>
-            {tab === "archived" ? "No Archived Notifications" : "No Notifications Yet"}
-          </h2>
-          <p className={"text-sm"}>
-            {tab === "archived"
-              ? "Notifications you archive appear here."
-              : "Updates about your orders and messages appear here."}
-          </p>
-        </div>
-      )}
-
-      {!loading && notifications.length > 0 && (
-        <>
-          <div className={"flex-1"}>
-            {/* Notification List */}
-            {notifications.map((notification) => (
-              <div
-                key={notification.id}
-                className={"flex justify-between gap-2 border-b p-4 transition hover:bg-muted"}
-              >
-                <button
-                  type="button"
-                  className={"flex min-w-0 flex-1 cursor-pointer text-left"}
-                  onClick={() => {
-                    setSelectedNotification(notification);
-                    setIsDialogOpen(true);
-                  }}
-                >
-                  <div className={"flex-1"}>
-                    <div className={"flex items-center gap-2 font-medium"}>
-                      <InfoIcon className={"size-5"} />
-                      <span>{notification.title}</span>
-                    </div>
-                    <p className={"text-sm text-muted-foreground"}>{notification.description}</p>
-                    <p className={"text-xs text-muted-foreground"}>{formatDateTime(notification.createdAt)}</p>
-                  </div>
-                </button>
-
-                <div className={"flex items-center gap-2"}>
-                  {tab === "inbox" && (
-                    <Button
-                      aria-label="Archive"
-                      size={"icon"}
-                      variant={"ghost"}
-                      disabled={archiving === notification.id}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleArchiveNotification(notification.id);
-                      }}
-                    >
-                      <ArchiveIcon className={"size-4"} />
-                    </Button>
-                  )}
-                  {tab === "archived" && (
-                    <Button
-                      aria-label="Move to Inbox"
-                      size={"icon"}
-                      variant={"ghost"}
-                      disabled={unarchiving === notification.id}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleUnarchiveNotification(notification.id);
-                      }}
-                    >
-                      <ArchiveRestoreIcon className={"size-4"} />
-                    </Button>
-                  )}
+        <TabsContent value={tab}>
+          {notifications.loading && (
+            <div className={"divide-y border-b"} aria-hidden={"true"}>
+              {[0, 1, 2].map((row) => (
+                <div key={row} className={"flex flex-col gap-2 px-4 py-4 sm:px-6"}>
+                  <Skeleton className={"h-4 w-48"} />
+                  <Skeleton className={"h-4 w-72 max-w-full"} />
                 </div>
-              </div>
-            ))}
-          </div>
-
-          <NotificationDialog
-            notification={selectedNotification}
-            isOpen={isDialogOpen}
-            onOpenChange={setIsDialogOpen}
-            tab={tab}
-            archiving={archiving}
-            unarchiving={unarchiving}
-            onArchive={handleArchiveNotification}
-            onUnarchive={handleUnarchiveNotification}
-          />
-        </>
-      )}
+              ))}
+            </div>
+          )}
+          {notifications.failed && (
+            <Empty title={"We couldn't load your notifications."}>
+              <Button variant={"outline"} onClick={notifications.reload}>
+                Try Again
+              </Button>
+            </Empty>
+          )}
+          {notifications.data?.length === 0 && (
+            <Empty
+              description={
+                archived
+                  ? "Notifications you archive appear here."
+                  : "Updates about your orders and messages appear here."
+              }
+              title={archived ? "Nothing Archived" : "No Notifications Yet"}
+            />
+          )}
+          {!!notifications.data?.length && (
+            <ul className={"divide-y border-b"}>
+              {notifications.data.map((notification) => (
+                <li
+                  key={notification.id}
+                  className={
+                    "relative flex items-center gap-3 px-4 py-4 transition-colors focus-within:bg-muted/50 hover:bg-muted/50 sm:px-6"
+                  }
+                >
+                  <div className={"min-w-0 flex-1"}>
+                    <h2 className={"font-medium wrap-anywhere"}>
+                      <button
+                        className={
+                          "cursor-pointer text-left outline-none after:absolute after:inset-0 focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"
+                        }
+                        type={"button"}
+                        onClick={() => {
+                          setSelected(notification);
+                          setOpen(true);
+                        }}
+                      >
+                        {notification.title}
+                      </button>
+                    </h2>
+                    <p className={"mt-0.5 line-clamp-2 text-sm wrap-anywhere text-muted-foreground"}>
+                      {notification.description}
+                    </p>
+                    <p className={"mt-1 text-xs text-muted-foreground"}>{formatDateTime(notification.createdAt)}</p>
+                  </div>
+                  <Button
+                    aria-label={archived ? `Move “${notification.title}” to Inbox` : `Archive “${notification.title}”`}
+                    className={"relative shrink-0"}
+                    disabled={moving === notification.id}
+                    size={"icon"}
+                    title={archived ? "Move to Inbox" : "Archive"}
+                    variant={"ghost"}
+                    onClick={() => handleMove(notification)}
+                  >
+                    {archived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </TabsContent>
+      </Tabs>
+      <NotificationDialog
+        archived={archived}
+        busy={!!moving}
+        notification={selected}
+        open={open}
+        onMove={handleMove}
+        onOpenChange={setOpen}
+      />
     </PageShell>
   );
 }

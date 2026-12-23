@@ -1,265 +1,196 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { SaveIcon } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
 import { Button } from "#/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "#/components/ui/dialog";
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "#/components/ui/form";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "#/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "#/components/ui/form";
 import { Input } from "#/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { Textarea } from "#/components/ui/textarea";
-import FormWrapper from "#/components/ui/wrappers/form";
 import useBackend from "#/lib/backend/client";
 import { OrderInvoice, OrderMilestone } from "#/lib/backend/connectors/orders";
 import { currencySchema } from "#/lib/backend/schema";
 import currencies from "#/lib/store/currencies";
-import { notifyLoading } from "#/lib/utils";
+import { toMinorUnits } from "#/lib/utils";
 
 const schema = z.object({
+  amount: z.number({ error: "Enter an amount." }).min(0.01, "Enter an amount above 0."),
   currency: currencySchema,
-  amount: z.number(),
   description: z.string().optional(),
-  milestoneId: z.string().optional(),
+  milestoneId: z.string(),
 });
 
-export default function InvoiceDialog(props: {
+export default function InvoiceDialog({
+  invoice,
+  milestones,
+  open,
+  orderId,
+  onOpenChange,
+  onSave,
+}: {
+  invoice?: OrderInvoice;
+  milestones: OrderMilestone[];
   open: boolean;
-  data: { orderId: string; invoice: OrderInvoice | null };
+  orderId: string;
   onOpenChange: (open: boolean) => void;
-  onCallback: () => void;
+  onSave: () => void;
 }) {
   const backend = useBackend();
-
-  const mode = props.data.invoice ? "update" : "create";
-  const editable =
-    mode === "create" ||
-    (props.data.invoice && (props.data.invoice.status === "draft" || props.data.invoice.status === "open"));
-
-  const [milestones, setMilestones] = useState<OrderMilestone[]>([]);
-  const form = useForm({ resolver: zodResolver(schema) });
+  const form = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema) });
   const { reset } = form;
+  const busy = form.formState.isSubmitting;
 
-  const loadMilestones = useCallback(() => {
-    backend.orders
-      .getOrderMilestones(props.data.orderId)
-      .then((milestones) => {
-        setMilestones(milestones);
-      })
-      .catch((error: Error) => {
-        console.error(error);
-        toast.error(error.message);
-      });
-  }, [backend.orders, props.data.orderId]);
-
-  function createSubmitHandler() {
-    return form.handleSubmit(async (values) => {
-      if (props.data.invoice) {
-        notifyLoading(
-          "Updating invoice…",
-          backend.orders
-            .updateOrderInvoice(props.data.invoice.id, {
-              currency: values.currency,
-              amount: values.amount * 100,
-              description: values.description?.trim(),
-              milestoneId: values.milestoneId === "none" ? null : values.milestoneId,
-            })
-            .then(() => {
-              props.onCallback();
-              props.onOpenChange(false);
-            })
-            .catch((error: Error) => {
-              console.error(error);
-              toast.error(error.message);
-            }),
-        );
-      } else {
-        notifyLoading(
-          "Creating invoice…",
-          backend.orders
-            .createOrderInvoice(props.data.orderId, {
-              currency: values.currency,
-              amount: values.amount * 100,
-              description: values.description?.trim(),
-              milestoneId: values.milestoneId === "none" ? null : values.milestoneId,
-            })
-            .then(() => {
-              props.onCallback();
-              props.onOpenChange(false);
-            })
-            .catch((error: Error) => {
-              console.error(error);
-              toast.error(error.message);
-            }),
-        );
-      }
+  useEffect(() => {
+    if (!open) return;
+    reset({
+      amount: invoice ? invoice.amount / 100 : undefined,
+      currency: invoice?.currency ?? "sgd",
+      description: invoice?.description ?? "",
+      milestoneId: invoice?.milestoneId ?? "none",
     });
-  }
+  }, [invoice, open, reset]);
 
-  useEffect(() => {
-    if (props.data.invoice) {
-      reset({
-        currency: props.data.invoice.currency || "sgd",
-        amount: props.data.invoice.amount / 100,
-        description: props.data.invoice.description || "",
-        milestoneId: props.data.invoice.milestoneId || "none",
-      });
-    } else {
-      reset({
-        currency: "sgd",
-        amount: 0,
-        description: "",
-        milestoneId: "none",
-      });
+  const save = form.handleSubmit(async (values) => {
+    const data = {
+      amount: toMinorUnits(values.amount),
+      currency: values.currency,
+      description: values.description?.trim(),
+      milestoneId: values.milestoneId === "none" ? null : values.milestoneId,
+    };
+    try {
+      if (invoice) await backend.orders.updateOrderInvoice(invoice.id, data);
+      else await backend.orders.createOrderInvoice(orderId, data);
+      toast.success(invoice ? "Invoice saved." : "Invoice created. Finalize it so the buyer can pay.");
+      onSave();
+      onOpenChange(false);
+    } catch (error) {
+      console.error("Failed to save the invoice.", error);
+      toast.error(error instanceof Error ? error.message : "We couldn't save the invoice.");
     }
-  }, [props.data.invoice, reset]);
-
-  useEffect(() => {
-    if (props.open) {
-      loadMilestones();
-    }
-  }, [props.open, loadMilestones]);
+  });
 
   return (
-    <FormWrapper form={form} onSubmit={createSubmitHandler()}>
-      <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-        <DialogContent className={"sm:max-w-[425px]"}>
-          <DialogHeader>
-            <DialogTitle>{mode === "update" ? "Edit Invoice" : "New Invoice"}</DialogTitle>
-          </DialogHeader>
-          <div className={"space-y-4"}>
-            {mode === "update" && (
-              <FormItem>
-                <FormLabel>ID</FormLabel>
-                <FormControl>
-                  <Input value={props.data.invoice?.id} disabled />
-                </FormControl>
-              </FormItem>
-            )}
-            <div className={"grid grid-cols-[auto_1fr] gap-2"}>
-              {/* Currency */}
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <Form {...form}>
+          <form className={"contents"} noValidate onSubmit={save}>
+            <DialogHeader>
+              <DialogTitle>{invoice ? "Edit Invoice" : "New Invoice"}</DialogTitle>
+              <DialogDescription>It stays a draft until you finalize it.</DialogDescription>
+            </DialogHeader>
+            <div className={"flex flex-col gap-4"}>
+              <div className={"grid grid-cols-[auto_1fr] items-start gap-3"}>
+                <FormField
+                  control={form.control}
+                  name={"currency"}
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Currency</FormLabel>
+                      <Select disabled={busy || !!invoice} value={field.value} onValueChange={field.onChange}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {currencies.map((currency) => (
+                            <SelectItem key={currency.value} value={currency.value}>
+                              {currency.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name={"amount"}
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Amount</FormLabel>
+                      <FormControl>
+                        <Input
+                          name={field.name}
+                          ref={field.ref}
+                          disabled={busy}
+                          inputMode={"decimal"}
+                          min={0.01}
+                          placeholder={"0.00"}
+                          step={0.01}
+                          type={"number"}
+                          value={Number.isFinite(field.value) ? field.value : ""}
+                          onBlur={field.onBlur}
+                          onChange={(event) =>
+                            field.onChange(event.target.value ? event.target.valueAsNumber : undefined)
+                          }
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
               <FormField
                 control={form.control}
-                name={"currency"}
-                render={({ field, formState }) => (
+                name={"milestoneId"}
+                render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Currency</FormLabel>
-
-                    <Select
-                      value={field.value}
-                      disabled={formState.isSubmitting || !editable || mode === "update"}
-                      onValueChange={field.onChange}
-                    >
+                    <FormLabel>Milestone</FormLabel>
+                    <Select disabled={busy} value={field.value} onValueChange={field.onChange}>
                       <FormControl>
-                        <SelectTrigger disabled={formState.isSubmitting}>
-                          <SelectValue placeholder={"Select currency…"} />
+                        <SelectTrigger className={"w-full"}>
+                          <SelectValue />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {currencies.map((currency) => (
-                          <SelectItem key={currency.value} value={currency.value}>
-                            {currency.label}
+                        <SelectItem value={"none"}>None</SelectItem>
+                        {milestones.map((milestone) => (
+                          <SelectItem key={milestone.id} value={milestone.id}>
+                            {milestone.name}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
-
                     <FormMessage />
                   </FormItem>
                 )}
               />
-
-              {/* Amount */}
               <FormField
                 control={form.control}
-                name={"amount"}
-                render={({ field, formState }) => (
+                name={"description"}
+                render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Amount</FormLabel>
+                    <FormLabel>Description (Optional)</FormLabel>
                     <FormControl>
-                      <Input
-                        type={"number"}
-                        value={field.value}
-                        disabled={formState.isSubmitting || !editable}
-                        onChange={(e) => {
-                          const value = parseFloat(e.target.value);
-                          if (!isNaN(value)) {
-                            field.onChange(value);
-                          } else {
-                            field.onChange(0);
-                          }
-                        }}
-                      />
+                      <Textarea {...field} disabled={busy} placeholder={"What this invoice is for."} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
             </div>
-
-            {/* Milestone */}
-            <FormField
-              control={form.control}
-              name={"milestoneId"}
-              render={({ field, formState }) => (
-                <FormItem>
-                  <FormLabel>Milestone (Optional)</FormLabel>
-
-                  <Select
-                    value={field.value}
-                    disabled={formState.isSubmitting || !editable}
-                    onValueChange={field.onChange}
-                  >
-                    <FormControl>
-                      <SelectTrigger className={"w-full"}>
-                        <SelectValue placeholder={"Select milestone…"} />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value={"none"}>No milestone</SelectItem>
-                      {milestones.map((milestone) => (
-                        <SelectItem key={milestone.id} value={milestone.id}>
-                          {milestone.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            {/* Description */}
-            <FormField
-              control={form.control}
-              name={"description"}
-              render={({ field, formState }) => (
-                <FormItem>
-                  <FormLabel>Description</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      placeholder={"Enter description…"}
-                      value={field.value}
-                      disabled={formState.isSubmitting || !editable}
-                      onChange={field.onChange}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </div>
-          <DialogFooter>
-            <Button type={"submit"} variant={"default"} onClick={createSubmitHandler()}>
-              <SaveIcon />
-              <span>{mode === "update" ? "Save" : "Create"}</span>
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </FormWrapper>
+            <DialogFooter>
+              <Button disabled={busy} type={"button"} variant={"outline"} onClick={() => onOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button disabled={busy} type={"submit"}>
+                {invoice ? "Save Invoice" : "Create Invoice"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
   );
 }

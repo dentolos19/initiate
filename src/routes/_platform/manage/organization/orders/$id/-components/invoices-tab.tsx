@@ -1,233 +1,199 @@
-import { CheckIcon, EditIcon, PlusIcon, RotateCcwIcon, TrashIcon } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { PencilIcon, PlusIcon, TrashIcon } from "lucide-react";
+import { useCallback, useState } from "react";
 import { toast } from "sonner";
 
-import LoadingSpinner from "#/components/loading-spinner";
-import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table";
+import Empty from "#/components/ui/empty";
+import StatusBadge from "#/components/ui/status-badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableMessage,
+  TableRow,
+  TableSkeleton,
+} from "#/components/ui/table";
 import useBackend from "#/lib/backend/client";
-import { Order, OrderInvoice, OrderMilestone } from "#/lib/backend/connectors/orders";
+import { Order, OrderInvoice } from "#/lib/backend/connectors/orders";
+import { useRequest } from "#/lib/hooks/use-request";
 import { usePrompt } from "#/lib/providers/prompt";
-import invoiceStatus from "#/lib/store/invoice-status";
-import { formatAmount, getLabel } from "#/lib/utils";
+import { formatAmount } from "#/lib/utils";
+import InvoiceDialog from "#/routes/_platform/manage/organization/orders/$id/-components/invoice-dialog";
 
-import InvoiceDialog from "./invoice-dialog";
+type Action = "delete" | "finalize" | "refund" | "void";
 
-export default function InvoicesTab(props: { order: Order }) {
+const copy: Record<Action, { destructive?: string; done: string; message: string; title: string }> = {
+  delete: {
+    destructive: "Delete",
+    done: "Invoice deleted.",
+    message: "This cannot be undone.",
+    title: "Delete Invoice?",
+  },
+  finalize: {
+    done: "Invoice finalized.",
+    message: "The buyer can then pay it, and you can no longer edit it.",
+    title: "Finalize Invoice?",
+  },
+  refund: {
+    destructive: "Refund",
+    done: "Invoice refunded.",
+    message: "The full amount goes back to the buyer. This cannot be undone.",
+    title: "Refund Invoice?",
+  },
+  void: {
+    destructive: "Void Invoice",
+    done: "Invoice voided.",
+    message: "The buyer can no longer pay it. This cannot be undone.",
+    title: "Void Invoice?",
+  },
+};
+
+export default function InvoicesTab({ order }: { order: Order }) {
   const backend = useBackend();
   const { confirm } = usePrompt();
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState<OrderInvoice>();
 
-  const [loading, setLoading] = useState<boolean>(true);
-  const [invoices, setInvoices] = useState<OrderInvoice[]>([]);
-  const [milestones, setMilestones] = useState<OrderMilestone[]>([]);
-  const [dialogOpen, setDialogOpen] = useState<boolean>(false);
-  const [selectedInvoice, setSelectedInvoice] = useState<OrderInvoice | null>(null);
+  const load = useCallback(async () => {
+    const [invoices, milestones] = await Promise.all([
+      backend.orders.getOrderInvoices(order.id),
+      backend.orders.getOrderMilestones(order.id),
+    ]);
+    return { invoices, milestones };
+  }, [backend.orders, order.id]);
+  const { data, failed, loading, reload } = useRequest(load);
 
-  const loadInvoices = useCallback(() => {
-    setLoading(true);
-    backend.orders
-      .getOrderInvoices(props.order.id)
-      .then((invoices) => {
-        setInvoices(invoices);
-      })
-      .catch((error: Error) => {
-        console.error(error);
-        toast.error(error.message);
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, [backend.orders, props.order.id]);
+  const requests: Record<Action, (id: string) => Promise<unknown>> = {
+    delete: backend.orders.deleteOrderInvoice,
+    finalize: backend.orders.finalizeOrderInvoice,
+    refund: backend.payments.refundInvoice,
+    void: backend.orders.deleteOrderInvoice,
+  };
 
-  const loadMilestones = useCallback(() => {
-    backend.orders
-      .getOrderMilestones(props.order.id)
-      .then((milestones) => {
-        setMilestones(milestones);
-      })
-      .catch((error: Error) => {
-        console.error(error);
-        toast.error(error.message);
-      });
-  }, [backend.orders, props.order.id]);
+  const handleOpen = (invoice?: OrderInvoice) => {
+    setSelected(invoice);
+    setOpen(true);
+  };
 
-  function handleCreateInvoice() {
-    setSelectedInvoice(null);
-    setDialogOpen(true);
-  }
-
-  function handleEditInvoice(invoiceId: string) {
-    setSelectedInvoice(invoices.find((invoice) => invoice.id === invoiceId) || null);
-    setDialogOpen(true);
-  }
-
-  async function handleDeleteInvoice(invoiceId: string) {
-    if (!(await confirm("This cannot be undone.", "Delete Invoice?", "Delete"))) return;
-    await backend.orders
-      .deleteOrderInvoice(invoiceId)
-      .then(() => {
-        toast.success("Invoice deleted successfully.");
-        loadInvoices();
-      })
-      .catch((error: Error) => {
-        console.error(error);
-        toast.error(error.message);
-      });
-  }
-
-  async function handleVoidInvoice(invoiceId: string) {
-    if (!(await confirm("This cannot be undone.", "Void Invoice?", "Void Invoice"))) return;
-    await backend.orders
-      .deleteOrderInvoice(invoiceId)
-      .then(() => {
-        toast.success("Invoice voided successfully.");
-        loadInvoices();
-      })
-      .catch((error: Error) => {
-        console.error(error);
-        toast.error(error.message);
-      });
-  }
-
-  async function handleFinalizeInvoice(invoice: OrderInvoice) {
-    if (!(await confirm("The buyer can then pay it. This cannot be undone.", "Finalize Invoice?"))) return;
-    await backend.orders
-      .finalizeOrderInvoice(invoice.id)
-      .then(() => {
-        toast.success("Invoice finalized successfully.");
-        loadInvoices();
-      })
-      .catch((error: Error) => {
-        console.error(error);
-        toast.error(error.message);
-      });
-  }
-
-  async function handleRefundInvoice(invoice: OrderInvoice) {
-    if (!(await confirm("The full amount goes back to the buyer. This cannot be undone.", "Refund Invoice?", "Refund")))
-      return;
-    await backend.payments
-      .refundInvoice(invoice.id)
-      .then((result) => {
-        toast.success(result.message);
-        loadInvoices();
-      })
-      .catch((error: Error) => toast.error(error.message));
-  }
-
-  function getMilestoneName(milestoneId: string | null | undefined): string {
-    if (!milestoneId) return "No milestone";
-    const milestone = milestones.find((m) => m.id === milestoneId);
-    return milestone ? milestone.name : "Unknown milestone";
-  }
-
-  useEffect(() => {
-    loadInvoices();
-    loadMilestones();
-  }, [loadInvoices, loadMilestones]);
-
-  if (loading) {
-    return (
-      <div className={"my-20"}>
-        <LoadingSpinner />
-      </div>
-    );
-  }
+  const handleAction = async (invoice: OrderInvoice, action: Action) => {
+    const text = copy[action];
+    if (!(await confirm(text.message, text.title, text.destructive))) return;
+    try {
+      await requests[action](invoice.id);
+      toast.success(text.done);
+    } catch (error) {
+      console.error("Failed to change the invoice.", error);
+      toast.error(error instanceof Error ? error.message : "We couldn't change the invoice.");
+    }
+    reload();
+  };
 
   return (
-    <div>
-      <div className={"flex h-12 items-center justify-between border-b bg-sidebar px-2"}>
-        <h3 className={"font-medium"}>Invoices</h3>
-        <Button variant={"outline"} size={"sm"} onClick={handleCreateInvoice}>
-          <PlusIcon />
-          <span>Create Invoice</span>
-        </Button>
-      </div>
-      <Table className={"border-b"}>
+    <>
+      {!!data?.invoices.length && (
+        <div className={"border-b px-4 py-3 sm:px-6"}>
+          <Button size={"sm"} variant={"outline"} onClick={() => handleOpen()}>
+            <PlusIcon />
+            New Invoice
+          </Button>
+        </div>
+      )}
+      <Table className={"border-b"} stacked>
         <TableHeader>
           <TableRow>
-            <TableHead>ID</TableHead>
-            <TableHead>Description</TableHead>
+            <TableHead>Invoice</TableHead>
             <TableHead>Milestone</TableHead>
-            <TableHead>Amount</TableHead>
             <TableHead>Status</TableHead>
-            <TableHead>Action</TableHead>
+            <TableHead className={"text-right"}>Amount</TableHead>
+            <TableHead>
+              <span className={"sr-only"}>Actions</span>
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {invoices.length === 0 ? (
-            <TableRow>
-              <TableCell colSpan={6} className={"py-8 text-center text-muted-foreground"}>
-                No invoices found. Create your first invoice to get started.
+          {loading && <TableSkeleton columns={5} />}
+          {failed && (
+            <TableMessage columns={5}>
+              <Empty title={"We couldn't load the invoices."}>
+                <Button variant={"outline"} onClick={reload}>
+                  Try Again
+                </Button>
+              </Empty>
+            </TableMessage>
+          )}
+          {data?.invoices.length === 0 && (
+            <TableMessage columns={5}>
+              <Empty
+                description={"Bill the buyer for this order, all at once or per milestone."}
+                title={"No Invoices Yet"}
+              >
+                <Button onClick={() => handleOpen()}>
+                  <PlusIcon />
+                  New Invoice
+                </Button>
+              </Empty>
+            </TableMessage>
+          )}
+          {data?.invoices.map((invoice) => (
+            <TableRow key={invoice.id}>
+              <TableCell className={"max-w-prose whitespace-normal"}>
+                <p className={"font-medium"}>{invoice.reference}</p>
+                {invoice.description && (
+                  <p className={"mt-0.5 wrap-anywhere text-muted-foreground"}>{invoice.description}</p>
+                )}
+              </TableCell>
+              <TableCell data-label={"Milestone"}>
+                {data.milestones.find((milestone) => milestone.id === invoice.milestoneId)?.name ?? "None"}
+              </TableCell>
+              <TableCell data-label={"Status"}>
+                <StatusBadge kind={"invoice"} status={invoice.status} />
+              </TableCell>
+              <TableCell className={"font-medium tabular-nums md:text-right"} data-label={"Amount"}>
+                {formatAmount(invoice.amount, invoice.currency)}
+              </TableCell>
+              <TableCell>
+                <div className={"flex flex-wrap gap-2 max-md:mt-2 max-md:empty:hidden md:justify-end"}>
+                  {invoice.status === "draft" && (
+                    <>
+                      <Button size={"sm"} onClick={() => handleAction(invoice, "finalize")}>
+                        Finalize
+                      </Button>
+                      <Button size={"sm"} variant={"outline"} onClick={() => handleOpen(invoice)}>
+                        <PencilIcon />
+                        Edit
+                      </Button>
+                      <Button size={"sm"} variant={"ghost"} onClick={() => handleAction(invoice, "delete")}>
+                        <TrashIcon />
+                        Delete
+                      </Button>
+                    </>
+                  )}
+                  {invoice.status === "open" && (
+                    <Button size={"sm"} variant={"outline"} onClick={() => handleAction(invoice, "void")}>
+                      Void
+                    </Button>
+                  )}
+                  {invoice.status === "paid" && (
+                    <Button size={"sm"} variant={"outline"} onClick={() => handleAction(invoice, "refund")}>
+                      Refund
+                    </Button>
+                  )}
+                </div>
               </TableCell>
             </TableRow>
-          ) : (
-            invoices.map((invoice) => (
-              <TableRow key={invoice.id}>
-                <TableCell>{invoice.reference}</TableCell>
-                <TableCell>{invoice.description || "No description provided"}</TableCell>
-                <TableCell>{getMilestoneName(invoice.milestoneId)}</TableCell>
-                <TableCell>{formatAmount(invoice.amount, invoice.currency)}</TableCell>
-                <TableCell>
-                  <Badge variant={"outline"}>{getLabel(invoiceStatus, invoice.status, "Unknown")}</Badge>
-                </TableCell>
-                <TableCell>
-                  <div className={"flex gap-2"}>
-                    {/* Edit Invoice */}
-                    {invoice.status === "draft" && (
-                      <Button variant={"outline"} size={"sm"} onClick={() => handleEditInvoice(invoice.id)}>
-                        <EditIcon />
-                        <span>Edit</span>
-                      </Button>
-                    )}
-
-                    {/* Delete Invoice */}
-                    {invoice.status === "draft" && (
-                      <Button variant={"destructive"} size={"sm"} onClick={() => handleDeleteInvoice(invoice.id)}>
-                        <TrashIcon />
-                        <span>Delete</span>
-                      </Button>
-                    )}
-
-                    {/* Finalize Invoice */}
-                    {invoice.status === "draft" && (
-                      <Button variant={"outline"} size={"sm"} onClick={() => handleFinalizeInvoice(invoice)}>
-                        <CheckIcon />
-                        <span>Finalize</span>
-                      </Button>
-                    )}
-
-                    {/* Void Invoice */}
-                    {invoice.status === "open" && (
-                      <Button variant={"destructive"} size={"sm"} onClick={() => handleVoidInvoice(invoice.id)}>
-                        <TrashIcon />
-                        <span>Void</span>
-                      </Button>
-                    )}
-
-                    {invoice.status === "paid" && (
-                      <Button variant={"outline"} size={"sm"} onClick={() => handleRefundInvoice(invoice)}>
-                        <RotateCcwIcon />
-                        <span>Refund</span>
-                      </Button>
-                    )}
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))
-          )}
+          ))}
         </TableBody>
       </Table>
       <InvoiceDialog
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
-        data={{
-          orderId: props.order.id,
-          invoice: selectedInvoice,
-        }}
-        onCallback={loadInvoices}
+        invoice={selected}
+        milestones={data?.milestones ?? []}
+        open={open}
+        orderId={order.id}
+        onOpenChange={setOpen}
+        onSave={reload}
       />
-    </div>
+    </>
   );
 }

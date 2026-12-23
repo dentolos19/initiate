@@ -1,8 +1,9 @@
-import { EyeIcon, EyeOffIcon, KeyRoundIcon, Loader2Icon } from "lucide-react";
+import { Loader2Icon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "#/components/ui/button";
+import { FormSection } from "#/components/ui/form-section";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { Switch } from "#/components/ui/switch";
@@ -50,84 +51,80 @@ export default function PasswordForm() {
     }
   };
 
-  return (
-    <form className="space-y-4 border-t p-4 pt-6 sm:p-6" onSubmit={submit}>
-      <div>
-        <h2 className="text-lg font-semibold">Account Security</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Change the password you use to sign in.</p>
-      </div>
+  const type = showPasswords ? "text" : "password";
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="space-y-2">
+  return (
+    <form onSubmit={submit}>
+      <FormSection description={"Change the password you sign in with."} title={"Password"}>
+        <div className={"grid gap-2"}>
           <Label htmlFor="current-password">Current Password</Label>
           <Input
             id="current-password"
-            type={showPasswords ? "text" : "password"}
+            type={type}
             autoComplete="current-password"
             value={currentPassword}
             onChange={(event) => setCurrentPassword(event.target.value)}
             required
           />
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="new-password">New Password</Label>
-          <Input
-            id="new-password"
-            type={showPasswords ? "text" : "password"}
-            autoComplete="new-password"
-            minLength={8}
-            maxLength={128}
-            value={newPassword}
-            onChange={(event) => setNewPassword(event.target.value)}
-            required
-          />
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div className={"grid content-start gap-2"}>
+            <Label htmlFor="new-password">New Password</Label>
+            <Input
+              id="new-password"
+              type={type}
+              aria-describedby={"new-password-hint"}
+              autoComplete="new-password"
+              minLength={8}
+              maxLength={128}
+              value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)}
+              required
+            />
+            <p id="new-password-hint" className={"text-sm text-muted-foreground"}>
+              Use at least 8 characters.
+            </p>
+          </div>
+          <div className={"grid content-start gap-2"}>
+            <Label htmlFor="confirm-password">Repeat New Password</Label>
+            <Input
+              id="confirm-password"
+              type={type}
+              autoComplete="new-password"
+              minLength={8}
+              maxLength={128}
+              value={confirmation}
+              onChange={(event) => setConfirmation(event.target.value)}
+              required
+            />
+          </div>
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="confirm-password">Confirm New Password</Label>
-          <Input
-            id="confirm-password"
-            type={showPasswords ? "text" : "password"}
-            autoComplete="new-password"
-            minLength={8}
-            maxLength={128}
-            value={confirmation}
-            onChange={(event) => setConfirmation(event.target.value)}
-            required
-          />
-        </div>
-      </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+        <Label className={"min-h-11 gap-3 font-normal"} htmlFor="show-passwords">
+          <Switch id="show-passwords" checked={showPasswords} onCheckedChange={setShowPasswords} />
+          Show passwords
+        </Label>
+        <Label className={"min-h-11 gap-3 font-normal"} htmlFor="revoke-sessions">
           <Switch
             id="revoke-sessions"
             checked={revokeOtherSessions}
             onCheckedChange={setRevokeOtherSessions}
             disabled={pending}
           />
-          <div>
-            <Label htmlFor="revoke-sessions">Sign Out Other Devices</Label>
-            <p className="text-xs text-muted-foreground">Keep only this device signed in after the change.</p>
-          </div>
-        </div>
-        <Button type="button" variant="outline" onClick={() => setShowPasswords((visible) => !visible)}>
-          {showPasswords ? <EyeOffIcon /> : <EyeIcon />}
-          {showPasswords ? "Hide Passwords" : "Show Passwords"}
-        </Button>
-      </div>
+          Sign out on every other device
+        </Label>
 
-      {error && (
-        <p className="text-sm text-destructive" role="alert">
-          {error}
-        </p>
-      )}
+        {error && (
+          <p className="text-sm text-destructive" role="alert">
+            {error}
+          </p>
+        )}
 
-      <div className="flex justify-end">
-        <Button disabled={pending} type="submit">
-          {pending ? <Loader2Icon className="animate-spin motion-reduce:animate-none" /> : <KeyRoundIcon />}
+        <Button className={"self-start"} disabled={pending} type="submit" variant={"outline"}>
+          {pending && <Loader2Icon className="animate-spin motion-reduce:animate-none" />}
           {pending ? "Changing…" : "Change Password"}
         </Button>
-      </div>
+      </FormSection>
     </form>
   );
 }

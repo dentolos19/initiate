@@ -1,180 +1,187 @@
-import { EditIcon, PlusIcon, TrashIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { PencilIcon, PlusIcon, TrashIcon } from "lucide-react";
+import { useCallback, useState } from "react";
 import { toast } from "sonner";
 
-import LoadingSpinner from "#/components/loading-spinner";
 import { Button } from "#/components/ui/button";
+import Empty from "#/components/ui/empty";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table";
+import StatusBadge from "#/components/ui/status-badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableMessage,
+  TableRow,
+  TableSkeleton,
+} from "#/components/ui/table";
 import useBackend from "#/lib/backend/client";
-import { Order, OrderInvoice, OrderMilestone } from "#/lib/backend/connectors/orders";
+import { Order, OrderMilestone } from "#/lib/backend/connectors/orders";
+import { useRequest } from "#/lib/hooks/use-request";
 import { usePrompt } from "#/lib/providers/prompt";
+import milestoneStatus from "#/lib/store/milestone-status";
 import { formatDate } from "#/lib/utils";
+import MilestoneDialog from "#/routes/_platform/manage/organization/orders/$id/-components/milestone-dialog";
 
-import MilestoneDialog from "./milestone-dialog";
-
-export default function MilestonesTab(props: { order: Order }) {
+export default function MilestonesTab({ order }: { order: Order }) {
   const backend = useBackend();
   const { confirm } = usePrompt();
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState<OrderMilestone>();
 
-  const [milestones, setMilestones] = useState<OrderMilestone[]>([]);
-  const [invoices, setInvoices] = useState<OrderInvoice[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [dialogOpen, setDialogOpen] = useState<boolean>(false);
-  const [editingMilestone, setEditingMilestone] = useState<OrderMilestone | null>(null);
+  const load = useCallback(async () => {
+    const [milestones, invoices] = await Promise.all([
+      backend.orders.getOrderMilestones(order.id),
+      backend.orders.getOrderInvoices(order.id),
+    ]);
+    return { invoices, milestones };
+  }, [backend.orders, order.id]);
+  const { data, failed, loading, reload, setData } = useRequest(load);
 
-  function openCreateDialog() {
-    setEditingMilestone(null);
-    setDialogOpen(true);
-  }
+  // The plan of work is settled once the buyer has seen it; from then on only its progress changes.
+  const canPlan = order.status === "draft" || order.status === "pending";
+  const columns = canPlan ? 5 : 4;
 
-  function openEditDialog(milestone: OrderMilestone) {
-    setEditingMilestone(milestone);
-    setDialogOpen(true);
-  }
+  const handleOpen = (milestone?: OrderMilestone) => {
+    setSelected(milestone);
+    setOpen(true);
+  };
 
-  function handleMilestoneSuccess(milestone: OrderMilestone) {
-    if (editingMilestone) {
-      // Update existing milestone
-      setMilestones((prev) => prev.map((m) => (m.id === milestone.id ? milestone : m)));
-    } else {
-      // Add new milestone
-      setMilestones((prev) => [...prev, milestone]);
-    }
-  }
+  const setMilestones = (update: (milestones: OrderMilestone[]) => OrderMilestone[]) =>
+    setData((current) => ({ ...current, milestones: update(current.milestones) }));
 
-  async function handleStatusChange(milestone: OrderMilestone, newStatus: string) {
+  const handleStatus = async (milestone: OrderMilestone, status: string) => {
     try {
-      const updatedMilestone = await backend.orders.updateOrderMilestoneStatus(props.order.id, milestone.id, newStatus);
-      setMilestones((prev) => prev.map((m) => (m.id === updatedMilestone.id ? updatedMilestone : m)));
-      toast.success("Milestone status updated.");
+      const updated = await backend.orders.updateOrderMilestoneStatus(order.id, milestone.id, status);
+      setMilestones((milestones) => milestones.map((item) => (item.id === updated.id ? updated : item)));
+      toast.success("Milestone saved.");
     } catch (error) {
-      console.error(error);
-      toast.error(error instanceof Error ? error.message : "Could not update milestone.");
+      console.error("Failed to change the milestone.", error);
+      toast.error(error instanceof Error ? error.message : "We couldn't change the milestone.");
     }
-  }
+  };
 
-  async function handleDelete(milestone: OrderMilestone) {
-    if (
-      !(await confirm(`“${milestone.name}” will be deleted. This cannot be undone.`, "Delete Milestone?", "Delete"))
-    ) {
-      return;
-    }
-
+  const handleDelete = async (milestone: OrderMilestone) => {
+    if (!(await confirm(`“${milestone.name}” is removed for good.`, "Delete Milestone?", "Delete"))) return;
     try {
-      await backend.orders.deleteOrderMilestone(props.order.id, milestone.id);
-      setMilestones((prev) => prev.filter((m) => m.id !== milestone.id));
-      toast.success("Milestone deleted successfully.");
+      await backend.orders.deleteOrderMilestone(order.id, milestone.id);
+      setMilestones((milestones) => milestones.filter((item) => item.id !== milestone.id));
+      toast.success("Milestone deleted.");
     } catch (error) {
-      console.error(error);
-      toast.error(error instanceof Error ? error.message : "Could not delete milestone.");
+      console.error("Failed to delete the milestone.", error);
+      toast.error(error instanceof Error ? error.message : "We couldn't delete the milestone.");
     }
-  }
-
-  function getInvoiceCount(milestoneId: string): number {
-    return invoices.filter((invoice) => invoice.milestoneId === milestoneId).length;
-  }
-
-  function getStatusLabel(status: string) {
-    return status.replace("_", " ").replace(/\b\w/g, (l) => l.toUpperCase());
-  }
-
-  useEffect(() => {
-    Promise.all([backend.orders.getOrderMilestones(props.order.id), backend.orders.getOrderInvoices(props.order.id)])
-      .then(([milestones, invoices]) => {
-        setMilestones(milestones);
-        setInvoices(invoices);
-      })
-      .catch((error: Error) => {
-        console.error(error);
-        toast.error(error.message);
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, [props.order.id, backend.orders]);
-
-  if (loading) {
-    return (
-      <div className={"my-20"}>
-        <LoadingSpinner />
-      </div>
-    );
-  }
+  };
 
   return (
-    <div>
-      <div className={"flex h-12 items-center justify-between border-b bg-sidebar px-2"}>
-        <h3 className={"font-medium"}>Milestones</h3>
-        {(props.order.status === "draft" || props.order.status === "pending") && (
-          <Button onClick={openCreateDialog} size={"sm"}>
-            <PlusIcon className={"h-4 w-4"} />
-            <span>Add Milestone</span>
+    <>
+      {canPlan && !!data?.milestones.length && (
+        <div className={"border-b px-4 py-3 sm:px-6"}>
+          <Button size={"sm"} variant={"outline"} onClick={() => handleOpen()}>
+            <PlusIcon />
+            Add Milestone
           </Button>
-        )}
-      </div>
-
-      <MilestoneDialog
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
-        order={props.order}
-        orderId={props.order.id}
-        milestone={editingMilestone}
-        onSuccess={handleMilestoneSuccess}
-      />
-
-      <Table className={"border-b"}>
+        </div>
+      )}
+      <Table className={"border-b"} stacked>
         <TableHeader>
           <TableRow>
-            <TableHead>Name</TableHead>
-            <TableHead>Description</TableHead>
+            <TableHead>Milestone</TableHead>
             <TableHead>Status</TableHead>
-            <TableHead>Due At</TableHead>
+            <TableHead>Due</TableHead>
             <TableHead>Invoices</TableHead>
-            {(props.order.status === "draft" || props.order.status === "pending") && <TableHead>Actions</TableHead>}
+            {canPlan && (
+              <TableHead>
+                <span className={"sr-only"}>Actions</span>
+              </TableHead>
+            )}
           </TableRow>
         </TableHeader>
         <TableBody>
-          {milestones.map((milestone) => (
+          {loading && <TableSkeleton columns={columns} />}
+          {failed && (
+            <TableMessage columns={columns}>
+              <Empty title={"We couldn't load the milestones."}>
+                <Button variant={"outline"} onClick={reload}>
+                  Try Again
+                </Button>
+              </Empty>
+            </TableMessage>
+          )}
+          {data?.milestones.length === 0 && (
+            <TableMessage columns={columns}>
+              <Empty
+                description={
+                  canPlan
+                    ? "Split the work into steps the buyer can follow."
+                    : "Milestones are added before an order is confirmed."
+                }
+                title={"No Milestones"}
+              >
+                {canPlan && (
+                  <Button onClick={() => handleOpen()}>
+                    <PlusIcon />
+                    Add Milestone
+                  </Button>
+                )}
+              </Empty>
+            </TableMessage>
+          )}
+          {data?.milestones.map((milestone) => (
             <TableRow key={milestone.id}>
-              <TableCell>{milestone.name}</TableCell>
-              <TableCell>{milestone.content || "No description provided"}</TableCell>
-              <TableCell>
-                <Select
-                  value={milestone.status}
-                  disabled={props.order.status === "draft" || props.order.status === "pending"}
-                  onValueChange={(value) => handleStatusChange(milestone, value)}
-                >
-                  <SelectTrigger className={"w-40"}>
-                    <SelectValue>{getStatusLabel(milestone.status)}</SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(props.order.status === "draft" || props.order.status === "pending") && (
-                      <SelectItem value={"draft"}>Draft</SelectItem>
-                    )}
-                    <SelectItem value={"pending"}>Pending</SelectItem>
-                    <SelectItem value={"in_progress"}>In Progress</SelectItem>
-                    <SelectItem value={"cancelled"}>Cancelled</SelectItem>
-                    <SelectItem value={"completed"}>Completed</SelectItem>
-                  </SelectContent>
-                </Select>
+              <TableCell className={"max-w-prose whitespace-normal"}>
+                <p className={"font-medium"}>{milestone.name}</p>
+                {milestone.content && (
+                  <p className={"mt-0.5 wrap-anywhere whitespace-pre-line text-muted-foreground"}>
+                    {milestone.content}
+                  </p>
+                )}
               </TableCell>
-              <TableCell>{milestone.dueAt ? formatDate(milestone.dueAt) : "No due date"}</TableCell>
-              <TableCell>
-                <span className={"text-sm text-muted-foreground"}>
-                  {getInvoiceCount(milestone.id)} invoice{getInvoiceCount(milestone.id) === 1 ? "" : "s"}
-                </span>
+              <TableCell data-label={"Status"}>
+                {canPlan ? (
+                  <StatusBadge kind={"milestone"} status={milestone.status} />
+                ) : (
+                  <Select value={milestone.status} onValueChange={(status) => handleStatus(milestone, status)}>
+                    <SelectTrigger aria-label={`Status of ${milestone.name}`} className={"w-40"} size={"sm"}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {milestoneStatus
+                        .filter((status) => status.value !== "draft" || milestone.status === "draft")
+                        .map((status) => (
+                          <SelectItem key={status.value} value={status.value}>
+                            {status.label}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                )}
               </TableCell>
-              {(props.order.status === "draft" || props.order.status === "pending") && (
+              <TableCell data-label={"Due"}>{milestone.dueAt ? formatDate(milestone.dueAt) : "No date"}</TableCell>
+              <TableCell className={"tabular-nums"} data-label={"Invoices"}>
+                {data.invoices.filter((invoice) => invoice.milestoneId === milestone.id).length}
+              </TableCell>
+              {canPlan && (
                 <TableCell>
-                  <div className={"flex gap-2"}>
-                    <Button variant={"outline"} onClick={() => openEditDialog(milestone)}>
-                      <EditIcon />
-                      <span>Edit</span>
+                  <div className={"flex gap-2 max-md:mt-2 md:justify-end"}>
+                    <Button
+                      aria-label={`Edit ${milestone.name}`}
+                      size={"sm"}
+                      variant={"outline"}
+                      onClick={() => handleOpen(milestone)}
+                    >
+                      <PencilIcon />
+                      Edit
                     </Button>
-                    <Button variant={"destructive"} onClick={() => handleDelete(milestone)}>
+                    <Button
+                      aria-label={`Delete ${milestone.name}`}
+                      size={"sm"}
+                      variant={"ghost"}
+                      onClick={() => handleDelete(milestone)}
+                    >
                       <TrashIcon />
-                      <span>Delete</span>
+                      Delete
                     </Button>
                   </div>
                 </TableCell>
@@ -183,6 +190,19 @@ export default function MilestonesTab(props: { order: Order }) {
           ))}
         </TableBody>
       </Table>
-    </div>
+      <MilestoneDialog
+        milestone={selected}
+        open={open}
+        orderId={order.id}
+        onOpenChange={setOpen}
+        onSave={(milestone) =>
+          setMilestones((milestones) =>
+            milestones.some((item) => item.id === milestone.id)
+              ? milestones.map((item) => (item.id === milestone.id ? milestone : item))
+              : [...milestones, milestone],
+          )
+        }
+      />
+    </>
   );
 }

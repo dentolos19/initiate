@@ -1,157 +1,79 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CreditCardIcon, DollarSignIcon, ReceiptIcon } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
-import { toast } from "sonner";
+import { useCallback } from "react";
 
-import LoadingSpinner from "#/components/loading-spinner";
+import { Metric, Metrics } from "#/components/ui/metrics";
 import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import useBackend from "#/lib/backend/client";
-import { OrderInvoice } from "#/lib/backend/connectors/orders";
-import { formatAmount } from "#/lib/utils";
+import { useStateUrl } from "#/lib/hooks";
+import { useRequest } from "#/lib/hooks/use-request";
+import { formatSums } from "#/lib/utils";
+import InvoiceTable from "#/routes/_platform/manage/(user)/invoices/-components/invoice-table";
 
-import InvoiceTable from "./-components/invoice-table";
+export const Route = createFileRoute("/_platform/manage/(user)/invoices/")({ component: Page });
 
-export const Route = createFileRoute("/_platform/manage/(user)/invoices/")({ component: InvoicesPage });
+const filters = [
+  { label: "All", value: "all" },
+  { label: "Open", value: "open" },
+  { label: "Paid", value: "paid" },
+  { label: "Refunded", value: "refunded" },
+  { label: "Void", value: "void" },
+];
 
-function InvoicesPage() {
+function Page() {
   const backend = useBackend();
-  const [invoices, setInvoices] = useState<OrderInvoice[]>([]);
-  const [statistics, setStatistics] = useState<{
-    totalInvoices: number;
-    draftInvoices: number;
-    openInvoices: number;
-    paidInvoices: number;
-    refundedInvoices: number;
-    totalAmount: number;
-    paidAmount: number;
-    refundedAmount: number;
-  } | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState("all");
+  const [filter, setFilter] = useStateUrl("filter", "all");
 
-  const loadInvoices = useCallback(
-    (status?: string) => {
-      setLoading(true);
-      backend.user
-        .getUserInvoices("current", 1, 50, status)
-        .then((data) => {
-          setInvoices(data);
-        })
-        .catch((error: Error) => {
-          console.error(error);
-          toast.error(error.message);
-        })
-        .finally(() => {
-          setLoading(false);
-        });
-    },
-    [backend.user],
+  const load = useCallback(
+    () => backend.user.getUserInvoices("current", 1, 50, filter === "all" ? undefined : filter),
+    [backend.user, filter],
   );
+  const invoices = useRequest(load);
+  const loadStatistics = useCallback(() => backend.user.getUserInvoiceStatistics(), [backend.user]);
+  const statistics = useRequest(loadStatistics);
 
-  const loadStatistics = useCallback(() => {
-    backend.user
-      .getUserInvoiceStatistics()
-      .then((data) => {
-        setStatistics(data);
-      })
-      .catch((error: Error) => {
-        console.error(error);
-        toast.error(error.message);
-      });
-  }, [backend.user]);
-
-  useEffect(() => {
-    loadStatistics();
-  }, [loadStatistics]);
-
-  useEffect(() => {
-    const statusFilter = activeTab === "all" ? undefined : activeTab;
-    loadInvoices(statusFilter);
-  }, [activeTab, loadInvoices]);
-
-  if (loading && !statistics) {
-    return (
-      <div className={"flex h-64 items-center justify-center"}>
-        <LoadingSpinner />
-      </div>
-    );
-  }
+  const getHint = (key: "open" | "paid" | "refunded" | "total") => {
+    const sums = statistics.data?.amounts[key];
+    return sums?.length ? formatSums(sums) : undefined;
+  };
 
   return (
     <PageShell>
       <PageHeader>
         <PageHeading>
           <PageTitle>Invoices</PageTitle>
-          <PageDescription>Run approved and declined payment scenarios without moving real money.</PageDescription>
+          <PageDescription>
+            What sellers billed you for. Payments here are simulated, and no money moves.
+          </PageDescription>
         </PageHeading>
       </PageHeader>
 
-      {statistics && (
-        <div className="grid border-b md:grid-cols-2 lg:grid-cols-4 lg:divide-x">
-          <section className="p-5 sm:p-6">
-            <div className="flex items-center justify-between gap-4">
-              <h2 className="text-sm font-medium text-muted-foreground">Total Invoices</h2>
-              <ReceiptIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-            </div>
-            <div className="mt-1 text-2xl font-semibold tabular-nums">{statistics.totalInvoices}</div>
-            <p className={"text-xs text-muted-foreground"}>
-              Total amount: {formatAmount(statistics.totalAmount, "usd")}
-            </p>
-          </section>
-
-          <section className="border-t p-5 sm:p-6 md:border-t-0 md:border-l lg:border-l-0">
-            <div className="flex items-center justify-between gap-4">
-              <h2 className="text-sm font-medium text-muted-foreground">Paid Invoices</h2>
-              <DollarSignIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-            </div>
-            <div className="mt-1 text-2xl font-semibold tabular-nums">{statistics.paidInvoices}</div>
-            <p className={"text-xs text-muted-foreground"}>Paid amount: {formatAmount(statistics.paidAmount, "usd")}</p>
-          </section>
-
-          <section className="border-t p-5 sm:p-6 lg:border-t-0">
-            <div className="flex items-center justify-between gap-4">
-              <h2 className="text-sm font-medium text-muted-foreground">Open Invoices</h2>
-              <CreditCardIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-            </div>
-            <div className="mt-1 text-2xl font-semibold tabular-nums">{statistics.openInvoices}</div>
-            <p className={"text-xs text-muted-foreground"}>Awaiting payment</p>
-          </section>
-
-          <section className="border-t p-5 sm:p-6 md:border-l lg:border-t-0 lg:border-l-0">
-            <div className="flex items-center justify-between gap-4">
-              <h2 className="text-sm font-medium text-muted-foreground">Refunded</h2>
-              <ReceiptIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-            </div>
-            <div className="mt-1 text-2xl font-semibold tabular-nums">{statistics.refundedInvoices}</div>
-            <p className={"text-xs text-muted-foreground"}>{formatAmount(statistics.refundedAmount, "usd")} refunded</p>
-          </section>
-        </div>
+      {!statistics.failed && (
+        <Metrics aria-busy={statistics.loading}>
+          <Metric hint={getHint("total")} label={"All Invoices"} value={statistics.data?.totalInvoices ?? "–"} />
+          <Metric hint={getHint("open")} label={"To Pay"} value={statistics.data?.openInvoices ?? "–"} />
+          <Metric hint={getHint("paid")} label={"Paid"} value={statistics.data?.paidInvoices ?? "–"} />
+          <Metric hint={getHint("refunded")} label={"Refunded"} value={statistics.data?.refundedInvoices ?? "–"} />
+        </Metrics>
       )}
 
-      <section>
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="gap-0">
-          <TabsList className="grid h-11 w-full grid-cols-5 rounded-none border-b bg-transparent px-4 sm:px-6">
-            <TabsTrigger value={"all"}>All</TabsTrigger>
-            <TabsTrigger value={"refunded"}>Refunded</TabsTrigger>
-            <TabsTrigger value={"open"}>Open</TabsTrigger>
-            <TabsTrigger value={"paid"}>Paid</TabsTrigger>
-            <TabsTrigger value={"void"}>Void</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value={activeTab} className="m-0 overflow-x-auto">
-            <InvoiceTable
-              invoices={invoices}
-              loading={loading}
-              emptyMessage={
-                activeTab === "all"
-                  ? "No invoices found. Your invoices will appear here when service providers create them for your orders."
-                  : `No ${activeTab} invoices found.`
-              }
-            />
-          </TabsContent>
-        </Tabs>
-      </section>
+      <Tabs className={"gap-0"} value={filter} onValueChange={setFilter}>
+        <TabsList aria-label={"Filter Invoices"} variant={"line"}>
+          {filters.map((item) => (
+            <TabsTrigger key={item.value} value={item.value}>
+              {item.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value={filter}>
+          <InvoiceTable
+            emptyDescription={filter === "all" ? "Sellers bill you here after you order a service." : undefined}
+            emptyTitle={filter === "all" ? "No Invoices Yet" : `No ${filter} invoices`}
+            request={invoices}
+            showOrder
+          />
+        </TabsContent>
+      </Tabs>
     </PageShell>
   );
 }

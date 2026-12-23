@@ -1,16 +1,19 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createFileRoute } from "@tanstack/react-router";
+import { EyeIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import Loading from "#/components/loading";
+import { Button } from "#/components/ui/button";
+import Empty from "#/components/ui/empty";
 import { Form } from "#/components/ui/form";
-import { PageDescription, PageHeader, PageHeading, PageTitle } from "#/components/ui/page";
+import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import useBackend from "#/lib/backend/client";
 import { Service } from "#/lib/backend/schema";
-import { useParams, useRouter } from "#/lib/navigation";
+import Link, { useParams, useRouter } from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
 import OverviewTab from "#/routes/_platform/manage/organization/services/$id/-components/overview-tab";
 import PlansTab from "#/routes/_platform/manage/organization/services/$id/-components/plans-tab";
@@ -33,32 +36,23 @@ function Page() {
   const [loading, setLoading] = useState<boolean>(true);
   const [service, setService] = useState<Service>();
 
-  function createSaveHandler() {
-    return form.handleSubmit(async (values: FormValues) => {
+  const save = form.handleSubmit(async (values) => {
+    if (!organization) return;
+    try {
       if (mode === "create") {
-        await backend.service
-          .createService(organization!.id!, values)
-          .then((service) => {
-            toast.success("Service created.");
-            router.replace(`/manage/organization/services/${service.id}`);
-          })
-          .catch((error: Error) => {
-            console.error(error);
-            toast.error(error.message);
-          });
-      } else {
-        await backend.service
-          .updateService(id, values)
-          .then(() => {
-            toast.success("Service saved.");
-          })
-          .catch((error: Error) => {
-            console.error(error);
-            toast.error(error.message);
-          });
+        const created = await backend.service.createService(organization.id, values);
+        toast.success("Service created. Add a plan so people can order it.");
+        router.replace(`/manage/organization/services/${created.id}`);
+        return;
       }
-    });
-  }
+      await backend.service.updateService(id, values);
+      reset(values);
+      toast.success("Service saved.");
+    } catch (error) {
+      console.error("Failed to save the service.", error);
+      toast.error(error instanceof Error ? error.message : "We couldn't save the service.");
+    }
+  });
 
   useEffect(() => {
     if (mode === "create") {
@@ -99,30 +93,54 @@ function Page() {
     return <Loading />;
   }
 
+  if (mode === "edit" && !service) {
+    return (
+      <Empty description={"It may have been removed, or the link may be wrong."} page title={"Service not found"}>
+        <Button asChild>
+          <Link href={"/manage/organization/services"}>All Services</Link>
+        </Button>
+      </Empty>
+    );
+  }
+
   return (
-    <Form {...form}>
-      <form onSubmit={createSaveHandler()}>
-        <PageHeader>
-          <PageHeading>
-            <PageTitle>{mode === "create" ? "New Service" : (service?.name ?? "Service")}</PageTitle>
-            <PageDescription>Edit how this service appears on the market, and its plans.</PageDescription>
-          </PageHeading>
-        </PageHeader>
-        <Tabs className={"gap-0"} defaultValue={"overview"}>
-          <TabsList className={"w-full rounded-none border-b bg-sidebar"}>
-            <TabsTrigger value={"overview"}>Overview</TabsTrigger>
-            <TabsTrigger value={"plans"} disabled={mode === "create"}>
-              Plans
-            </TabsTrigger>
-          </TabsList>
-          <TabsContent value={"overview"}>
-            <OverviewTab form={form} />
-          </TabsContent>
-          <TabsContent value={"plans"}>
-            <PlansTab data={service!} />
-          </TabsContent>
-        </Tabs>
-      </form>
-    </Form>
+    <PageShell>
+      <Form {...form}>
+        <form onSubmit={save}>
+          <PageHeader>
+            <PageHeading>
+              <PageTitle>{service?.name ?? "New Service"}</PageTitle>
+              <PageDescription>
+                {service ? "Edit how this service appears on the market, and its plans." : "Describe what you offer."}
+              </PageDescription>
+            </PageHeading>
+            {service && (
+              <Button asChild type={"button"} variant={"outline"}>
+                <Link href={`/services/${service.id}`}>
+                  <EyeIcon />
+                  View Service
+                </Link>
+              </Button>
+            )}
+          </PageHeader>
+          {service ? (
+            <Tabs className={"gap-0"} defaultValue={"overview"}>
+              <TabsList variant={"line"}>
+                <TabsTrigger value={"overview"}>Overview</TabsTrigger>
+                <TabsTrigger value={"plans"}>Plans</TabsTrigger>
+              </TabsList>
+              <TabsContent value={"overview"}>
+                <OverviewTab form={form} isNew={false} />
+              </TabsContent>
+              <TabsContent value={"plans"}>
+                <PlansTab data={service} />
+              </TabsContent>
+            </Tabs>
+          ) : (
+            <OverviewTab form={form} isNew />
+          )}
+        </form>
+      </Form>
+    </PageShell>
   );
 }

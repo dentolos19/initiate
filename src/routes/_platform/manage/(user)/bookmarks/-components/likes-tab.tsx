@@ -1,8 +1,9 @@
 import { HeartIcon } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
-import { toast } from "sonner";
+import { useEffect, useState } from "react";
 
-import LoadingSpinner from "#/components/loading-spinner";
+import { Button } from "#/components/ui/button";
+import Empty from "#/components/ui/empty";
+import { Skeleton } from "#/components/ui/skeleton";
 import useBackend from "#/lib/backend/client";
 import { Service } from "#/lib/backend/schema";
 import Link from "#/lib/navigation";
@@ -11,59 +12,62 @@ import ServiceStack from "#/routes/_platform/-components/service-stack";
 export default function LikesTab() {
   const backend = useBackend();
 
-  const [loading, setLoading] = useState<boolean>(true);
-  const [services, setServices] = useState<Service[]>([]);
-
-  const loadServices = useCallback(() => {
-    setLoading(true);
-    backend.user
-      .getUserServices("current", 1, 100)
-      .then((services) => {
-        setServices(services);
-      })
-      .catch((error: Error) => {
-        console.error(error);
-        toast.error(error.message);
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, [backend.user]);
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const [services, setServices] = useState<Service[]>();
 
   useEffect(() => {
-    loadServices();
-  }, [loadServices]);
+    setFailed(false);
+    backend.user
+      .getUserServices("current", 1, 100)
+      .then(setServices)
+      .catch((error: Error) => {
+        console.error("Failed to load the liked services.", error);
+        setFailed(true);
+      });
+  }, [attempt, backend.user]);
 
-  if (loading) {
+  if (failed) {
     return (
-      <div className={"my-20"}>
-        <LoadingSpinner />
+      <Empty title={"We couldn't load your bookmarks."}>
+        <Button variant={"outline"} onClick={() => setAttempt((value) => value + 1)}>
+          Try Again
+        </Button>
+      </Empty>
+    );
+  }
+
+  if (!services) {
+    return (
+      <div aria-label={"Loading Bookmarks"} className={"divide-y"} role={"status"}>
+        {Array.from({ length: 3 }, (_, index) => (
+          <div key={index} className={"flex gap-4 p-4 sm:px-6"}>
+            <Skeleton className={"size-20"} />
+            <div className={"flex-1 space-y-2"}>
+              <Skeleton className={"h-4 w-1/3"} />
+              <Skeleton className={"h-4 w-2/3"} />
+            </div>
+          </div>
+        ))}
       </div>
     );
   }
 
-  if (!services || services.length === 0) {
+  if (services.length === 0) {
     return (
-      <div>
-        <div className={"my-20 text-center text-muted-foreground"}>
-          <HeartIcon className={"mx-auto mb-4 size-12"} />
-          <h3 className={"mb-2 text-lg font-medium"}>No liked services yet</h3>
-          <p className={"text-sm"}>
-            <span>Discover and like services to see them here. Browse the </span>
-            <Link href={"/market"} className={"text-primary underline"}>
-              marketplace
-            </Link>
-            <span> to find services you love.</span>
-          </p>
-        </div>
-      </div>
+      <Empty description={"Press the heart on a service to keep it here."} icon={HeartIcon} title={"No Bookmarks Yet"}>
+        <Button asChild>
+          <Link href={"/market"}>Browse Services</Link>
+        </Button>
+      </Empty>
     );
   }
 
   return (
-    <div className={"p-4"}>
+    <div className={"divide-y border-b"}>
+      <h2 className={"sr-only"}>Liked Services</h2>
       {services.map((service) => (
-        <ServiceStack key={service.id} className={"h-40"} data={service} />
+        <ServiceStack key={service.id} data={service} />
       ))}
     </div>
   );

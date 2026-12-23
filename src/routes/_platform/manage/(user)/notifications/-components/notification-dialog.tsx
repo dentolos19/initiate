@@ -1,72 +1,51 @@
 import { ArchiveIcon, ArchiveRestoreIcon } from "lucide-react";
 
 import { Button } from "#/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "#/components/ui/dialog";
+import { RichViewer } from "#/components/ui/custom/rich";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "#/components/ui/dialog";
 import { Notification } from "#/lib/backend/connectors/notifications";
-import { sanitizeHtml } from "#/lib/sanitize";
 import { formatDateTime } from "#/lib/utils";
 
-interface NotificationDialogProps {
-  notification: Notification | null;
-  isOpen: boolean;
-  onOpenChange: (open: boolean) => void;
-  tab: string;
-  archiving: string | null;
-  unarchiving: string | null;
-  onArchive: (notificationId: string) => void;
-  onUnarchive: (notificationId: string) => void;
-}
-
 export default function NotificationDialog({
+  archived,
+  busy,
   notification,
-  isOpen,
+  open,
+  onMove,
   onOpenChange,
-  tab,
-  archiving,
-  unarchiving,
-  onArchive,
-  onUnarchive,
-}: NotificationDialogProps) {
+}: {
+  archived: boolean;
+  busy: boolean;
+  notification?: Notification;
+  open: boolean;
+  onMove: (notification: Notification) => void;
+  onOpenChange: (open: boolean) => void;
+}) {
   if (!notification) return null;
 
   return (
-    <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className={"max-h-[80vh] max-w-4xl overflow-y-auto"}>
-        <DialogHeader>
-          <div className={"flex items-center gap-2"}>
-            <DialogTitle className={"text-2xl"}>{notification.title}</DialogTitle>
-            {tab === "inbox" && (
-              <Button
-                size={"sm"}
-                variant={"outline"}
-                disabled={archiving === notification.id}
-                onClick={() => onArchive(notification.id)}
-              >
-                <ArchiveIcon className={"mr-2 size-4"} />
-                {archiving === notification.id ? "Archiving…" : "Archive"}
-              </Button>
-            )}
-            {tab === "archived" && (
-              <Button
-                size={"sm"}
-                variant={"outline"}
-                disabled={unarchiving === notification.id}
-                onClick={() => onUnarchive(notification.id)}
-              >
-                <ArchiveRestoreIcon className={"mr-2 size-4"} />
-                {unarchiving === notification.id ? "Unarchiving…" : "Unarchive"}
-              </Button>
-            )}
-          </div>
-          <DialogDescription>{notification.description}</DialogDescription>
-          <p className={"text-xs text-muted-foreground"}>{formatDateTime(notification.createdAt)}</p>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className={"sm:max-w-2xl"}>
+        <DialogHeader className={"pr-6"}>
+          <DialogTitle className={"leading-snug wrap-anywhere"}>{notification.title}</DialogTitle>
+          <DialogDescription>{formatDateTime(notification.createdAt)}</DialogDescription>
         </DialogHeader>
-
-        <div
-          className={"prose max-w-none dark:prose-invert"}
-          // nosemgrep: typescript.react.security.audit.react-dangerouslysetinnerhtml.react-dangerouslysetinnerhtml -- sanitizeHtml strips scripts, handlers, and unsafe URLs.
-          dangerouslySetInnerHTML={{ __html: sanitizeHtml(notification.content || "") }}
-        />
+        <div className={"min-w-0 overflow-x-auto wrap-anywhere"}>
+          <RichViewer content={notification.content || notification.description || ""} />
+        </div>
+        <DialogFooter>
+          <Button disabled={busy} variant={"outline"} onClick={() => onMove(notification)}>
+            {archived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
+            {archived ? "Move to Inbox" : "Archive"}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

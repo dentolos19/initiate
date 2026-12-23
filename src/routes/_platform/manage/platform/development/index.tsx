@@ -1,23 +1,29 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "#/components/ui/button";
-import { PageContent, PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
+import { FormSection } from "#/components/ui/form-section";
+import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import useBackend from "#/lib/backend/client";
-import { notifyLoading } from "#/lib/utils";
 
 export const Route = createFileRoute("/_platform/manage/platform/development/")({ component: Page });
 
 function Page() {
   const backend = useBackend();
+  const [starting, setStarting] = useState(false);
 
   const handleSynchronize = async () => {
-    notifyLoading(
-      "Starting platform synchronization…",
-      backend.admin.synchronizePlatform().then(() => {
-        toast.success("Platform synchronization started.");
-      }),
-    );
+    setStarting(true);
+    try {
+      await backend.admin.synchronizePlatform();
+      toast.success("Synchronization started.");
+    } catch (error) {
+      console.error("Failed to start the synchronization.", error);
+      toast.error(error instanceof Error ? error.message : "We couldn't start the synchronization.");
+    } finally {
+      setStarting(false);
+    }
   };
 
   return (
@@ -25,12 +31,17 @@ function Page() {
       <PageHeader>
         <PageHeading>
           <PageTitle>Developer Controls</PageTitle>
-          <PageDescription>Run administrative maintenance tasks for the platform.</PageDescription>
+          <PageDescription>Maintenance for the whole platform.</PageDescription>
         </PageHeading>
       </PageHeader>
-      <PageContent>
-        <Button onClick={handleSynchronize}>Synchronize Platform</Button>
-      </PageContent>
+      <FormSection
+        description={"Rebuilds the search index from the database. It runs in the background."}
+        title={"Synchronize Search"}
+      >
+        <Button className={"self-start"} disabled={starting} onClick={handleSynchronize}>
+          Synchronize Platform
+        </Button>
+      </FormSection>
     </PageShell>
   );
 }

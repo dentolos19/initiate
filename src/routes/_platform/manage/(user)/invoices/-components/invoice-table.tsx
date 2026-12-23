@@ -1,107 +1,111 @@
-import { BanknoteIcon, ReceiptIcon } from "lucide-react";
-
-import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table";
+import Empty from "#/components/ui/empty";
+import StatusBadge from "#/components/ui/status-badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableMessage,
+  TableRow,
+  TableSkeleton,
+} from "#/components/ui/table";
 import { OrderInvoice } from "#/lib/backend/connectors/orders";
 import Link from "#/lib/navigation";
-import invoiceStatus from "#/lib/store/invoice-status";
-import { formatAmount, formatDate, getLabel } from "#/lib/utils";
+import { formatAmount, formatDate } from "#/lib/utils";
 
-interface InvoiceTableProps {
-  invoices: OrderInvoice[];
-  loading: boolean;
-  emptyMessage?: string;
-}
-
-export default function InvoiceTable({ invoices, loading, emptyMessage }: InvoiceTableProps) {
-  if (loading) {
-    return (
-      <div className={"flex h-32 items-center justify-center"}>
-        <div className={"text-muted-foreground"}>Loading…</div>
-      </div>
-    );
-  }
+/** Invoices a buyer received. Set `showOrder` where they come from more than one order. */
+export default function InvoiceTable({
+  emptyDescription,
+  emptyTitle,
+  request,
+  showOrder,
+}: {
+  emptyDescription?: string;
+  emptyTitle: string;
+  request: { data?: OrderInvoice[]; failed: boolean; loading: boolean; reload: () => void };
+  showOrder?: boolean;
+}) {
+  const columns = showOrder ? 6 : 5;
 
   return (
-    <Table>
+    <Table className={"border-b"} stacked>
       <TableHeader>
         <TableRow>
-          <TableHead>Invoice ID</TableHead>
-          <TableHead>Service</TableHead>
-          <TableHead>Amount</TableHead>
+          <TableHead>Invoice</TableHead>
+          {showOrder && <TableHead>Order</TableHead>}
           <TableHead>Status</TableHead>
-          <TableHead>Date</TableHead>
-          <TableHead>Actions</TableHead>
+          <TableHead>Created</TableHead>
+          <TableHead className={"text-right"}>Amount</TableHead>
+          <TableHead>
+            <span className={"sr-only"}>Actions</span>
+          </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
-        {invoices.length === 0 ? (
-          <TableRow>
-            <TableCell colSpan={6} className={"py-8 text-center text-muted-foreground"}>
-              {emptyMessage || "No invoices found."}
-            </TableCell>
-          </TableRow>
-        ) : (
-          invoices.map((invoice) => (
+        {request.loading && <TableSkeleton columns={columns} />}
+        {request.failed && (
+          <TableMessage columns={columns}>
+            <Empty title={"We couldn't load the invoices."}>
+              <Button variant={"outline"} onClick={request.reload}>
+                Try Again
+              </Button>
+            </Empty>
+          </TableMessage>
+        )}
+        {request.data?.length === 0 && (
+          <TableMessage columns={columns}>
+            <Empty description={emptyDescription} title={emptyTitle} />
+          </TableMessage>
+        )}
+        {request.data?.map((invoice) => {
+          const url = `/manage/invoices/${invoice.id}`;
+          const seller = invoice.order?.service?.organization?.name;
+          return (
             <TableRow key={invoice.id}>
-              <TableCell className={"font-mono text-sm"}>{invoice.reference}</TableCell>
               <TableCell>
-                <div className={"space-y-1"}>
-                  <div className={"font-medium"}>{invoice.order?.service?.name || "Unknown Service"}</div>
-                  <div className={"text-sm text-muted-foreground"}>
-                    {invoice.order?.service?.organization?.name || "Unknown Organization"}
+                <Link className={"font-medium hover:underline"} href={url}>
+                  {invoice.reference}
+                </Link>
+                {invoice.description && (
+                  <p className={"max-w-80 text-muted-foreground md:truncate"}>{invoice.description}</p>
+                )}
+              </TableCell>
+              {showOrder && (
+                <TableCell data-label={"Order"}>
+                  <div className={"min-w-0"}>
+                    <p>{invoice.order?.service?.name ?? invoice.order?.name ?? "Not available"}</p>
+                    {seller && <p className={"text-muted-foreground"}>{seller}</p>}
                   </div>
-                </div>
+                </TableCell>
+              )}
+              <TableCell data-label={"Status"}>
+                <StatusBadge kind={"invoice"} status={invoice.status} />
               </TableCell>
-              <TableCell>{formatAmount(invoice.amount, invoice.currency)}</TableCell>
-              <TableCell>
-                <Badge variant={"outline"}>{getLabel(invoiceStatus, invoice.status, "Unknown")}</Badge>
+              <TableCell className={"md:text-muted-foreground"} data-label={"Created"}>
+                {formatDate(invoice.createdAt)}
               </TableCell>
-              <TableCell>{formatDate(invoice.createdAt || new Date())}</TableCell>
+              <TableCell className={"font-medium tabular-nums md:text-right"} data-label={"Amount"}>
+                {formatAmount(invoice.amount, invoice.currency)}
+              </TableCell>
               <TableCell>
-                <div className={"flex gap-2"}>
-                  {/* Pay Invoice */}
-                  {invoice.status === "open" && (
-                    <Button variant={"default"} size={"sm"} asChild>
-                      <Link href={`/manage/invoices/${invoice.id}`}>
-                        <BanknoteIcon className={"h-4 w-4"} />
-                        <span>Pay invoice</span>
-                      </Link>
-                    </Button>
-                  )}
-
-                  {/* View Invoice */}
-                  {(invoice.status === "paid" || invoice.status === "refunded") && (
-                    <Button variant={"default"} size={"sm"} asChild>
-                      <Link href={`/manage/invoices/${invoice.id}`}>
-                        <ReceiptIcon className={"h-4 w-4"} />
-                        <span>View receipt</span>
-                      </Link>
-                    </Button>
-                  )}
-
-                  {/* View Invoice for draft/void */}
-                  {(invoice.status === "draft" || invoice.status === "void") && (
-                    <Button variant={"outline"} size={"sm"} asChild>
-                      <Link href={`/manage/invoices/${invoice.id}`}>
-                        <ReceiptIcon className={"h-4 w-4"} />
-                        <span>View</span>
-                      </Link>
-                    </Button>
-                  )}
-
-                  {/* View Details */}
-                  <Button variant={"ghost"} size={"sm"} asChild>
-                    <Link href={`/manage/invoices/${invoice.id}`}>
-                      <span>Details</span>
+                <div className={"flex max-md:mt-2 md:justify-end"}>
+                  <Button asChild size={"sm"} variant={invoice.status === "open" ? "default" : "outline"}>
+                    <Link href={url}>
+                      {invoice.status === "open"
+                        ? "Pay Invoice"
+                        : invoice.status === "paid" || invoice.status === "refunded"
+                          ? "View Receipt"
+                          : "View Invoice"}
+                      <span className={"sr-only"}> {invoice.reference}</span>
                     </Link>
                   </Button>
                 </div>
               </TableCell>
             </TableRow>
-          ))
-        )}
+          );
+        })}
       </TableBody>
     </Table>
   );

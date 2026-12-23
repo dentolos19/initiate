@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createFileRoute } from "@tanstack/react-router";
-import { EyeIcon, SaveIcon, UsersIcon } from "lucide-react";
+import { EyeIcon, Loader2Icon, UsersIcon } from "lucide-react";
 import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -8,14 +8,17 @@ import z from "zod";
 
 import Loading from "#/components/loading";
 import { Button } from "#/components/ui/button";
+import ImageField from "#/components/ui/custom/image-field";
 import { MultiSelect } from "#/components/ui/custom/multi-select";
 import { RichEditor } from "#/components/ui/custom/rich";
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "#/components/ui/form";
+import Empty from "#/components/ui/empty";
+import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "#/components/ui/form";
+import { FormActions, FormSection } from "#/components/ui/form-section";
 import { Input } from "#/components/ui/input";
-import { PageContent, PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
+import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import FormWrapper from "#/components/ui/wrappers/form";
-import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/lib/backend/client";
+import { useImageUpload } from "#/lib/hooks/use-image-upload";
 import Link from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
 import industries from "#/lib/store/industries";
@@ -60,6 +63,7 @@ function Page() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadedFor, setLoadedFor] = useState<{ id: string; backend: typeof backend.organization }>();
   const requestId = useRef(0);
+  const { upload, uploading } = useImageUpload<"banner" | "logo">();
 
   const saveOrganization = form.handleSubmit(async (values) => {
     if (!organization || loadedFor?.id !== organization.id || loadedFor.backend !== backend.organization) return;
@@ -82,43 +86,13 @@ function Page() {
     }
   });
 
-  function handleBannerUpload(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  const uploadImage = async (event: ChangeEvent<HTMLInputElement>, target: "banner" | "logo") => {
     const currentRequest = requestId.current;
-
-    backend.assets
-      .uploadFile(file)
-      .then((data) => {
-        if (currentRequest !== requestId.current) return;
-        form.setValue("bannerUrl", "/assets/" + data.id);
-        toast.success("Banner uploaded. Save the organization to apply it.");
-      })
-      .catch((error: Error) => {
-        if (currentRequest !== requestId.current) return;
-        console.error(error);
-        toast.error(error.message);
-      });
-  }
-
-  function handleLogoUpload(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    const currentRequest = requestId.current;
-
-    backend.assets
-      .uploadFile(file)
-      .then((data) => {
-        if (currentRequest !== requestId.current) return;
-        form.setValue("imageUrl", "/assets/" + data.id, { shouldDirty: true });
-        toast.success("Logo uploaded. Save the organization to apply it.");
-      })
-      .catch((error: Error) => {
-        if (currentRequest !== requestId.current) return;
-        console.error(error);
-        toast.error(error.message);
-      });
-  }
+    const url = await upload(event, target);
+    // The person may have switched to another organization while the image uploaded.
+    if (!url || currentRequest !== requestId.current) return;
+    form.setValue(target === "logo" ? "imageUrl" : "bannerUrl", url, { shouldDirty: true });
+  };
 
   useEffect(() => {
     if (!organizationId) return;
@@ -160,123 +134,133 @@ function Page() {
 
   if (
     sessionLoading ||
-    !organizationId ||
+    !organization ||
     loading ||
-    loadedFor?.id !== organizationId ||
+    !loadedFor ||
+    loadedFor.id !== organizationId ||
     loadedFor.backend !== backend.organization
   ) {
     return <Loading />;
   }
-  if (loadFailed) return <div className={"my-20 text-center"}>Could not load the organization.</div>;
+  if (loadFailed) {
+    return (
+      <Empty
+        description={"Check your connection and reload the page."}
+        page
+        title={"We couldn't load your organization."}
+      >
+        <Button onClick={() => window.location.reload()}>Reload Page</Button>
+      </Empty>
+    );
+  }
+
+  const { isDirty, isSubmitting } = form.formState;
+  const busy = isSubmitting || uploading !== undefined;
 
   return (
     <PageShell>
       <PageHeader>
         <PageHeading>
-          <PageTitle>Manage Organization</PageTitle>
-          <PageDescription>Update your organization profile.</PageDescription>
+          <PageTitle>Organization Profile</PageTitle>
+          <PageDescription>This is how buyers see {organization.name}.</PageDescription>
         </PageHeading>
+        <div className={"flex flex-wrap gap-2"}>
+          <Button type={"button"} variant={"outline"} asChild>
+            <Link href={"/manage/organization/members"}>
+              <UsersIcon />
+              Members
+            </Link>
+          </Button>
+          <Button type={"button"} variant={"outline"} asChild>
+            <Link href={`/organizations/${organization.id}`}>
+              <EyeIcon />
+              View Profile
+            </Link>
+          </Button>
+        </div>
       </PageHeader>
       <FormWrapper form={form} onSubmit={saveOrganization}>
-        <PageContent className="space-y-5">
+        <FormSection description={"Images up to 5 MB."} title={"Pictures"}>
           <div className={"flex gap-4 max-sm:flex-col"}>
-            {/* Avatar */}
             <FormField
               control={form.control}
               name={"imageUrl"}
-              render={({ field, formState }) => (
+              render={({ field }) => (
                 <FormItem>
                   <FormLabel>Logo</FormLabel>
-                  <FormControl>
-                    <label className={"block size-40 cursor-pointer overflow-hidden rounded-lg"}>
-                      <input
-                        className={"hidden"}
-                        type={"file"}
-                        accept={"image/*"}
-                        disabled={formState.isSubmitting}
-                        onChange={handleLogoUpload}
-                      />
-                      <ImageWrapper className={"size-full object-cover"} src={field.value} alt={"Logo"} />
-                    </label>
-                  </FormControl>
+                  <ImageField
+                    className={"size-32"}
+                    disabled={busy}
+                    id={"logo"}
+                    name={"Logo"}
+                    uploading={uploading === "logo"}
+                    value={field.value}
+                    onChange={(event) => void uploadImage(event, "logo")}
+                  />
                 </FormItem>
               )}
             />
-
-            {/* Banner */}
             <FormField
               control={form.control}
               name={"bannerUrl"}
-              render={({ field, formState }) => (
-                <FormItem>
+              render={({ field }) => (
+                <FormItem className={"min-w-0 flex-1"}>
                   <FormLabel>Banner</FormLabel>
-                  <FormControl>
-                    <label className={"w-max cursor-pointer"}>
-                      {/* File Input */}
-                      <input
-                        className={"hidden"}
-                        type={"file"}
-                        disabled={formState.isSubmitting}
-                        onChange={handleBannerUpload}
-                      />
-
-                      {/* Visual Representation */}
-                      <ImageWrapper className={"h-40 w-auto rounded-lg"} src={field.value} alt={"Banner"} />
-                    </label>
-                  </FormControl>
+                  <ImageField
+                    className={"h-32 w-full"}
+                    disabled={busy}
+                    id={"banner"}
+                    name={"Banner"}
+                    uploading={uploading === "banner"}
+                    value={field.value}
+                    onChange={(event) => void uploadImage(event, "banner")}
+                  />
                 </FormItem>
               )}
             />
           </div>
+        </FormSection>
 
-          {/* Name */}
+        <FormSection title={"About"}>
           <FormField
             control={form.control}
             name={"name"}
-            render={({ field, formState }) => (
+            render={({ field }) => (
               <FormItem>
                 <FormLabel>Name</FormLabel>
                 <FormControl>
-                  <Input {...field} autoComplete={"organization"} disabled={formState.isSubmitting} />
+                  <Input {...field} autoComplete={"organization"} disabled={isSubmitting} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
             )}
           />
-
-          {/* Tagline */}
           <FormField
             control={form.control}
             name={"tagline"}
-            render={({ field, formState }) => (
+            render={({ field }) => (
               <FormItem>
                 <FormLabel>Tagline</FormLabel>
                 <FormControl>
-                  <Input
-                    value={field.value}
-                    placeholder={"Helping teams build better products."}
-                    disabled={formState.isSubmitting}
-                    onChange={field.onChange}
-                  />
+                  <Input {...field} placeholder={"We connect shops to their accounting."} disabled={isSubmitting} />
                 </FormControl>
+                <FormDescription>One sentence about what you do.</FormDescription>
                 <FormMessage />
               </FormItem>
             )}
           />
-
-          {/* Tags */}
           <FormField
             control={form.control}
             name={"tags"}
-            render={({ field, formState }) => (
+            render={({ field }) => (
               <FormItem>
-                <FormLabel>Tags</FormLabel>
+                <FormLabel>Industries</FormLabel>
                 <FormControl>
                   <MultiSelect
-                    defaultValue={field.value}
-                    placeholder={"Select Tags…"}
+                    disabled={isSubmitting}
                     options={industries}
-                    disabled={formState.isSubmitting}
+                    placeholder={"Add Industry"}
+                    value={field.value}
                     onValueChange={field.onChange}
                   />
                 </FormControl>
@@ -284,41 +268,28 @@ function Page() {
               </FormItem>
             )}
           />
-
-          {/* Tags */}
           <FormField
             control={form.control}
             name={"description"}
-            render={({ field, formState }) => (
+            render={({ field }) => (
               <FormItem>
-                <FormControl>
-                  <RichEditor value={field.value} disabled={formState.isSubmitting} onValueChange={field.onChange} />
-                </FormControl>
+                <span className={"text-sm font-medium"}>Description</span>
+                <RichEditor value={field.value} disabled={isSubmitting} onValueChange={field.onChange} />
                 <FormMessage />
               </FormItem>
             )}
           />
+        </FormSection>
 
-          <div className={"flex flex-wrap gap-2"}>
-            <div className="border px-3 py-2 text-sm font-medium">{organization?.name}</div>
-            <Button type={"button"} variant={"outline"} asChild>
-              <Link href={`/organizations/${organization!.id}`}>
-                <EyeIcon />
-                <span>Preview</span>
-              </Link>
-            </Button>
-            <Button type={"button"} variant={"outline"} asChild>
-              <Link href={"/manage/organization/members"}>
-                <UsersIcon />
-                <span>Members</span>
-              </Link>
-            </Button>
-            <Button type={"submit"} variant={"default"} disabled={form.formState.isSubmitting}>
-              <SaveIcon />
-              <span>{form.formState.isSubmitting ? "Saving…" : "Save Organization"}</span>
-            </Button>
-          </div>
-        </PageContent>
+        <FormActions>
+          <Button type={"submit"} disabled={busy || !isDirty}>
+            {isSubmitting && <Loader2Icon className={"animate-spin motion-reduce:animate-none"} />}
+            {isSubmitting ? "Saving…" : "Save Organization"}
+          </Button>
+          <span className={"text-sm text-muted-foreground"} role={"status"}>
+            {isDirty && !isSubmitting ? "You have unsaved changes." : ""}
+          </span>
+        </FormActions>
       </FormWrapper>
     </PageShell>
   );

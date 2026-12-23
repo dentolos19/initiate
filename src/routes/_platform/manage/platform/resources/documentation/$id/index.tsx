@@ -1,196 +1,103 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ArrowLeftIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type FormEvent, useCallback, useState } from "react";
 import { toast } from "sonner";
 
-import LoadingSpinner from "#/components/loading-spinner";
+import Loading from "#/components/loading";
 import { Button } from "#/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
+import { RichEditor } from "#/components/ui/custom/rich";
+import Empty from "#/components/ui/empty";
+import { FormActions, FormSection } from "#/components/ui/form-section";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
-import { PageContent, PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
+import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import useBackend from "#/lib/backend/client";
-import { ResourceDocumentation } from "#/lib/backend/schema";
+import type { ResourceDocumentation } from "#/lib/backend/schema";
+import { useRequest } from "#/lib/hooks/use-request";
 import Link, { useParams, useRouter } from "#/lib/navigation";
 
-export const Route = createFileRoute("/_platform/manage/platform/resources/documentation/$id/")({
-  component: DocumentationPage,
-});
+export const Route = createFileRoute("/_platform/manage/platform/resources/documentation/$id/")({ component: Page });
 
-function DocumentationPage() {
-  const backend = useBackend();
+function Page() {
+  const { resources } = useBackend();
+  const { id } = useParams();
+  const load = useCallback(
+    async () => (id === "new" ? null : (await resources.getDocumentation()).find((item) => item.id === id)),
+    [id, resources],
+  );
+  const { data, loading } = useRequest(load);
+
+  if (loading && id !== "new") return <Loading />;
+  if (!data && id !== "new") {
+    return (
+      <Empty description={"It may have been deleted, or the link may be wrong."} page title={"Document not found"}>
+        <Button asChild>
+          <Link href={"/manage/platform/resources?tab=documentation"}>All Documents</Link>
+        </Button>
+      </Empty>
+    );
+  }
+  return <Editor key={id} document={data ?? undefined} />;
+}
+
+function Editor({ document }: { document?: ResourceDocumentation }) {
+  const { resources } = useBackend();
   const router = useRouter();
-  const params = useParams();
-  const docId = params.id as string;
-  const isNew = docId === "new";
+  const [description, setDescription] = useState(document?.description ?? "");
+  const [name, setName] = useState(document?.name ?? "");
+  const [saving, setSaving] = useState(false);
 
-  const [loading, setLoading] = useState(false);
-  const [fetchLoading, setFetchLoading] = useState(!isNew);
-  const [confirmation, setConfirmation] = useState("");
-  const [formData, setFormData] = useState({
-    name: "",
-    description: "",
-  });
-
-  // Fetch existing documentation data if editing
-  useEffect(() => {
-    if (isNew) {
-      setFetchLoading(false);
-      return;
-    }
-
-    const fetchDocumentation = async () => {
-      try {
-        const docs = await backend.resources.getDocumentation();
-        const doc = docs.find((d: ResourceDocumentation) => d.id === docId);
-
-        if (!doc) {
-          toast.error("Documentation not found");
-          router.push("/manage/platform/resources");
-          return;
-        }
-
-        // Populate form with existing data
-        setFormData({
-          name: doc.name || "",
-          description: doc.description || "",
-        });
-      } catch (error) {
-        console.error("Failed to fetch documentation:", error);
-        toast.error("Failed to fetch documentation");
-        router.push("/manage/platform/resources");
-      } finally {
-        setFetchLoading(false);
-      }
-    };
-
-    fetchDocumentation();
-  }, [docId, isNew, backend.resources, router]);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (confirmation !== "confirm") {
-      toast.error(`Please type "confirm" to ${isNew ? "create" : "update"} the documentation`);
-      return;
-    }
-
-    setLoading(true);
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    setSaving(true);
     try {
-      const cleanData = {
-        name: formData.name.trim(),
-        description: formData.description.trim() || undefined,
-        confirmation: "confirm" as const,
-      };
-
-      if (isNew) {
-        await backend.resources.createDocumentation(cleanData);
-        toast.success("Documentation created successfully!");
-      } else {
-        await backend.resources.updateDocumentation(docId, cleanData);
-        toast.success("Documentation updated successfully!");
-      }
-
-      router.push("/manage/platform/resources");
+      // The API asks for this word so that a stray request can't change a public page.
+      const data = { confirmation: "confirm" as const, description, name: name.trim() };
+      if (document) await resources.updateDocumentation(document.id, data);
+      else await resources.createDocumentation(data);
+      toast.success(document ? "Document saved." : "Document published.");
+      router.push("/manage/platform/resources?tab=documentation");
     } catch (error) {
-      console.error(`${isNew ? "Create" : "Update"} error:`, error);
-      toast.error(`Failed to ${isNew ? "create" : "update"} documentation`);
-    } finally {
-      setLoading(false);
+      console.error("Failed to save the document.", error);
+      toast.error(error instanceof Error ? error.message : "We couldn't save the document.");
+      setSaving(false);
     }
   };
 
-  if (fetchLoading) {
-    return (
-      <div className="flex items-center justify-center py-16">
-        <LoadingSpinner />
-      </div>
-    );
-  }
-
   return (
     <PageShell>
-      <PageHeader className="sm:justify-start">
-        <Button variant={"outline"} size={"sm"} asChild>
-          <Link
-            href="/manage/platform/resources"
-            aria-label="Back to Manage Resources"
-            title="Back to Manage Resources"
-          >
-            <ArrowLeftIcon className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </Button>
-        <PageHeading>
-          <PageTitle>{isNew ? "Add New Documentation" : "Edit Documentation"}</PageTitle>
-          <PageDescription>
-            {isNew ? "Create a documentation resource." : "Update this documentation resource."}
-          </PageDescription>
-        </PageHeading>
-      </PageHeader>
-
-      <PageContent>
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <Card className="rounded-none border-x-0">
-            <CardHeader>
-              <CardTitle>Documentation Information</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="name">Document Name *</Label>
-                <Input
-                  id="name"
-                  value={formData.name}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
-                  disabled={loading}
-                  required
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="description">Description</Label>
-                <textarea
-                  id="description"
-                  value={formData.description}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, description: e.target.value }))}
-                  rows={4}
-                  disabled={loading}
-                  className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="rounded-none border-x-0">
-            <CardHeader>
-              <CardTitle>Confirmation</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="confirmation">
-                  Type <strong>confirm</strong> to {isNew ? "create" : "update"} this documentation:
-                </Label>
-                <Input
-                  id="confirmation"
-                  value={confirmation}
-                  onChange={(e) => setConfirmation(e.target.value)}
-                  placeholder="confirm"
-                  disabled={loading}
-                  className={confirmation && confirmation !== "confirm" ? "border-destructive" : ""}
-                />
-              </div>
-
-              <div className="flex gap-3">
-                <Button type="submit" disabled={loading || confirmation !== "confirm"}>
-                  {loading ? `${isNew ? "Creating" : "Updating"}…` : `${isNew ? "Create" : "Update"} Documentation`}
-                </Button>
-                <Button type="button" variant={"outline"} asChild>
-                  <Link href="/manage/platform/resources">Cancel</Link>
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </form>
-      </PageContent>
+      <form onSubmit={handleSubmit}>
+        <PageHeader>
+          <PageHeading>
+            <PageTitle>{document ? "Edit Document" : "Add Document"}</PageTitle>
+            <PageDescription>Everyone can read this under Resources.</PageDescription>
+          </PageHeading>
+        </PageHeader>
+        <FormSection title={"Document"}>
+          <div className={"grid gap-2"}>
+            <Label htmlFor={"name"}>Name</Label>
+            <Input
+              disabled={saving}
+              id={"name"}
+              maxLength={300}
+              required
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </div>
+          <div className={"grid gap-2"}>
+            <Label>Content</Label>
+            <RichEditor disabled={saving} label={"Content"} value={description} onValueChange={setDescription} />
+          </div>
+        </FormSection>
+        <FormActions>
+          <Button disabled={saving || !name.trim()} type={"submit"}>
+            {document ? "Save Document" : "Publish Document"}
+          </Button>
+          <Button asChild variant={"ghost"}>
+            <Link href={"/manage/platform/resources?tab=documentation"}>Cancel</Link>
+          </Button>
+        </FormActions>
+      </form>
     </PageShell>
   );
 }

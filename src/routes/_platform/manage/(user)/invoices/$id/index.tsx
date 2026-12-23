@@ -1,334 +1,223 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  ArrowLeftIcon,
-  CalendarIcon,
-  CheckCircle2Icon,
-  CreditCardIcon,
-  LockIcon,
-  ReceiptIcon,
-  XCircleIcon,
-} from "lucide-react";
-import { FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useState } from "react";
 import { toast } from "sonner";
 
-import LoadingSpinner from "#/components/loading-spinner";
+import Loading from "#/components/loading";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
-import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/components/ui/card";
+import { Detail, Details } from "#/components/ui/details";
+import Empty from "#/components/ui/empty";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
-import { Separator } from "#/components/ui/separator";
+import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
+import StatusBadge from "#/components/ui/status-badge";
 import useBackend from "#/lib/backend/client";
-import { OrderInvoice } from "#/lib/backend/connectors/orders";
-import Link, { useParams, useRouter } from "#/lib/navigation";
-import invoiceStatus from "#/lib/store/invoice-status";
-import { formatAmount, formatDate, getLabel } from "#/lib/utils";
+import { formatCard, formatExpiry, isValidCard, isValidExpiry } from "#/lib/card";
+import { useRequest } from "#/lib/hooks/use-request";
+import Link, { useParams } from "#/lib/navigation";
+import { formatAmount, formatDate } from "#/lib/utils";
 
-export const Route = createFileRoute("/_platform/manage/(user)/invoices/$id/")({
-  component: InvoiceDetailPage,
-});
+export const Route = createFileRoute("/_platform/manage/(user)/invoices/$id/")({ component: Page });
 
-function formatCard(value: string) {
-  return value
-    .replace(/\D/g, "")
-    .slice(0, 19)
-    .replace(/(.{4})/g, "$1 ")
-    .trim();
-}
+const outcomes: Record<string, { amount: string; text: string; title: string }> = {
+  draft: {
+    amount: "Amount",
+    text: "The seller hasn't finalized this invoice, so you can't pay it yet.",
+    title: "Draft",
+  },
+  open: { amount: "Amount Due", text: "", title: "Pay Invoice" },
+  paid: { amount: "Amount Paid", text: "Your payment went through. Keep this page as your receipt.", title: "Paid" },
+  refunded: { amount: "Amount Refunded", text: "The seller returned the full amount.", title: "Refunded" },
+  void: { amount: "Amount", text: "The seller voided this invoice, so there is nothing to pay.", title: "Void" },
+};
 
-function formatExpiry(value: string) {
-  const digits = value.replace(/\D/g, "").slice(0, 4);
-  return digits.length > 2 ? `${digits.slice(0, 2)} / ${digits.slice(2)}` : digits;
-}
+type Problem = { field?: "card" | "cardholder" | "cvc" | "expiry"; message: string };
 
-function isValidCard(value: string) {
-  const digits = value.replace(/\D/g, "");
-  if (digits.length < 16 || digits.length > 19) return false;
-  return (
-    digits
-      .split("")
-      .reverse()
-      .reduce((sum, digit, index) => {
-        let number = Number(digit);
-        if (index % 2 === 1) {
-          number *= 2;
-          if (number > 9) number -= 9;
-        }
-        return sum + number;
-      }, 0) %
-      10 ===
-    0
-  );
-}
-
-function isValidExpiry(value: string) {
-  const [month, year] = value.replaceAll(" ", "").split("/").map(Number);
-  if (!month || month > 12 || !year) return false;
-  const now = new Date();
-  const expiry = new Date(2000 + year, month);
-  return expiry > new Date(now.getFullYear(), now.getMonth());
-}
-
-function InvoiceDetailPage() {
-  const router = useRouter();
+function Page() {
   const backend = useBackend();
-  const params = useParams();
-  const [invoice, setInvoice] = useState<OrderInvoice | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { id } = useParams();
   const [processing, setProcessing] = useState(false);
   const [cardholder, setCardholder] = useState("");
   const [cardNumber, setCardNumber] = useState("");
   const [cvc, setCvc] = useState("");
   const [expiry, setExpiry] = useState("");
-  const [declineMessage, setDeclineMessage] = useState<string>();
+  const [problem, setProblem] = useState<Problem>();
 
-  useEffect(() => {
-    backend.payments
-      .getInvoice(params.id)
-      .then(setInvoice)
-      .catch((error: Error) => {
-        toast.error(error.message);
-        router.push("/manage/invoices");
-      })
-      .finally(() => setLoading(false));
-  }, [params.id, backend.payments, router]);
+  const load = useCallback(() => backend.payments.getInvoice(id), [backend.payments, id]);
+  const { data: invoice, loading, setData } = useRequest(load);
 
-  async function handlePayment(event: FormEvent<HTMLFormElement>) {
+  const findProblem = (): Problem | undefined => {
+    if (!isValidCard(cardNumber)) return { field: "card", message: "Enter a valid card number." };
+    if (!isValidExpiry(expiry)) return { field: "expiry", message: "Enter an expiration date that hasn't passed." };
+    if (!/^\d{3,4}$/.test(cvc)) return { field: "cvc", message: "Enter the 3 or 4 digit security code." };
+    if (cardholder.trim().length < 2) return { field: "cardholder", message: "Enter the name on the card." };
+  };
+
+  const handlePayment = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!invoice) return;
-    if (cardholder.trim().length < 2) {
-      setDeclineMessage("Enter the name shown on the card.");
-      return;
-    }
-    if (!isValidCard(cardNumber)) {
-      setDeclineMessage("Enter a valid card number.");
-      return;
-    }
-    if (!isValidExpiry(expiry)) {
-      setDeclineMessage("Enter a valid expiration date.");
-      return;
-    }
-    if (!/^\d{3,4}$/.test(cvc)) {
-      setDeclineMessage("Enter a valid security code.");
+    const found = findProblem();
+    setProblem(found);
+    if (found) {
+      if (found.field) document.getElementById(found.field)?.focus();
       return;
     }
 
     setProcessing(true);
-    setDeclineMessage(undefined);
     try {
       const outcome = cardNumber.replace(/\D/g, "").endsWith("0002") ? "declined" : "approved";
       const result = await backend.payments.payInvoice(invoice.id, outcome);
-      setInvoice((current) => (current ? { ...current, ...result.invoice } : result.invoice));
-      if (result.outcome === "declined") {
-        setDeclineMessage(result.message);
-        toast.error("Payment declined");
-      } else {
-        toast.success(result.message);
-      }
+      setData((current) => ({ ...current, ...result.invoice, order: current.order }));
+      if (result.outcome === "declined") setProblem({ message: result.message });
+      else toast.success("Invoice paid.");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not process the payment.");
+      console.error("Failed to pay the invoice.", error);
+      toast.error(error instanceof Error ? error.message : "We couldn't process the payment.");
     } finally {
       setProcessing(false);
     }
-  }
+  };
 
-  if (loading) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <LoadingSpinner />
-      </div>
-    );
-  }
+  if (loading) return <Loading />;
 
   if (!invoice) {
     return (
-      <div className="flex h-64 items-center justify-center text-center">
-        <div>
-          <h2 className="mb-2 text-xl font-semibold">Invoice not found</h2>
-          <Button asChild>
-            <Link href="/manage/invoices">
-              <ArrowLeftIcon />
-              Back to invoices
-            </Link>
-          </Button>
-        </div>
-      </div>
+      <Empty
+        description={"It may belong to another account, or the link may be wrong."}
+        page
+        title={"Invoice not found"}
+      >
+        <Button asChild>
+          <Link href={"/manage/invoices"}>All Invoices</Link>
+        </Button>
+      </Empty>
     );
   }
 
-  const serviceName = invoice.order?.service?.name ?? "Service order";
-  const organizationName = invoice.order?.service?.organization?.name ?? "Service provider";
+  const amount = formatAmount(invoice.amount, invoice.currency);
+  const outcome = outcomes[invoice.status] ?? { amount: "Amount", text: "", title: "Invoice" };
+  const seller = invoice.order?.organization ?? invoice.order?.service?.organization;
+  const getInvalid = (field: Problem["field"]) =>
+    problem?.field === field ? ({ "aria-describedby": "payment-problem", "aria-invalid": true } as const) : {};
 
   return (
-    <div className="w-full space-y-6 p-4 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="mb-2 flex items-center gap-2">
-            <Badge>Invoice</Badge>
-            <Badge variant="outline">{getLabel(invoiceStatus, invoice.status, "Unknown")}</Badge>
+    <PageShell>
+      <PageHeader>
+        <PageHeading>
+          <div className={"flex flex-wrap items-center gap-x-3 gap-y-1"}>
+            <PageTitle>Invoice {invoice.reference}</PageTitle>
+            <StatusBadge kind={"invoice"} status={invoice.status} />
           </div>
-          <h1 className="text-2xl font-bold">{serviceName}</h1>
-          <p className="font-mono text-sm text-muted-foreground">{invoice.reference}</p>
+          <PageDescription>{invoice.order?.service?.name ?? invoice.order?.name ?? "Order"}</PageDescription>
+        </PageHeading>
+        <div className={"sm:text-right"}>
+          <p className={"text-sm text-muted-foreground"}>{outcome.amount}</p>
+          <p className={"text-2xl font-semibold tracking-tight tabular-nums"}>{amount}</p>
         </div>
-        <div className="text-right">
-          <p className="text-sm text-muted-foreground">Amount due</p>
-          <p className="text-3xl font-semibold">{formatAmount(invoice.amount, invoice.currency)}</p>
-        </div>
-      </div>
+      </PageHeader>
 
-      <div className="grid gap-6 md:grid-cols-[1fr_0.8fr]">
-        <Card className="rounded-none border-x-0">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <ReceiptIcon className="size-5" />
-              Invoice summary
-            </CardTitle>
-            <CardDescription>Review the invoice details before completing payment.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">Provider</span>
-              <span className="font-medium">{organizationName}</span>
-            </div>
-            <Separator />
-            <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">Description</span>
-              <span className="text-right">{invoice.description ?? serviceName}</span>
-            </div>
-            <Separator />
-            <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">Created</span>
-              <span>{formatDate(invoice.createdAt)}</span>
-            </div>
-            {invoice.dueAt && (
-              <>
-                <Separator />
-                <div className="flex justify-between gap-4">
-                  <span className="text-muted-foreground">Due</span>
-                  <span>{formatDate(invoice.dueAt)}</span>
-                </div>
-              </>
+      <div className={"grid border-b lg:grid-cols-2 lg:divide-x"}>
+        <section className={"min-w-0 px-4 py-6 sm:px-6"}>
+          <h2 className={"mb-3 font-semibold"}>Details</h2>
+          <Details>
+            {seller && (
+              <Detail label={"Seller"}>
+                <Link className={"hover:underline"} href={`/organizations/${seller.id}`}>
+                  {seller.name}
+                </Link>
+              </Detail>
             )}
-            {invoice.paidAt && (
-              <>
-                <Separator />
-                <div className="flex justify-between gap-4">
-                  <span className="text-muted-foreground">Paid</span>
-                  <span>{formatDate(invoice.paidAt)}</span>
-                </div>
-              </>
-            )}
-          </CardContent>
-        </Card>
+            <Detail label={"Order"}>
+              <Link className={"hover:underline"} href={`/manage/orders/${invoice.orderId}`}>
+                {invoice.order?.service?.name ?? invoice.order?.name ?? "View Order"}
+              </Link>
+            </Detail>
+            {invoice.description && <Detail label={"Description"}>{invoice.description}</Detail>}
+            <Detail label={"Created"}>{formatDate(invoice.createdAt)}</Detail>
+            {invoice.dueAt && <Detail label={"Due"}>{formatDate(invoice.dueAt)}</Detail>}
+            {invoice.paidAt && <Detail label={"Paid"}>{formatDate(invoice.paidAt)}</Detail>}
+          </Details>
+        </section>
 
-        <Card
-          className={
-            invoice.status === "paid" ? "rounded-none border-x-0 border-emerald-500/40" : "rounded-none border-x-0"
-          }
-        >
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <CreditCardIcon className="size-5" />
-              {invoice.status === "open" ? "Payment details" : "Payment result"}
-            </CardTitle>
-            <CardDescription>
-              {invoice.status === "open"
-                ? `Pay ${formatAmount(invoice.amount, invoice.currency)} securely.`
-                : "This receipt records the transaction status."}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {invoice.status === "open" ? (
-              <form className="space-y-4" onSubmit={handlePayment}>
-                <div className="space-y-2">
-                  <Label htmlFor="card-number">Card information</Label>
-                  <div className="overflow-hidden rounded-md border border-input shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
-                    <Input
-                      id="card-number"
-                      className="h-11 rounded-none border-0 shadow-none focus-visible:ring-0"
-                      autoComplete="cc-number"
-                      inputMode="numeric"
-                      placeholder="1234 1234 1234 1234"
-                      value={cardNumber}
-                      disabled={processing}
-                      onChange={(event) => setCardNumber(formatCard(event.target.value))}
-                    />
-                    <div className="grid grid-cols-2 border-t">
-                      <Input
-                        aria-label="Expiration date"
-                        className="h-11 rounded-none border-0 border-r shadow-none focus-visible:ring-0"
-                        autoComplete="cc-exp"
-                        inputMode="numeric"
-                        placeholder="MM / YY"
-                        value={expiry}
-                        disabled={processing}
-                        onChange={(event) => setExpiry(formatExpiry(event.target.value))}
-                      />
-                      <Input
-                        aria-label="Security code"
-                        className="h-11 rounded-none border-0 shadow-none focus-visible:ring-0"
-                        autoComplete="cc-csc"
-                        inputMode="numeric"
-                        placeholder="CVC"
-                        value={cvc}
-                        disabled={processing}
-                        onChange={(event) => setCvc(event.target.value.replace(/\D/g, "").slice(0, 4))}
-                      />
-                    </div>
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="cardholder">Name on card</Label>
+        <section className={"min-w-0 px-4 py-6 max-lg:border-t sm:px-6"}>
+          <h2 className={"font-semibold"}>{outcome.title}</h2>
+          {invoice.status !== "open" && <p className={"mt-1 text-sm text-muted-foreground"}>{outcome.text}</p>}
+          {invoice.status === "open" && (
+            <>
+              <p className={"mt-1 text-sm leading-6 text-pretty text-muted-foreground"}>
+                Payments are simulated, so use a test card such as 4242 4242 4242 4242. A number that ends in 0002 is
+                declined. What you type stays on this page.
+              </p>
+              <form className={"mt-5 grid max-w-md grid-cols-2 gap-4"} noValidate onSubmit={handlePayment}>
+                <div className={"col-span-2 grid gap-2"}>
+                  <Label htmlFor={"card"}>Card Number</Label>
                   <Input
-                    id="cardholder"
-                    className="h-11"
-                    autoComplete="cc-name"
-                    value={cardholder}
+                    {...getInvalid("card")}
+                    autoComplete={"off"}
                     disabled={processing}
+                    id={"card"}
+                    inputMode={"numeric"}
+                    placeholder={"4242 4242 4242 4242"}
+                    value={cardNumber}
+                    onChange={(event) => setCardNumber(formatCard(event.target.value))}
+                  />
+                </div>
+                <div className={"grid gap-2"}>
+                  <Label htmlFor={"expiry"}>Expiration Date</Label>
+                  <Input
+                    {...getInvalid("expiry")}
+                    autoComplete={"off"}
+                    disabled={processing}
+                    id={"expiry"}
+                    inputMode={"numeric"}
+                    placeholder={"MM / YY"}
+                    value={expiry}
+                    onChange={(event) => setExpiry(formatExpiry(event.target.value))}
+                  />
+                </div>
+                <div className={"grid gap-2"}>
+                  <Label htmlFor={"cvc"}>Security Code</Label>
+                  <Input
+                    {...getInvalid("cvc")}
+                    autoComplete={"off"}
+                    disabled={processing}
+                    id={"cvc"}
+                    inputMode={"numeric"}
+                    placeholder={"123"}
+                    value={cvc}
+                    onChange={(event) => setCvc(event.target.value.replace(/\D/g, "").slice(0, 4))}
+                  />
+                </div>
+                <div className={"col-span-2 grid gap-2"}>
+                  <Label htmlFor={"cardholder"}>Name on Card</Label>
+                  <Input
+                    {...getInvalid("cardholder")}
+                    autoComplete={"off"}
+                    disabled={processing}
+                    id={"cardholder"}
+                    value={cardholder}
                     onChange={(event) => setCardholder(event.target.value)}
                   />
                 </div>
-                {declineMessage && (
-                  <Alert variant="destructive">
-                    <XCircleIcon />
-                    <AlertTitle>Payment declined</AlertTitle>
-                    <AlertDescription>{declineMessage}</AlertDescription>
+                {problem && (
+                  <Alert className={"col-span-2"} variant={"destructive"}>
+                    {!problem.field && <AlertTitle>Payment Declined</AlertTitle>}
+                    <AlertDescription id={"payment-problem"}>{problem.message}</AlertDescription>
                   </Alert>
                 )}
-                <Button className="h-11 w-full" disabled={processing} type="submit">
-                  {processing ? "Processing…" : `Pay ${formatAmount(invoice.amount, invoice.currency)}`}
+                <Button className={"col-span-2"} disabled={processing} size={"lg"} type={"submit"}>
+                  {processing ? "Paying…" : `Pay ${amount}`}
                 </Button>
-                <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-                  <LockIcon className="size-3.5" />
-                  Card details are protected and never stored.
-                </p>
               </form>
-            ) : (
-              <div className="rounded-lg bg-muted p-4 text-center">
-                <CheckCircle2Icon className="mx-auto mb-2 size-8 text-emerald-600" />
-                <p className="font-semibold">{getLabel(invoiceStatus, invoice.status, "Complete")}</p>
-                <p className="text-sm text-muted-foreground">The invoice status has been updated.</p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+            </>
+          )}
+          {invoice.status !== "open" && (
+            <Button asChild className={"mt-4"} variant={"outline"}>
+              <Link href={"/manage/invoices"}>All Invoices</Link>
+            </Button>
+          )}
+        </section>
       </div>
-
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" asChild>
-          <Link href="/manage/invoices">
-            <ArrowLeftIcon />
-            All invoices
-          </Link>
-        </Button>
-        <Button variant="outline" asChild>
-          <Link href={`/manage/orders/${invoice.orderId}`}>
-            <CalendarIcon />
-            View order
-          </Link>
-        </Button>
-      </div>
-    </div>
+    </PageShell>
   );
 }

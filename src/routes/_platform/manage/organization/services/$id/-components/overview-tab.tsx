@@ -1,179 +1,150 @@
-import { EyeIcon, InfoIcon, SaveIcon } from "lucide-react";
-import { ChangeEvent } from "react";
-import { toast } from "sonner";
+import { Loader2Icon } from "lucide-react";
+import type { ChangeEvent } from "react";
 
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
+import ImageField from "#/components/ui/custom/image-field";
 import { MultiSelect } from "#/components/ui/custom/multi-select";
 import { RichEditor } from "#/components/ui/custom/rich";
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "#/components/ui/form";
+import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "#/components/ui/form";
+import { FormActions, FormSection } from "#/components/ui/form-section";
 import { Input } from "#/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
-import ImageWrapper from "#/components/ui/wrappers/image";
-import useBackend from "#/lib/backend/client";
-import Link from "#/lib/navigation";
+import { useImageUpload } from "#/lib/hooks/use-image-upload";
 import domains from "#/lib/store/domains";
 import serviceStatus from "#/lib/store/service-status";
 import { FormController } from "#/routes/_platform/manage/organization/services/$id/-form";
 
-export default function OverviewTab(props: { form: FormController }) {
-  const backend = useBackend();
+export default function OverviewTab({ form, isNew }: { form: FormController; isNew: boolean }) {
+  const { upload, uploading } = useImageUpload<"banner" | "image">();
+  const { isDirty, isSubmitting } = form.formState;
+  const busy = isSubmitting || uploading !== undefined;
 
-  function handleImageUpload(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    backend.assets
-      .uploadFile(file)
-      .then((data) => {
-        props.form.setValue("imageUrl", "/assets/" + data.id);
-        toast.success("Service image uploaded. Save the service to apply it.");
-      })
-      .catch((error: Error) => {
-        console.error(error);
-        toast.error(error.message);
-      });
-  }
-
-  function handleBannerUpload(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    backend.assets
-      .uploadFile(file)
-      .then((data) => {
-        props.form.setValue("bannerUrl", "/assets/" + data.id);
-        toast.success("Banner uploaded. Save the service to apply it.");
-      })
-      .catch((error: Error) => {
-        console.error(error);
-        toast.error(error.message);
-      });
-  }
-
-  const id = props.form.watch("id");
+  const uploadImage = async (event: ChangeEvent<HTMLInputElement>, target: "banner" | "image") => {
+    const url = await upload(event, target);
+    if (url) form.setValue(target === "image" ? "imageUrl" : "bannerUrl", url, { shouldDirty: true });
+  };
 
   return (
-    <div className={"w-full space-y-6 p-4 sm:p-6"}>
-      {!id && (
-        <Alert>
-          <InfoIcon />
-          <AlertTitle>Tip</AlertTitle>
-          <AlertDescription>Save the service before creating plans.</AlertDescription>
-        </Alert>
-      )}
-
-      {/* Settings */}
-      <div className={"space-y-4"}>
+    <>
+      <FormSection
+        description={"The image shows in lists, and the banner on the service page. Up to 5 MB each."}
+        title={"Pictures"}
+      >
         <div className={"flex gap-4 max-sm:flex-col"}>
-          {/* Icon */}
           <FormField
-            control={props.form.control}
+            control={form.control}
             name={"imageUrl"}
-            render={({ field, formState }) => (
+            render={({ field }) => (
               <FormItem>
-                <FormLabel>Icon</FormLabel>
-                <FormControl>
-                  <label className={"w-max cursor-pointer"}>
-                    {/* File Input */}
-                    <input
-                      className={"hidden"}
-                      type={"file"}
-                      disabled={formState.isSubmitting}
-                      onChange={handleImageUpload}
-                    />
-
-                    {/* Visual Representation */}
-                    <ImageWrapper className={"size-40 rounded-lg object-cover"} src={field.value} alt={"Icon"} />
-                  </label>
-                </FormControl>
+                <FormLabel>Image</FormLabel>
+                <ImageField
+                  className={"size-32"}
+                  disabled={busy}
+                  id={"service-image"}
+                  name={"Image"}
+                  uploading={uploading === "image"}
+                  value={field.value}
+                  onChange={(event) => void uploadImage(event, "image")}
+                />
               </FormItem>
             )}
           />
-
-          {/* Banner */}
           <FormField
-            control={props.form.control}
+            control={form.control}
             name={"bannerUrl"}
-            render={({ field, formState }) => (
-              <FormItem>
+            render={({ field }) => (
+              <FormItem className={"min-w-0 flex-1"}>
                 <FormLabel>Banner</FormLabel>
-                <FormControl>
-                  <label className={"w-max cursor-pointer"}>
-                    {/* File Input */}
-                    <input
-                      className={"hidden"}
-                      type={"file"}
-                      disabled={formState.isSubmitting}
-                      onChange={handleBannerUpload}
-                    />
-
-                    {/* Visual Representation */}
-                    <ImageWrapper className={"h-40 w-auto rounded-lg"} src={field.value} alt={"Banner"} />
-                  </label>
-                </FormControl>
+                <ImageField
+                  className={"h-32 w-full"}
+                  disabled={busy}
+                  id={"service-banner"}
+                  name={"Banner"}
+                  uploading={uploading === "banner"}
+                  value={field.value}
+                  onChange={(event) => void uploadImage(event, "banner")}
+                />
               </FormItem>
             )}
           />
         </div>
+      </FormSection>
 
-        {/* Name */}
+      <FormSection title={"Listing"}>
         <FormField
-          control={props.form.control}
+          control={form.control}
           name={"name"}
-          render={({ field, formState }) => (
+          render={({ field }) => (
             <FormItem>
               <FormLabel>Name</FormLabel>
               <FormControl>
+                <Input {...field} value={field.value ?? ""} placeholder={"Invoice Reader"} disabled={isSubmitting} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name={"tagline"}
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Tagline</FormLabel>
+              <FormControl>
                 <Input
-                  value={field.value}
-                  placeholder={"My Service"}
-                  disabled={formState.isSubmitting}
-                  onChange={field.onChange}
+                  {...field}
+                  value={field.value ?? ""}
+                  placeholder={"Reads supplier invoices and fills in your accounts."}
+                  disabled={isSubmitting}
+                />
+              </FormControl>
+              <FormDescription>Say what it does in one sentence. Buyers see this in search.</FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name={"tags"}
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Categories</FormLabel>
+              <FormControl>
+                <MultiSelect
+                  disabled={isSubmitting}
+                  options={domains}
+                  placeholder={"Add Category"}
+                  value={field.value ?? []}
+                  onValueChange={field.onChange}
                 />
               </FormControl>
               <FormMessage />
             </FormItem>
           )}
         />
-
-        {/* Type */}
-        {/* <FormField
-          control={props.form.control}
-          name={"type"}
-          render={({ field, formState }) => (
+        <FormField
+          control={form.control}
+          name={"description"}
+          render={({ field }) => (
             <FormItem>
-              <FormLabel>Type</FormLabel>
-              
-                <Select value={field.value} disabled={formState.isSubmitting} onValueChange={field.onChange}>
-                  <FormControl><SelectTrigger className={"w-full"}>
-                    <SelectValue />
-                  </SelectTrigger></FormControl>
-                  <SelectContent>
-                    {serviceTypes.map((type) => (
-                      <SelectItem key={type.value} value={type.value}>
-                        {type.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              
+              <span className={"text-sm font-medium"}>Description</span>
+              <RichEditor value={field.value} disabled={isSubmitting} onValueChange={field.onChange} />
               <FormMessage />
             </FormItem>
           )}
-        /> */}
+        />
+      </FormSection>
 
-        {/* Status */}
+      <FormSection description={"Only published services appear on the market."} title={"Visibility"}>
         <FormField
-          control={props.form.control}
+          control={form.control}
           name={"status"}
-          render={({ field, formState }) => (
+          render={({ field }) => (
             <FormItem>
               <FormLabel>Status</FormLabel>
-
-              <Select value={field.value} disabled={formState.isSubmitting} onValueChange={field.onChange}>
+              <Select value={field.value} disabled={isSubmitting} onValueChange={field.onChange}>
                 <FormControl>
-                  <SelectTrigger className={"w-full"}>
+                  <SelectTrigger className={"w-full sm:w-60"}>
                     <SelectValue />
                   </SelectTrigger>
                 </FormControl>
@@ -185,83 +156,25 @@ export default function OverviewTab(props: { form: FormController }) {
                   ))}
                 </SelectContent>
               </Select>
-
               <FormMessage />
             </FormItem>
           )}
         />
+      </FormSection>
 
-        {/* Tagline */}
-        <FormField
-          control={props.form.control}
-          name={"tagline"}
-          render={({ field, formState }) => (
-            <FormItem>
-              <FormLabel>Tagline</FormLabel>
-              <FormControl>
-                <Input
-                  value={field.value}
-                  placeholder={"Help teams automate repetitive work."}
-                  disabled={formState.isSubmitting}
-                  onChange={field.onChange}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        {/* Tags */}
-        <FormField
-          control={props.form.control}
-          name={"tags"}
-          render={({ field, formState }) => (
-            <FormItem>
-              <FormLabel>Tags</FormLabel>
-              <FormControl>
-                <MultiSelect
-                  defaultValue={field.value}
-                  placeholder={"Select Tags…"}
-                  options={domains}
-                  disabled={formState.isSubmitting}
-                  onValueChange={field.onChange}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        {/* Tags */}
-        <FormField
-          control={props.form.control}
-          name={"description"}
-          render={({ field, formState }) => (
-            <FormItem>
-              <FormControl>
-                <RichEditor value={field.value} disabled={formState.isSubmitting} onValueChange={field.onChange} />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-      </div>
-
-      {/* Actions */}
-      <div className={"flex gap-2"}>
-        <Button type={"submit"} variant={"default"}>
-          <SaveIcon />
-          <span>Save Service</span>
+      <FormActions>
+        <Button type={"submit"} disabled={busy || !isDirty}>
+          {isSubmitting && <Loader2Icon className={"animate-spin motion-reduce:animate-none"} />}
+          {isSubmitting ? "Saving…" : isNew ? "Create Service" : "Save Service"}
         </Button>
-        {id && (
-          <Button type={"button"} variant={"outline"} asChild>
-            <Link href={`/services/${id}`} target={"_blank"}>
-              <EyeIcon />
-              <span>Preview</span>
-            </Link>
-          </Button>
-        )}
-      </div>
-    </div>
+        <span className={"text-sm text-muted-foreground"} role={"status"}>
+          {isNew
+            ? "You can add plans once the service is created."
+            : isDirty && !isSubmitting
+              ? "You have unsaved changes."
+              : ""}
+        </span>
+      </FormActions>
+    </>
   );
 }

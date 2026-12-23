@@ -12,11 +12,11 @@ function Page() {
       <PageHeader>
         <PageHeading>
           <PageTitle>Bookmarks</PageTitle>
-          <PageDescription>Services you liked.</PageDescription>
+          <PageDescription>Services you saved to come back to.</PageDescription>
         </PageHeading>
       </PageHeader>
       <Tabs className={"gap-0"} defaultValue={"likes"}>
-        <TabsList className={"w-full rounded-none border-b bg-sidebar"}>
+        <TabsList variant={"line"}>
           <TabsTrigger value={"likes"}>Liked Services</TabsTrigger>
           <TabsTrigger value={"reviews"} disabled>
             My Reviews (Coming Soon)

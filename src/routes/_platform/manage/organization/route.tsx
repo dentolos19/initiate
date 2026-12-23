@@ -1,6 +1,10 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
+import { BuildingIcon } from "lucide-react";
 
 import Loading from "#/components/loading";
+import { Button } from "#/components/ui/button";
+import Empty from "#/components/ui/empty";
+import Link from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
 import { LayoutProps } from "#/types";
 
@@ -22,9 +26,18 @@ function Layout(props: LayoutProps) {
 
   if (!organization) {
     return (
-      <div className={"grid size-full place-content-center"}>
-        <p>You are not allowed to enter this page.</p>
-      </div>
+      <Empty
+        description={
+          "Create one to list services, answer problems, and manage orders. If you belong to one, switch to it in the menu."
+        }
+        icon={BuildingIcon}
+        page
+        title={"You're not using an organization."}
+      >
+        <Button asChild>
+          <Link href={"/manage/organization/new"}>Create Organization</Link>
+        </Button>
+      </Empty>
     );
   }
 

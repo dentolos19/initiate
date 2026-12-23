@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createFileRoute } from "@tanstack/react-router";
-import { EyeIcon, Loader2Icon, SaveIcon } from "lucide-react";
+import { EyeIcon, Loader2Icon } from "lucide-react";
 import { type ChangeEvent, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -8,16 +8,20 @@ import { z } from "zod";
 
 import Loading from "#/components/loading";
 import { Button } from "#/components/ui/button";
+import ImageField from "#/components/ui/custom/image-field";
+import { RichEditor } from "#/components/ui/custom/rich";
+import Empty from "#/components/ui/empty";
 import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "#/components/ui/form";
+import { FormActions, FormSection } from "#/components/ui/form-section";
 import { Input } from "#/components/ui/input";
-import { PageContent, PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
+import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { Textarea } from "#/components/ui/textarea";
 import FormWrapper from "#/components/ui/wrappers/form";
-import ImageWrapper from "#/components/ui/wrappers/image";
 import { authClient } from "#/lib/auth/auth";
 import useBackend from "#/lib/backend/client";
 import { User } from "#/lib/backend/schema";
+import { useImageUpload } from "#/lib/hooks/use-image-upload";
 import Link from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
 import countries from "#/lib/store/countries";
@@ -25,7 +29,7 @@ import PasswordForm from "#/routes/_platform/manage/(user)/-components/password-
 
 const schema = z.object({
   bannerUrl: z.string().optional(),
-  description: z.string().max(2_000, "Keep your description under 2,000 characters.").optional(),
+  description: z.string().max(20_000, "Your description is too long.").optional(),
   firstName: z.string().trim().min(1, "Enter your first name.").max(80, "Keep your first name under 80 characters."),
   imageUrl: z.string().optional(),
   lastName: z.string().trim().max(80, "Keep your last name under 80 characters."),
@@ -33,6 +37,11 @@ const schema = z.object({
   prompt: z.string().max(1_000, "Keep your goals under 1,000 characters.").optional(),
   tagline: z.string().max(160, "Keep your tagline under 160 characters.").optional(),
 });
+
+/** Older profiles hold a country code, and the list works with names. */
+function getCountryName(location: string | null | undefined) {
+  return countries.find((country) => country.value === location)?.label ?? location ?? "";
+}
 
 type ProfileValues = z.infer<typeof schema>;
 
@@ -48,7 +57,7 @@ function Page() {
       firstName: "",
       imageUrl: "",
       lastName: "",
-      location: "SG",
+      location: "",
       prompt: "",
       tagline: "",
     },
@@ -56,7 +65,7 @@ function Page() {
   });
 
   const [loading, setLoading] = useState(true);
-  const [uploading, setUploading] = useState<"avatar" | "banner">();
+  const { upload, uploading } = useImageUpload<"banner" | "photo">();
   const [user, setUser] = useState<User>();
 
   const save = form.handleSubmit(async (values) => {
@@ -67,7 +76,7 @@ function Page() {
         name: values.firstName,
       });
       if (authResult.error) {
-        throw new Error(authResult.error.message ?? "Better Auth could not update your account.");
+        throw new Error(authResult.error.message ?? "We couldn't save your profile.");
       }
 
       const updatedUser = await backend.user.updateUser("current", {
@@ -88,33 +97,9 @@ function Page() {
     }
   });
 
-  const uploadImage = async (event: ChangeEvent<HTMLInputElement>, target: "avatar" | "banner") => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-
-    if (!file.type.startsWith("image/")) {
-      toast.error("Choose an image file.");
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("Choose an image smaller than 5 MB.");
-      return;
-    }
-
-    setUploading(target);
-    try {
-      const asset = await backend.assets.uploadFile(file);
-      form.setValue(target === "avatar" ? "imageUrl" : "bannerUrl", `/assets/${asset.id}`, {
-        shouldDirty: true,
-      });
-      toast.success(target === "avatar" ? "Avatar ready to save." : "Banner ready to save.");
-    } catch (uploadError) {
-      console.error(`Failed to upload the user's ${target}.`, uploadError);
-      toast.error(uploadError instanceof Error ? uploadError.message : "We couldn't upload that image.");
-    } finally {
-      setUploading(undefined);
-    }
+  const uploadImage = async (event: ChangeEvent<HTMLInputElement>, target: "banner" | "photo") => {
+    const url = await upload(event, target);
+    if (url) form.setValue(target === "photo" ? "imageUrl" : "bannerUrl", url, { shouldDirty: true });
   };
 
   useEffect(() => {
@@ -130,7 +115,7 @@ function Page() {
           firstName: currentUser.firstName,
           imageUrl: currentUser.imageUrl ?? "",
           lastName: currentUser.lastName,
-          location: currentUser.location ?? "SG",
+          location: getCountryName(currentUser.location),
           prompt: currentUser.prompt ?? "",
           tagline: currentUser.tagline ?? "",
         });
@@ -145,81 +130,76 @@ function Page() {
   if (loading) return <Loading />;
 
   if (!user) {
-    return <div className="my-20 text-center">We couldn't load your profile. Sign in again and retry.</div>;
+    return (
+      <Empty description={"Check your connection and reload the page."} page title={"We couldn't load your profile."}>
+        <Button onClick={() => window.location.reload()}>Reload Page</Button>
+      </Empty>
+    );
   }
 
   const submitting = form.formState.isSubmitting;
+  const busy = submitting || uploading !== undefined;
 
   return (
     <PageShell>
       <PageHeader>
         <PageHeading>
-          <PageTitle>My Profile</PageTitle>
-          <PageDescription>Update the information people see across Initiate.</PageDescription>
+          <PageTitle>Profile</PageTitle>
+          <PageDescription>This is how other people see you on Initiate.</PageDescription>
         </PageHeading>
+        <Button type="button" variant="outline" asChild>
+          <Link href={`/users/${user.id}`}>
+            <EyeIcon />
+            View Profile
+          </Link>
+        </Button>
       </PageHeader>
       <FormWrapper form={form} onSubmit={save}>
-        <PageContent className="space-y-5">
-          <div className="flex gap-4 max-sm:flex-col">
+        <FormSection description={"Images up to 5 MB."} title={"Pictures"}>
+          <div className={"flex gap-4 max-sm:flex-col"}>
             <FormField
               control={form.control}
               name="imageUrl"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Avatar</FormLabel>
-                  <FormControl>
-                    <label className="relative block size-40 cursor-pointer overflow-hidden rounded-lg">
-                      <input
-                        className="hidden"
-                        type="file"
-                        accept="image/*"
-                        disabled={submitting || uploading !== undefined}
-                        onChange={(event) => void uploadImage(event, "avatar")}
-                      />
-                      <ImageWrapper className="size-full object-cover" src={field.value} alt="Avatar" />
-                      {uploading === "avatar" && (
-                        <span className="absolute inset-0 grid place-content-center bg-background/80">
-                          <Loader2Icon className="animate-spin motion-reduce:animate-none" />
-                        </span>
-                      )}
-                    </label>
-                  </FormControl>
+                  <FormLabel>Photo</FormLabel>
+                  <ImageField
+                    className={"size-32"}
+                    disabled={busy}
+                    id={"photo"}
+                    name={"Photo"}
+                    uploading={uploading === "photo"}
+                    value={field.value}
+                    onChange={(event) => void uploadImage(event, "photo")}
+                  />
                   <FormMessage />
                 </FormItem>
               )}
             />
-
             <FormField
               control={form.control}
               name="bannerUrl"
               render={({ field }) => (
-                <FormItem>
+                <FormItem className={"min-w-0 flex-1"}>
                   <FormLabel>Banner</FormLabel>
-                  <FormControl>
-                    <label className="relative block w-max max-w-full cursor-pointer overflow-hidden rounded-lg">
-                      <input
-                        className="hidden"
-                        type="file"
-                        accept="image/*"
-                        disabled={submitting || uploading !== undefined}
-                        onChange={(event) => void uploadImage(event, "banner")}
-                      />
-                      <ImageWrapper className="h-40 w-auto max-w-full object-cover" src={field.value} alt="Banner" />
-                      {uploading === "banner" && (
-                        <span className="absolute inset-0 grid place-content-center bg-background/80">
-                          <Loader2Icon className="animate-spin motion-reduce:animate-none" />
-                        </span>
-                      )}
-                    </label>
-                  </FormControl>
-                  <FormDescription>Choose an image up to 5 MB.</FormDescription>
+                  <ImageField
+                    className={"h-32 w-full"}
+                    disabled={busy}
+                    id={"banner"}
+                    name={"Banner"}
+                    uploading={uploading === "banner"}
+                    value={field.value}
+                    onChange={(event) => void uploadImage(event, "banner")}
+                  />
                   <FormMessage />
                 </FormItem>
               )}
             />
           </div>
+        </FormSection>
 
-          <div className="flex gap-4 max-sm:flex-col [&>*]:flex-1">
+        <FormSection title={"About You"}>
+          <div className="grid gap-5 sm:grid-cols-2">
             <FormField
               control={form.control}
               name="firstName"
@@ -257,10 +237,9 @@ function Page() {
                 <Select value={field.value} disabled={submitting} onValueChange={field.onChange}>
                   <FormControl>
                     <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Select Location…" />
+                      <SelectValue placeholder="Select a location" />
                     </SelectTrigger>
                   </FormControl>
-
                   <SelectContent>
                     {countries.map((country) => (
                       <SelectItem key={country.value} value={country.label}>
@@ -281,9 +260,9 @@ function Page() {
               <FormItem>
                 <FormLabel>Tagline</FormLabel>
                 <FormControl>
-                  <Input placeholder="I am a software engineer." disabled={submitting} {...field} />
+                  <Input placeholder="I run a bakery in Tampines." disabled={submitting} {...field} />
                 </FormControl>
-                <FormDescription>Summarize what you do in one sentence.</FormDescription>
+                <FormDescription>One sentence about what you do.</FormDescription>
                 <FormMessage />
               </FormItem>
             )}
@@ -294,52 +273,43 @@ function Page() {
             name="description"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Description</FormLabel>
-                <FormControl>
-                  <Textarea
-                    placeholder="I am a software engineer with a passion for building scalable applications."
-                    disabled={submitting}
-                    {...field}
-                  />
-                </FormControl>
-                <FormDescription>Share your background, experience, and interests.</FormDescription>
+                <span className={"text-sm font-medium"}>Description</span>
+                <RichEditor disabled={submitting} value={field.value} onValueChange={field.onChange} />
                 <FormMessage />
               </FormItem>
             )}
           />
+        </FormSection>
 
+        <FormSection description={"Helps Initiate suggest services that fit you."} title={"Your Goals"}>
           <FormField
             control={form.control}
             name="prompt"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Goals</FormLabel>
+                <FormLabel>What do you want to get done?</FormLabel>
                 <FormControl>
                   <Textarea
-                    placeholder="I want to find services that help my organization grow."
+                    placeholder="I want to answer customers faster without hiring."
                     disabled={submitting}
                     {...field}
                   />
                 </FormControl>
-                <FormDescription>Tell Initiate what you want to accomplish.</FormDescription>
                 <FormMessage />
               </FormItem>
             )}
           />
+        </FormSection>
 
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" asChild>
-              <Link href={`/users/${user.id}`}>
-                <EyeIcon />
-                <span>Preview</span>
-              </Link>
-            </Button>
-            <Button type="submit" disabled={submitting || uploading !== undefined || !form.formState.isDirty}>
-              {submitting ? <Loader2Icon className="animate-spin motion-reduce:animate-none" /> : <SaveIcon />}
-              <span>{submitting ? "Saving…" : "Save Profile"}</span>
-            </Button>
-          </div>
-        </PageContent>
+        <FormActions>
+          <Button type="submit" disabled={busy || !form.formState.isDirty}>
+            {submitting && <Loader2Icon className="animate-spin motion-reduce:animate-none" />}
+            {submitting ? "Saving…" : "Save Profile"}
+          </Button>
+          <span className={"text-sm text-muted-foreground"} role={"status"}>
+            {form.formState.isDirty && !submitting ? "You have unsaved changes." : ""}
+          </span>
+        </FormActions>
       </FormWrapper>
 
       <PasswordForm />

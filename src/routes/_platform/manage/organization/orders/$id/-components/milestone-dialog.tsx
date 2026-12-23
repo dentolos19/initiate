@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CalendarIcon } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -18,221 +18,152 @@ import {
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "#/components/ui/form";
 import { Input } from "#/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { Textarea } from "#/components/ui/textarea";
 import useBackend from "#/lib/backend/client";
-import { Order, OrderMilestone } from "#/lib/backend/connectors/orders";
-import { cn } from "#/lib/utils";
+import { OrderMilestone } from "#/lib/backend/connectors/orders";
+import { cn, formatDate } from "#/lib/utils";
 
-const milestoneFormSchema = z.object({
-  name: z.string().min(1, "Milestone name is required"),
+const schema = z.object({
   content: z.string().optional(),
-  status: z.enum(["draft", "pending", "in_progress", "completed", "cancelled"]),
   dueAt: z.date().optional(),
+  name: z.string().trim().min(1, "Enter a name."),
 });
 
-type MilestoneFormData = z.infer<typeof milestoneFormSchema>;
-
-interface MilestoneDialogProps {
+export default function MilestoneDialog({
+  milestone,
+  open,
+  orderId,
+  onOpenChange,
+  onSave,
+}: {
+  milestone?: OrderMilestone;
   open: boolean;
-  onOpenChange: (open: boolean) => void;
-  order: Order;
   orderId: string;
-  milestone?: OrderMilestone | null;
-  onSuccess: (milestone: OrderMilestone) => void;
-}
-
-export default function MilestoneDialog(props: MilestoneDialogProps) {
+  onOpenChange: (open: boolean) => void;
+  onSave: (milestone: OrderMilestone) => void;
+}) {
   const backend = useBackend();
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const form = useForm({ defaultValues: { content: "", name: "" }, resolver: zodResolver(schema) });
+  const { reset } = form;
+  const busy = form.formState.isSubmitting;
 
-  const form = useForm<MilestoneFormData>({
-    resolver: zodResolver(milestoneFormSchema),
-    defaultValues: {
-      name: "",
-      content: "",
-      status: "draft",
-      dueAt: undefined,
-    },
+  useEffect(() => {
+    if (!open) return;
+    reset({
+      content: milestone?.content ?? "",
+      dueAt: milestone?.dueAt ? new Date(milestone.dueAt) : undefined,
+      name: milestone?.name ?? "",
+    });
+  }, [milestone, open, reset]);
+
+  const save = form.handleSubmit(async (values) => {
+    const data = {
+      content: values.content ?? "",
+      dueAt: values.dueAt?.toISOString(),
+      name: values.name,
+      status: milestone?.status ?? "draft",
+    };
+    try {
+      onSave(
+        milestone
+          ? await backend.orders.updateOrderMilestone(orderId, milestone.id, data)
+          : await backend.orders.createOrderMilestone(orderId, data),
+      );
+      toast.success(milestone ? "Milestone saved." : "Milestone added.");
+      onOpenChange(false);
+    } catch (error) {
+      console.error("Failed to save the milestone.", error);
+      toast.error(error instanceof Error ? error.message : "We couldn't save the milestone.");
+    }
   });
 
-  const { reset } = form;
-
-  const isEditing = Boolean(props.milestone);
-
-  async function onSubmit(data: MilestoneFormData) {
-    try {
-      const payload = {
-        name: data.name,
-        content: data.content || undefined,
-        status: data.status,
-        dueAt: data.dueAt ? data.dueAt.toISOString() : undefined,
-      };
-
-      let result: OrderMilestone;
-
-      if (isEditing && props.milestone) {
-        result = await backend.orders.updateOrderMilestone(props.orderId, props.milestone.id, payload);
-        toast.success("Milestone updated successfully.");
-      } else {
-        result = await backend.orders.createOrderMilestone(props.orderId, payload);
-        toast.success("Milestone created successfully.");
-      }
-
-      props.onSuccess(result);
-      props.onOpenChange(false);
-      reset();
-    } catch (error) {
-      console.error(error);
-      toast.error(error instanceof Error ? error.message : "Could not save milestone.");
-    }
-  }
-
-  function handleCancel() {
-    props.onOpenChange(false);
-    reset();
-  }
-
-  // Update form data when milestone prop changes
-  useEffect(() => {
-    if (props.milestone) {
-      reset({
-        name: props.milestone.name,
-        content: props.milestone.content || "",
-        status: props.milestone.status,
-        dueAt: props.milestone.dueAt ? new Date(props.milestone.dueAt) : undefined,
-      });
-    } else {
-      reset({
-        name: "",
-        content: "",
-        status: "draft",
-        dueAt: undefined,
-      });
-    }
-  }, [props.milestone, props.open, reset]);
-
   return (
-    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{isEditing ? "Edit Milestone" : "Create Milestone"}</DialogTitle>
-          <DialogDescription>
-            {isEditing ? "Update the milestone details below." : "Add a new milestone to track progress on this order."}
-          </DialogDescription>
-        </DialogHeader>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className={"space-y-4"}>
-            <FormField
-              control={form.control}
-              name={"name"}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Name</FormLabel>
-                  <FormControl>
-                    <Input placeholder={"Enter milestone name"} disabled={form.formState.isSubmitting} {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name={"content"}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Description</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      placeholder={"Enter milestone description (optional)"}
-                      disabled={form.formState.isSubmitting}
-                      rows={3}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name={"status"}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Status</FormLabel>
-                  <Select
-                    onValueChange={field.onChange}
-                    defaultValue={field.value}
-                    disabled={
-                      form.formState.isSubmitting || props.order.status === "draft" || props.order.status === "pending"
-                    }
-                  >
+          <form className={"contents"} noValidate onSubmit={save}>
+            <DialogHeader>
+              <DialogTitle>{milestone ? "Edit Milestone" : "Add Milestone"}</DialogTitle>
+              <DialogDescription>
+                The buyer sees this on the order. You can change its status once the order is confirmed.
+              </DialogDescription>
+            </DialogHeader>
+            <div className={"flex flex-col gap-4"}>
+              <FormField
+                control={form.control}
+                name={"name"}
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Name</FormLabel>
                     <FormControl>
-                      <SelectTrigger className={"w-full"}>
-                        <SelectValue />
-                      </SelectTrigger>
+                      <Input {...field} disabled={busy} placeholder={"First draft"} />
                     </FormControl>
-
-                    <SelectContent>
-                      <SelectItem value={"draft"}>Draft</SelectItem>
-                      <SelectItem value={"pending"}>Pending</SelectItem>
-                      <SelectItem value={"in_progress"}>In Progress</SelectItem>
-                      <SelectItem value={"completed"}>Completed</SelectItem>
-                      <SelectItem value={"cancelled"}>Cancelled</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name={"dueAt"}
-              render={({ field }) => (
-                <FormItem className={"flex flex-col"}>
-                  <FormLabel>Due Date</FormLabel>
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <FormControl>
-                        <Button
-                          variant={"outline"}
-                          className={cn("w-full pl-3 text-left font-normal", !field.value && "text-muted-foreground")}
-                          disabled={form.formState.isSubmitting}
-                        >
-                          {field.value ? (
-                            field.value.toLocaleDateString("en-US", {
-                              year: "numeric",
-                              month: "long",
-                              day: "numeric",
-                            })
-                          ) : (
-                            <span>Pick a date</span>
-                          )}
-                          <CalendarIcon className={"ml-auto h-4 w-4 opacity-50"} />
-                        </Button>
-                      </FormControl>
-                    </PopoverTrigger>
-                    <PopoverContent className={"w-auto p-0"} align={"start"}>
-                      <Calendar
-                        mode={"single"}
-                        selected={field.value}
-                        onSelect={field.onChange}
-                        disabled={(date) =>
-                          date < new Date(new Date().setHours(0, 0, 0, 0)) || form.formState.isSubmitting
-                        }
-                        autoFocus
-                      />
-                    </PopoverContent>
-                  </Popover>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name={"content"}
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Description (Optional)</FormLabel>
+                    <FormControl>
+                      <Textarea {...field} disabled={busy} placeholder={"What is done when you reach it."} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name={"dueAt"}
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Due Date (Optional)</FormLabel>
+                    <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+                      <PopoverTrigger asChild>
+                        <FormControl>
+                          <Button
+                            className={cn(
+                              "w-full justify-between font-normal",
+                              !field.value && "text-muted-foreground",
+                            )}
+                            disabled={busy}
+                            type={"button"}
+                            variant={"outline"}
+                          >
+                            {field.value ? formatDate(field.value) : "Choose a date"}
+                            <CalendarIcon />
+                          </Button>
+                        </FormControl>
+                      </PopoverTrigger>
+                      <PopoverContent className={"w-auto p-0"} align={"start"}>
+                        <Calendar
+                          autoFocus
+                          defaultMonth={field.value}
+                          disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
+                          mode={"single"}
+                          selected={field.value}
+                          onSelect={(date) => {
+                            field.onChange(date);
+                            setCalendarOpen(false);
+                          }}
+                        />
+                      </PopoverContent>
+                    </Popover>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
             <DialogFooter>
-              <Button type={"button"} variant={"outline"} onClick={handleCancel} disabled={form.formState.isSubmitting}>
+              <Button disabled={busy} type={"button"} variant={"outline"} onClick={() => onOpenChange(false)}>
                 Cancel
               </Button>
-              <Button type={"submit"} disabled={form.formState.isSubmitting}>
-                {form.formState.isSubmitting ? "Saving…" : isEditing ? "Update" : "Create"}
+              <Button disabled={busy} type={"submit"}>
+                {milestone ? "Save Milestone" : "Add Milestone"}
               </Button>
             </DialogFooter>
           </form>

@@ -1,5 +1,4 @@
-import { AlertTriangleIcon } from "lucide-react";
-import { useState } from "react";
+import { type FormEvent, useState } from "react";
 
 import { Button } from "#/components/ui/button";
 import {
@@ -13,67 +12,58 @@ import {
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 
-export type DeleteTarget = { type: "grant" | "documentation"; item: { id: string; name: string } };
+export type DeleteTarget = { type: "documentation" | "grant"; item: { id: string; name: string } };
 
-interface DeleteDialogProps {
-  item: DeleteTarget;
-  onConfirm: (type: DeleteTarget["type"], id: string, confirmation: string) => Promise<void>;
+export default function DeleteDialog({
+  target,
+  onCancel,
+  onConfirm,
+}: {
+  target: DeleteTarget;
   onCancel: () => void;
-}
-
-export default function DeleteDialog({ item, onConfirm, onCancel }: DeleteDialogProps) {
+  onConfirm: (target: DeleteTarget, confirmation: string) => Promise<void>;
+}) {
   const [confirmation, setConfirmation] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const valid = confirmation === "delete";
 
-  const handleConfirm = async () => {
-    if (confirmation !== "delete") return;
-
-    setLoading(true);
-    try {
-      await onConfirm(item.type, item.item.id, confirmation);
-    } finally {
-      setLoading(false);
-    }
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!valid) return;
+    setDeleting(true);
+    await onConfirm(target, confirmation);
+    setDeleting(false);
   };
 
-  const isValid = confirmation === "delete";
-
   return (
-    <Dialog open={true} onOpenChange={onCancel}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <AlertTriangleIcon className="h-5 w-5 text-destructive" />
-            Delete {item.type === "grant" ? "Grant" : "Documentation"}
-          </DialogTitle>
-          <DialogDescription>
-            This action cannot be undone. This will permanently delete <strong>{item.item.name}</strong>.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-4 py-4">
-          <div className="space-y-2">
-            <Label htmlFor="confirmation">
-              Type <strong>delete</strong> to confirm:
-            </Label>
+    <Dialog open onOpenChange={onCancel}>
+      <DialogContent>
+        <form className={"contents"} onSubmit={handleSubmit}>
+          <DialogHeader>
+            <DialogTitle>{target.type === "grant" ? "Delete Grant?" : "Delete Document?"}</DialogTitle>
+            <DialogDescription>
+              “{target.item.name}” leaves Resources for everyone. This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <div className={"grid gap-2"}>
+            <Label htmlFor={"confirmation"}>Type “delete” to confirm.</Label>
             <Input
-              id="confirmation"
+              autoComplete={"off"}
+              disabled={deleting}
+              id={"confirmation"}
               value={confirmation}
-              onChange={(e) => setConfirmation(e.target.value)}
-              placeholder="delete"
-              className={confirmation && !isValid ? "border-destructive" : ""}
+              onChange={(event) => setConfirmation(event.target.value)}
             />
           </div>
-        </div>
-
-        <DialogFooter>
-          <Button variant="outline" onClick={onCancel} disabled={loading}>
-            Cancel
-          </Button>
-          <Button variant="destructive" onClick={handleConfirm} disabled={!isValid || loading}>
-            {loading ? "Deleting…" : "Delete"}
-          </Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button disabled={deleting} type={"button"} variant={"outline"} onClick={onCancel}>
+              Cancel
+            </Button>
+            <Button disabled={!valid || deleting} type={"submit"} variant={"destructive"}>
+              Delete
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

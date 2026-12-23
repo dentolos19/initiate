@@ -1,219 +1,99 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  BellRingIcon,
-  GiftIcon,
-  MailIcon,
-  MessageSquareReplyIcon,
-  ReceiptTextIcon,
-  SparklesIcon,
-  StarIcon,
-  WrenchIcon,
-} from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { Badge } from "#/components/ui/badge";
+import { Button } from "#/components/ui/button";
+import Empty from "#/components/ui/empty";
 import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
+import { Skeleton } from "#/components/ui/skeleton";
 import { Switch } from "#/components/ui/switch";
 import useBackend from "#/lib/backend/client";
-import { EmailPreferences } from "#/lib/backend/connectors/email";
+import type { EmailPreferences } from "#/lib/backend/connectors/email";
+import { useRequest } from "#/lib/hooks/use-request";
 
-export const Route = createFileRoute("/_platform/manage/platform/email/")({ component: EmailPreferencesPage });
+export const Route = createFileRoute("/_platform/manage/platform/email/")({ component: Page });
 
-function EmailPreferencesPage() {
+const types: { description: string; key: keyof EmailPreferences; required?: boolean; title: string }[] = [
+  { description: "New articles and platform news.", key: "newsletters", title: "Newsletters" },
+  { description: "Offers and campaigns.", key: "promos", title: "Promotional Emails" },
+  { description: "When a new tool becomes available.", key: "newFeatures", title: "New Features" },
+  { description: "Planned maintenance and downtime.", key: "maintenance", title: "Maintenance Notices" },
+  {
+    description: "Receipts and payment updates.",
+    key: "paymentConfirm",
+    required: true,
+    title: "Payment Confirmations",
+  },
+  { description: "Changes to your services, plans, and orders.", key: "serviceUpdates", title: "Service Updates" },
+  {
+    description: "When someone reviews your organization or service.",
+    key: "reviewReceived",
+    title: "Reviews Received",
+  },
+  { description: "When someone responds to your review.", key: "reviewResponse", title: "Review Responses" },
+];
+
+function Page() {
   const { email } = useBackend();
-
-  const [preferences, setPreferences] = useState<EmailPreferences>({
-    newsletters: true,
-    reviewReceived: false,
-    reviewResponse: false,
-    promos: false,
-    newFeatures: true,
-    maintenance: true,
-    paymentConfirm: true,
-    serviceUpdates: true,
-  });
-  const [loadError, setLoadError] = useState<string>();
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const preferences = useRequest(email.getEmailPreferences);
 
-  useEffect(() => {
-    async function fetchPreferences() {
-      try {
-        const data = await email.getEmailPreferences();
-        setPreferences(data);
-      } catch (error) {
-        console.error(error);
-        const message = error instanceof Error ? error.message : "Could not load email preferences.";
-        setLoadError(message);
-        toast.error(message);
-      } finally {
-        setLoading(false);
-      }
-    }
-    void fetchPreferences();
-  }, [email]);
-
-  const updatePreference = async (key: keyof EmailPreferences, value: boolean) => {
-    if (key === "paymentConfirm" && !value) return;
+  const handleChange = async (key: keyof EmailPreferences, value: boolean) => {
+    if (!preferences.data) return;
     setSaving(true);
     try {
-      const newPrefs = { ...preferences, [key]: value };
-      const updated = await email.updateEmailPreferences(newPrefs);
-      setPreferences(updated);
+      preferences.setData(await email.updateEmailPreferences({ ...preferences.data, [key]: value }));
     } catch (error) {
-      console.error(error);
-      toast.error(error instanceof Error ? error.message : "Could not update email preferences.");
+      console.error("Failed to save the email preferences.", error);
+      toast.error(error instanceof Error ? error.message : "We couldn't save your preferences.");
     } finally {
       setSaving(false);
     }
   };
-
-  const emailTypes = [
-    {
-      key: "newsletters" as keyof EmailPreferences,
-      icon: MailIcon,
-      title: "Newsletters",
-      description: "Receive new articles and platform news.",
-      required: false,
-    },
-    {
-      key: "promos" as keyof EmailPreferences,
-      icon: GiftIcon,
-      title: "Promotional Emails",
-      description: "Receive optional offers and campaigns.",
-      required: false,
-    },
-    {
-      key: "newFeatures" as keyof EmailPreferences,
-      icon: SparklesIcon,
-      title: "New Features",
-      description: "Receive announcements when new tools become available.",
-      required: false,
-    },
-    {
-      key: "maintenance" as keyof EmailPreferences,
-      icon: WrenchIcon,
-      title: "Maintenance Notices",
-      description: "Receive planned maintenance and downtime notices.",
-      required: false,
-    },
-    {
-      key: "paymentConfirm" as keyof EmailPreferences,
-      icon: ReceiptTextIcon,
-      title: "Payment Confirmations",
-      description: "Receive transaction receipts and payment updates.",
-      required: true,
-    },
-    {
-      key: "serviceUpdates" as keyof EmailPreferences,
-      icon: BellRingIcon,
-      title: "Service Updates",
-      description: "Receive changes to your services, plans, and orders.",
-      required: false,
-    },
-    {
-      key: "reviewReceived" as keyof EmailPreferences,
-      icon: StarIcon,
-      title: "Reviews Received",
-      description: "Receive a message when someone reviews your organization or service.",
-      required: false,
-    },
-    {
-      key: "reviewResponse" as keyof EmailPreferences,
-      icon: MessageSquareReplyIcon,
-      title: "Review Responses",
-      description: "Receive a message when someone responds to your review.",
-      required: false,
-    },
-  ];
-
-  if (loading) {
-    return (
-      <PageShell>
-        <PageHeader>
-          <PageHeading>
-            <PageTitle>Email Preferences</PageTitle>
-            <PageDescription>Choose which messages Initiate sends to your email address.</PageDescription>
-          </PageHeading>
-        </PageHeader>
-        <div className="divide-y border-b">
-          {Array.from({ length: emailTypes.length }).map((_, index) => (
-            <div key={index} className="flex items-center gap-4 px-4 py-4 sm:px-6">
-              <div className="size-10 animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
-              <div className="min-w-0 flex-1 space-y-2">
-                <div className="h-4 w-48 animate-pulse rounded bg-muted motion-reduce:animate-none" />
-                <div className="h-3 w-full max-w-md animate-pulse rounded bg-muted motion-reduce:animate-none" />
-              </div>
-              <div className="h-6 w-11 animate-pulse rounded-full bg-muted motion-reduce:animate-none" />
-            </div>
-          ))}
-        </div>
-      </PageShell>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <PageShell>
-        <PageHeader>
-          <PageHeading>
-            <PageTitle>Email Preferences</PageTitle>
-            <PageDescription>Choose which messages Initiate sends to your email address.</PageDescription>
-          </PageHeading>
-        </PageHeader>
-        <p className="border-b px-4 py-6 text-sm text-destructive sm:px-6" role="alert">
-          {loadError} Reload the page to try again.
-        </p>
-      </PageShell>
-    );
-  }
 
   return (
     <PageShell>
       <PageHeader>
         <PageHeading>
           <PageTitle>Email Preferences</PageTitle>
-          <PageDescription>Choose which messages Initiate sends to your email address.</PageDescription>
+          <PageDescription>Choose which emails Initiate sends you. Changes save on their own.</PageDescription>
         </PageHeading>
-        {saving && (
-          <p className="text-sm text-muted-foreground" aria-live="polite">
-            Saving…
-          </p>
-        )}
+        <p className={"text-sm text-muted-foreground"} aria-live={"polite"}>
+          {saving && "Saving…"}
+        </p>
       </PageHeader>
-
-      <div className="divide-y border-b">
-        {emailTypes.map((type) => {
-          const Icon = type.icon;
-          const isEnabled = preferences[type.key];
-
-          return (
-            <div key={type.key} className="flex min-w-0 items-center gap-4 px-4 py-4 sm:px-6">
-              <div className="grid size-10 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
-                <Icon className="size-5" aria-hidden="true" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-medium">{type.title}</h2>
-                  {type.required && <Badge variant="secondary">Required</Badge>}
+      {preferences.failed ? (
+        <Empty title={"We couldn't load your preferences."}>
+          <Button variant={"outline"} onClick={preferences.reload}>
+            Try Again
+          </Button>
+        </Empty>
+      ) : (
+        <ul className={"divide-y border-b"}>
+          {types.map((type) => (
+            <li key={type.key} className={"flex min-w-0 items-center gap-4 px-4 py-4 sm:px-6"}>
+              <div className={"min-w-0 flex-1"}>
+                <div className={"flex flex-wrap items-center gap-2"}>
+                  <h2 className={"font-medium"}>{type.title}</h2>
+                  {type.required && <Badge variant={"secondary"}>Always On</Badge>}
                 </div>
-                <p className="mt-1 text-sm text-pretty text-muted-foreground">{type.description}</p>
+                <p className={"mt-0.5 text-sm text-pretty text-muted-foreground"}>{type.description}</p>
               </div>
-              <Switch
-                aria-label={`${type.title} email preference`}
-                checked={isEnabled}
-                disabled={type.required || saving}
-                onCheckedChange={(value) => void updatePreference(type.key, value)}
-              />
-            </div>
-          );
-        })}
-      </div>
-
-      <p className="px-4 py-4 text-sm text-muted-foreground sm:px-6">
-        Security and payment confirmation emails are required for account protection and transaction records.
-      </p>
+              {preferences.data ? (
+                <Switch
+                  aria-label={type.title}
+                  checked={preferences.data[type.key]}
+                  disabled={type.required || saving}
+                  onCheckedChange={(value) => handleChange(type.key, value)}
+                />
+              ) : (
+                <Skeleton className={"h-5 w-9 rounded-full"} />
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </PageShell>
   );
 }

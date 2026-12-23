@@ -21,12 +21,15 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import Loading from "#/components/loading";
+import SectionMenu from "#/components/section-menu";
 import { Avatar, AvatarFallback } from "#/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
@@ -51,7 +54,6 @@ import { Organization } from "#/lib/backend/schema";
 import { useIsMobile } from "#/lib/hooks/use-mobile";
 import Link, { usePathname } from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
-import { cn } from "#/lib/utils";
 import { LayoutProps } from "#/types";
 
 const userLinks = [
@@ -143,9 +145,10 @@ function NestedLayout(props: LayoutProps) {
 
   const [organizations, setOrganizations] = useState<Organization[]>([]);
 
-  function switchOrganization(id: string) {
-    session.switchOrganization(id);
-  }
+  // The longest match wins, so an order's page still marks "My Orders" in the menu.
+  const active = [...userLinks, ...organizationLinks, ...platformLinks]
+    .filter((item) => pathname === item.url || pathname.startsWith(`${item.url}/`))
+    .toSorted((a, b) => b.url.length - a.url.length)[0];
 
   useEffect(() => {
     if (!session.user) return;
@@ -184,7 +187,7 @@ function NestedLayout(props: LayoutProps) {
               <SidebarMenu>
                 {userLinks.map((item) => (
                   <SidebarMenuItem key={item.name}>
-                    <SidebarMenuButton tooltip={item.name} isActive={pathname === item.url} asChild>
+                    <SidebarMenuButton tooltip={item.name} isActive={item === active} asChild>
                       <Link href={item.url}>
                         <item.icon />
                         <span>{item.name}</span>
@@ -202,7 +205,7 @@ function NestedLayout(props: LayoutProps) {
                 <SidebarMenu>
                   {organizationLinks.map((item) => (
                     <SidebarMenuItem key={item.name}>
-                      <SidebarMenuButton tooltip={item.name} isActive={pathname === item.url} asChild>
+                      <SidebarMenuButton tooltip={item.name} isActive={item === active} asChild>
                         <Link href={item.url}>
                           <item.icon />
                           <span>{item.name}</span>
@@ -221,7 +224,7 @@ function NestedLayout(props: LayoutProps) {
                 <SidebarMenu>
                   {platformLinks.map((item) => (
                     <SidebarMenuItem key={item.name}>
-                      <SidebarMenuButton tooltip={item.name} isActive={pathname === item.url} asChild>
+                      <SidebarMenuButton tooltip={item.name} isActive={item === active} asChild>
                         <Link href={item.url}>
                           <item.icon />
                           <span>{item.name}</span>
@@ -245,7 +248,7 @@ function NestedLayout(props: LayoutProps) {
                         <ImageWrapper src={session.organization?.imageUrl} avatar />
                         <AvatarFallback>{session.organization.name[0]}</AvatarFallback>
                       </Avatar>
-                      <div className={"font-medium"}>{session.organization?.name}</div>
+                      <div className={"truncate font-medium"}>{session.organization.name}</div>
                       <ChevronRightIcon className={"ml-auto size-4"} />
                     </SidebarMenuButton>
                   </DropdownMenuTrigger>
@@ -263,19 +266,13 @@ function NestedLayout(props: LayoutProps) {
                       </DropdownMenuItem>
                     </DropdownMenuGroup>
                     <DropdownMenuSeparator />
-                    <DropdownMenuGroup>
+                    <DropdownMenuRadioGroup value={session.organization.id} onValueChange={session.switchOrganization}>
                       {organizations.map((organization) => (
-                        <DropdownMenuItem
-                          key={organization.id}
-                          className={cn(
-                            session.organization?.id === organization.id && "bg-primary text-primary-foreground",
-                          )}
-                          onClick={() => switchOrganization(organization.id)}
-                        >
+                        <DropdownMenuRadioItem key={organization.id} value={organization.id}>
                           {organization.name}
-                        </DropdownMenuItem>
+                        </DropdownMenuRadioItem>
                       ))}
-                    </DropdownMenuGroup>
+                    </DropdownMenuRadioGroup>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </SidebarMenuItem>
@@ -293,13 +290,7 @@ function NestedLayout(props: LayoutProps) {
         </SidebarFooter>
       </Sidebar>
       <div className={"flex min-w-0 flex-1 flex-col"}>
-        <button
-          type="button"
-          className={"min-h-11 border-b bg-sidebar px-4 text-center text-sm font-medium md:hidden"}
-          onClick={toggleSidebar}
-        >
-          Show Menu
-        </button>
+        <SectionMenu label={active?.name ?? "Manage"} />
         {props.children}
       </div>
     </>
