@@ -8,7 +8,7 @@ export const Route = createFileRoute("/_platform/manage/platform/email/analytics
   component: EmailAnalyticsPage,
 });
 
-export default function EmailAnalyticsPage() {
+function EmailAnalyticsPage() {
   return (
     <PageShell>
       <PageHeader>

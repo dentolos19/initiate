@@ -4,7 +4,7 @@ import { ComponentProps } from "react";
 import { Button } from "#/components/ui/button";
 import { CarouselItem } from "#/components/ui/carousel";
 import ImageWrapper from "#/components/ui/wrappers/image";
-import Link from "#/lib/router";
+import Link from "#/lib/navigation";
 import { cn } from "#/lib/utils";
 
 export default function PublishBanner(props: ComponentProps<"div">) {

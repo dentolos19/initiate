@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 
+import Loading from "#/components/loading";
 import { useSession } from "#/lib/providers/session";
-import Loading from "#/routes/-components/loading";
 import { LayoutProps } from "#/types";
 
 export const Route = createFileRoute("/_platform/manage/organization")({ component: RouteLayout });
@@ -13,7 +13,7 @@ function RouteLayout() {
     </Layout>
   );
 }
-export default function Layout(props: LayoutProps) {
+function Layout(props: LayoutProps) {
   const { loading, organization } = useSession();
 
   if (loading) {

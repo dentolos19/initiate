@@ -26,8 +26,8 @@ import {
 import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/lib/backend/client";
 import { CommunityProposal } from "#/lib/backend/connectors/community";
+import { useRouter } from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
-import { useRouter } from "#/lib/router";
 import { cn } from "#/lib/utils";
 
 interface ProposalsListProps {

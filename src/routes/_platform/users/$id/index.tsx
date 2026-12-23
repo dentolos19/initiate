@@ -13,6 +13,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import Loading from "#/components/loading";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
@@ -21,13 +22,12 @@ import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/lib/backend/client";
 import { CommunityPost, CommunityProposal } from "#/lib/backend/connectors/community";
 import { User } from "#/lib/backend/schema";
+import Link, { useParams, useRouter } from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
-import Link, { useParams, useRouter } from "#/lib/router";
-import Loading from "#/routes/-components/loading";
 
 export const Route = createFileRoute("/_platform/users/$id/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const backend = useBackend();
   const session = useSession();
   const params = useParams();

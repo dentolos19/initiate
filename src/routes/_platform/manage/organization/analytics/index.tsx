@@ -4,6 +4,7 @@ import { Calendar, Sparkles, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import Markdown from "react-markdown";
 
+import Loading from "#/components/loading";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "#/components/ui/card";
 import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
@@ -17,13 +18,12 @@ import type {
   DashboardService,
   DashboardTransaction,
 } from "#/lib/backend/connectors/dashboard";
-import Loading from "#/routes/-components/loading";
 
 export const Route = createFileRoute("/_platform/manage/organization/analytics/")({
   component: DashboardPage,
 });
 
-export default function DashboardPage() {
+function DashboardPage() {
   const backend = useBackend();
 
   const [loading, setLoading] = useState<boolean>(false);

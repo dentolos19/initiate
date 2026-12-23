@@ -8,7 +8,7 @@ import { Button } from "#/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table";
 import useBackend from "#/lib/backend/client";
 import { Order, OrderInvoice } from "#/lib/backend/connectors/orders";
-import Link from "#/lib/router";
+import Link from "#/lib/navigation";
 import invoiceStatus from "#/lib/store/invoice-status";
 import { formatAmount, getLabel } from "#/lib/utils";
 

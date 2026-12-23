@@ -2,7 +2,7 @@ import { motion, useScroll, useTransform } from "motion/react";
 import { useRef } from "react";
 
 import { Button } from "#/components/ui/button";
-import Link from "#/lib/router";
+import Link from "#/lib/navigation";
 import { cn } from "#/lib/utils";
 
 export default function End() {

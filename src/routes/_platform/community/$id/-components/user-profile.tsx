@@ -8,8 +8,8 @@ import { Card, CardContent, CardFooter, CardHeader } from "#/components/ui/card"
 import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/lib/backend/client";
 import { User } from "#/lib/backend/schema";
+import Link, { useRouter } from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
-import Link, { useRouter } from "#/lib/router";
 
 export default function UserProfile(props: { data: User }) {
   const backend = useBackend();

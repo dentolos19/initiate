@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import Loading from "#/components/loading";
 import { Button } from "#/components/ui/button";
 import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "#/components/ui/form";
 import { Input } from "#/components/ui/input";
@@ -17,10 +18,9 @@ import ImageWrapper from "#/components/ui/wrappers/image";
 import { authClient } from "#/lib/auth/auth";
 import useBackend from "#/lib/backend/client";
 import { User } from "#/lib/backend/schema";
+import Link from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
-import Link from "#/lib/router";
 import countries from "#/lib/store/countries";
-import Loading from "#/routes/-components/loading";
 import PasswordForm from "#/routes/_platform/manage/(user)/-components/password-form";
 
 const schema = z.object({
@@ -38,7 +38,7 @@ type ProfileValues = z.infer<typeof schema>;
 
 export const Route = createFileRoute("/_platform/manage/(user)/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const backend = useBackend();
   const session = useSession();
   const form = useForm<ProfileValues>({

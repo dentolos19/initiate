@@ -12,15 +12,15 @@ import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/lib/backend/client";
 import { CommunityPost } from "#/lib/backend/connectors/community";
 import { useStateUrl } from "#/lib/hooks";
+import Link from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
-import Link from "#/lib/router";
 import ProfileCard from "#/routes/_platform/community/(posts)/-components/profile-card";
 import TopicsCard from "#/routes/_platform/community/(posts)/-components/topics-card";
 import PostCard from "#/routes/_platform/community/-components/post-card";
 
 export const Route = createFileRoute("/_platform/community/(posts)/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const backend = useBackend();
   const { user } = useSession();
 

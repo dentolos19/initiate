@@ -5,8 +5,8 @@ import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/components/ui/card";
 import useBackend from "#/lib/backend/client";
+import { useRouter } from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
-import { useRouter } from "#/lib/router";
 import { cn } from "#/lib/utils";
 
 interface TopicItem {

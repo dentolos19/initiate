@@ -20,7 +20,7 @@ import { EmailPreferences } from "#/lib/backend/connectors/email";
 
 export const Route = createFileRoute("/_platform/manage/platform/email/")({ component: EmailPreferencesPage });
 
-export default function EmailPreferencesPage() {
+function EmailPreferencesPage() {
   const { email } = useBackend();
 
   const [preferences, setPreferences] = useState<EmailPreferences>({

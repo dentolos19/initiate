@@ -8,7 +8,7 @@ import { notifyLoading } from "#/lib/utils";
 
 export const Route = createFileRoute("/_platform/manage/platform/development/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const backend = useBackend();
 
   const handleSynchronize = async () => {

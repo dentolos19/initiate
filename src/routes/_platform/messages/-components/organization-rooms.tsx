@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 
+import LoadingSpinner from "#/components/loading-spinner";
 import { Avatar, AvatarFallback } from "#/components/ui/avatar";
 import useBackend from "#/lib/backend/client";
 import { MessageRoom } from "#/lib/backend/connectors/messages";
-import Link, { useParams } from "#/lib/router";
+import Link, { useParams } from "#/lib/navigation";
 import { cn } from "#/lib/utils";
 
 export default function OrganizationRooms() {
@@ -30,15 +32,25 @@ export default function OrganizationRooms() {
           return new Date(bLatest).getTime() - new Date(aLatest).getTime();
         });
 
-        console.log("Fetched org rooms:", fetchedRooms.length, "Unique org rooms:", uniqueRooms.length);
         setRooms(sortedRooms);
       })
-      .catch(console.error)
+      .catch((error: unknown) => {
+        console.error("Failed to load conversations:", error);
+        toast.error("Failed to load conversations.");
+      })
       .finally(() => setLoading(false));
   }, [backend.messages]);
 
   if (loading) {
-    return <div className="p-4">Loading…</div>;
+    return (
+      <div className="my-10">
+        <LoadingSpinner />
+      </div>
+    );
+  }
+
+  if (rooms.length === 0) {
+    return <div className="my-10 text-center">No conversations yet.</div>;
   }
 
   return (
@@ -47,7 +59,7 @@ export default function OrganizationRooms() {
         {rooms.map((room) => {
           const otherUser = room.users?.[0]?.user;
           const displayName = otherUser
-            ? `${otherUser.firstName} ${otherUser.lastName}`.trim() || "Unknown User"
+            ? [otherUser.firstName, otherUser.lastName].filter(Boolean).join(" ") || "Unknown User"
             : "Unknown User";
 
           // Get latest message from either sender

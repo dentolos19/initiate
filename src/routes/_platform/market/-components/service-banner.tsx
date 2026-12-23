@@ -5,7 +5,7 @@ import { CarouselItem } from "#/components/ui/carousel";
 import GradientBadge from "#/components/ui/custom/gradient-badge";
 import ImageWrapper from "#/components/ui/wrappers/image";
 import { Service } from "#/lib/backend/schema";
-import Link from "#/lib/router";
+import Link from "#/lib/navigation";
 import domains from "#/lib/store/domains";
 import { cn, getLabel } from "#/lib/utils";
 

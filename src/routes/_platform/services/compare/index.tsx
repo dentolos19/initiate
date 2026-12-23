@@ -9,12 +9,12 @@ import Image from "#/components/ui/wrappers/image";
 import useBackend from "#/lib/backend/client";
 import { Comparison } from "#/lib/backend/connectors/market";
 import { Service } from "#/lib/backend/schema";
-import Link, { useSearchParams } from "#/lib/router";
+import Link, { useSearchParams } from "#/lib/navigation";
 import { cn } from "#/lib/utils";
 
 export const Route = createFileRoute("/_platform/services/compare/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const backend = useBackend();
   const searchParams = useSearchParams();
 

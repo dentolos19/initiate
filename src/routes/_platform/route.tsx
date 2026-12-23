@@ -12,6 +12,6 @@ function RouteLayout() {
     </Layout>
   );
 }
-export default function Layout(props: { children: ReactNode }) {
+function Layout(props: { children: ReactNode }) {
   return <AppShell>{props.children}</AppShell>;
 }

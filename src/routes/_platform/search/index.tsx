@@ -11,8 +11,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/lib/backend/client";
 import { Service } from "#/lib/backend/schema";
+import Link, { useRouter, useSearchParams } from "#/lib/navigation";
 import { useAdvisor } from "#/lib/providers/advisor";
-import Link, { useRouter, useSearchParams } from "#/lib/router";
 import domains from "#/lib/store/domains";
 import { getLabel } from "#/lib/utils";
 import SearchOrganizations from "#/routes/_platform/search/-components/search-organization";
@@ -21,7 +21,7 @@ import SearchUsers from "#/routes/_platform/search/-components/search-users";
 
 export const Route = createFileRoute("/_platform/search/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const backend = useBackend();
   const router = useRouter();
   const searchParams = useSearchParams();

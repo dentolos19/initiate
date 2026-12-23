@@ -3,22 +3,22 @@ import { EditIcon, EyeIcon, PlusIcon, SearchIcon, TrashIcon } from "lucide-react
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import Loading from "#/components/loading";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table";
 import useBackend from "#/lib/backend/client";
 import { Service } from "#/lib/backend/schema";
+import Link from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
-import Link from "#/lib/router";
 import serviceStatus from "#/lib/store/service-status";
 import serviceTypes from "#/lib/store/service-types";
 import { getLabel } from "#/lib/utils";
-import Loading from "#/routes/-components/loading";
 
 export const Route = createFileRoute("/_platform/manage/organization/services/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const backend = useBackend();
   const { organization } = useSession();
 

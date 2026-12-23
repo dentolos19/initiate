@@ -13,7 +13,7 @@ function RouteLayout() {
     </Layout>
   );
 }
-export default function Layout(props: LayoutProps) {
+function Layout(props: LayoutProps) {
   const { showAdvisorButton, hideAdvisorButton } = useAdvisor();
 
   useEffect(() => {

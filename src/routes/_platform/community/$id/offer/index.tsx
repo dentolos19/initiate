@@ -17,7 +17,7 @@ import FormWrapper from "#/components/ui/wrappers/form";
 import useBackend from "#/lib/backend/client";
 import type { CommunityPost } from "#/lib/backend/connectors/community";
 import { Organization } from "#/lib/backend/schema";
-import { useParams, useRouter, useSearchParams } from "#/lib/router";
+import { useParams, useRouter, useSearchParams } from "#/lib/navigation";
 import { notifyLoading } from "#/lib/utils";
 
 const schema = z.object({
@@ -30,7 +30,7 @@ const schema = z.object({
 
 export const Route = createFileRoute("/_platform/community/$id/offer/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const backend = useBackend();
   const router = useRouter();
   const params = useParams();

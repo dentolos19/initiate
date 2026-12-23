@@ -3,7 +3,7 @@ import Markdown from "react-markdown";
 
 import ImageWrapper from "#/components/ui/wrappers/image";
 import { Service, serviceSchema } from "#/lib/backend/schema";
-import Link from "#/lib/router";
+import Link from "#/lib/navigation";
 import { cn } from "#/lib/utils";
 
 function SearchServicesWidget(props: { data: Service[] }) {

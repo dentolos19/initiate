@@ -7,14 +7,14 @@ import LoadingSpinner from "#/components/loading-spinner";
 import { Button } from "#/components/ui/button";
 import useBackend from "#/lib/backend/client";
 import { Service } from "#/lib/backend/schema";
-import Link, { useParams, useRouter, useSearchParams } from "#/lib/router";
+import Link, { useParams, useRouter, useSearchParams } from "#/lib/navigation";
 import domains from "#/lib/store/domains";
 import { getLabel } from "#/lib/utils";
 import ServiceCard from "#/routes/_platform/-components/service-card";
 
 export const Route = createFileRoute("/_platform/market/tags/$id/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const backend = useBackend();
   const params = useParams();
   const router = useRouter();

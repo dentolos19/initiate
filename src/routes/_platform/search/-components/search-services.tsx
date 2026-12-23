@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import LoadingSpinner from "#/components/loading-spinner";
 import useBackend from "#/lib/backend/client";
 import { Service } from "#/lib/backend/schema";
-import { useSearchParams } from "#/lib/router";
+import { useSearchParams } from "#/lib/navigation";
 import ServiceCard from "#/routes/_platform/-components/service-card";
 
 export default function SearchServices() {

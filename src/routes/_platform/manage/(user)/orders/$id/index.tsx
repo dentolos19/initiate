@@ -9,8 +9,8 @@ import { Button } from "#/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import useBackend from "#/lib/backend/client";
 import { Order } from "#/lib/backend/connectors/orders";
+import { useParams } from "#/lib/navigation";
 import { usePrompt } from "#/lib/providers/prompt";
-import { useParams } from "#/lib/router";
 import orderStatus from "#/lib/store/order-status";
 import { getLabel, notifyLoading } from "#/lib/utils";
 import InvoicesTab from "#/routes/_platform/manage/(user)/orders/$id/-components/invoices-tab";
@@ -19,7 +19,7 @@ import OverviewTab from "#/routes/_platform/manage/(user)/orders/$id/-components
 
 export const Route = createFileRoute("/_platform/manage/(user)/orders/$id/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const backend = useBackend();
   const params = useParams();
   const { confirm } = usePrompt();

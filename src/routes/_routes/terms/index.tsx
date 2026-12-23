@@ -8,7 +8,7 @@ const termsUrl = "https://docs.google.com/document/d/1J7slDBSx0vYs_axneAgskUaDcf
 
 export const Route = createFileRoute("/_routes/terms/")({ component: Page });
 
-export default function Page() {
+function Page() {
   useEffect(() => {
     window.location.replace(termsUrl);
   }, []);

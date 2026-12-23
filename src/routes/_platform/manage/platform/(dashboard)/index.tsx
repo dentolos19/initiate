@@ -9,7 +9,7 @@ import { Statistics } from "#/lib/backend/connectors/admin";
 
 export const Route = createFileRoute("/_platform/manage/platform/(dashboard)/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const { admin } = useBackend();
 
   const [error, setError] = useState<string>();

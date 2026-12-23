@@ -1,47 +1,27 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { getSession } from "#/lib/auth/auth.functions";
+import { useParams, usePathname, useRouter, useSearchParams } from "#/lib/navigation";
 import { useAdvisor } from "#/lib/providers/advisor";
-import { usePathname, useRouter, useSearchParams } from "#/lib/router";
 import { cn } from "#/lib/utils";
 import CallHistory from "#/routes/_platform/messages/-components/call-history";
+import { MessagesContext } from "#/routes/_platform/messages/-components/messages-context";
 import OrganizationRooms from "#/routes/_platform/messages/-components/organization-rooms";
 import UserRooms from "#/routes/_platform/messages/-components/user-rooms";
-import { LayoutProps } from "#/types";
-
-interface MessagesContextType {
-  refreshRooms: () => void;
-}
-
-const MessagesContext = createContext<MessagesContextType | null>(null);
-
-export const useMessagesContext = () => {
-  const context = useContext(MessagesContext);
-  if (!context) {
-    throw new Error("useMessagesContext must be used within MessagesContext");
-  }
-  return context;
-};
 
 export const Route = createFileRoute("/_platform/messages")({
   beforeLoad: async ({ location }) => {
     const session = await getSession();
     if (!session) throw redirect({ href: `/auth?redirect=${encodeURIComponent(location.href)}` });
   },
-  component: RouteLayout,
+  component: Layout,
 });
 
-function RouteLayout() {
-  return (
-    <Layout>
-      <Outlet />
-    </Layout>
-  );
-}
-export default function Layout(props: LayoutProps) {
+function Layout() {
   const router = useRouter();
+  const params = useParams();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { showAdvisorButton, hideAdvisorButton } = useAdvisor();
@@ -71,9 +51,8 @@ export default function Layout(props: LayoutProps) {
       <div className={"absolute inset-0 flex h-screen pt-16"}>
         <aside
           className={cn(
-            "w-80 border-r bg-sidebar",
-            "flex flex-col overflow-hidden",
-            "max-md:hidden", // Hide on mobile, can be toggled later
+            "flex w-full flex-col overflow-hidden border-r bg-sidebar md:w-80",
+            params.id && "max-md:hidden",
           )}
         >
           <div className={"flex-1 overflow-hidden"}>
@@ -105,7 +84,11 @@ export default function Layout(props: LayoutProps) {
             </Tabs>
           </div>
         </aside>
-        <main className={"flex flex-1 flex-col overflow-hidden bg-background"}>{props.children}</main>
+        <main
+          className={cn("flex min-w-0 flex-1 flex-col overflow-hidden bg-background", !params.id && "max-md:hidden")}
+        >
+          <Outlet />
+        </main>
       </div>
     </MessagesContext.Provider>
   );

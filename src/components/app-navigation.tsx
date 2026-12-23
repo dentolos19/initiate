@@ -15,9 +15,9 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
 import ImageWrapper from "#/components/ui/wrappers/image";
 import { useIsMobile } from "#/lib/hooks/use-mobile";
+import Link, { usePathname, useRouter, useSearchParams } from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
 import { useTheme } from "#/lib/providers/theme";
-import Link, { usePathname, useRouter, useSearchParams } from "#/lib/router";
 import { cn } from "#/lib/utils";
 
 const items = [

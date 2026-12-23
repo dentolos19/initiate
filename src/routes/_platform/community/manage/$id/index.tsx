@@ -29,9 +29,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import FormWrapper from "#/components/ui/wrappers/form";
 import useBackend from "#/lib/backend/client";
 import type { CommunityPost } from "#/lib/backend/connectors/community";
+import { useParams, useRouter } from "#/lib/navigation";
 import { useAdvisor } from "#/lib/providers/advisor";
 import { useSession } from "#/lib/providers/session";
-import { useParams, useRouter } from "#/lib/router";
 import topicsValues from "#/lib/store/topics";
 import { notifyLoading } from "#/lib/utils";
 
@@ -48,7 +48,7 @@ const schema = z.object({
 
 export const Route = createFileRoute("/_platform/community/manage/$id/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const backend = useBackend();
   const router = useRouter();
   const params = useParams();

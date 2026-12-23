@@ -16,7 +16,7 @@ import Form from "#/components/ui/wrappers/form";
 import Image from "#/components/ui/wrappers/image";
 import useBackend from "#/lib/backend/client";
 import { Service, ServicePlan } from "#/lib/backend/schema";
-import { useParams, useRouter, useSearchParams } from "#/lib/router";
+import { useParams, useRouter, useSearchParams } from "#/lib/navigation";
 import domains from "#/lib/store/domains";
 import { formatPrice, getLabel } from "#/lib/utils";
 
@@ -26,7 +26,7 @@ const schema = z.object({
 
 export const Route = createFileRoute("/_platform/services/$id/order/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const backend = useBackend();
   const router = useRouter();
   const params = useParams();

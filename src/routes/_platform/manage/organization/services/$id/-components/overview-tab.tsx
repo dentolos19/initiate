@@ -11,7 +11,7 @@ import { Input } from "#/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/lib/backend/client";
-import Link from "#/lib/router";
+import Link from "#/lib/navigation";
 import domains from "#/lib/store/domains";
 import serviceStatus from "#/lib/store/service-status";
 import { FormController } from "#/routes/_platform/manage/organization/services/$id/-form";

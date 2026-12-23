@@ -1,9 +1,9 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { useEffect } from "react";
 
+import Loading from "#/components/loading";
+import { useRouter } from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
-import { useRouter } from "#/lib/router";
-import Loading from "#/routes/-components/loading";
 import { LayoutProps } from "#/types";
 
 export const Route = createFileRoute("/_platform/manage/platform")({ component: RouteLayout });
@@ -15,7 +15,7 @@ function RouteLayout() {
     </Layout>
   );
 }
-export default function Layout(props: LayoutProps) {
+function Layout(props: LayoutProps) {
   const router = useRouter();
   const { loading, user } = useSession();
 

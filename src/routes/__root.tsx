@@ -1,10 +1,7 @@
-import { createRootRoute, HeadContent, Link, Outlet, ScriptOnce, Scripts } from "@tanstack/react-router";
+import { createRootRoute, HeadContent, Outlet, ScriptOnce, Scripts } from "@tanstack/react-router";
 
 import AppProvider from "#/components/app-provider";
-import LogoTitle from "#/components/logo-title";
-import { buttonVariants } from "#/components/ui/button";
 import { Toaster } from "#/components/ui/sonner";
-import ErrorPage from "#/routes/-components/error";
 
 import styles from "../styles.css?url";
 
@@ -44,9 +41,7 @@ export const Route = createRootRoute({
     ],
   }),
   component: Root,
-  errorComponent: ErrorPage,
   shellComponent: Document,
-  notFoundComponent: NotFound,
 });
 
 function Root() {
@@ -70,25 +65,5 @@ function Document({ children }: { children: React.ReactNode }) {
         <Scripts />
       </body>
     </html>
-  );
-}
-
-function NotFound() {
-  return (
-    <main className="grid min-h-dvh place-items-center bg-background px-6">
-      <section className="max-w-md text-center">
-        <LogoTitle className="mx-auto h-10 w-auto" />
-        <p className="mt-10 text-sm font-medium text-muted-foreground">404 · Page not found</p>
-        <h1 className="mt-3 text-4xl font-semibold tracking-tight text-balance">
-          This path has not been initiated yet.
-        </h1>
-        <p className="mt-4 text-pretty text-muted-foreground">
-          Return home to continue discovering people, services, and opportunities.
-        </p>
-        <Link className={buttonVariants({ className: "mt-8" })} to="/">
-          Return home
-        </Link>
-      </section>
-    </main>
   );
 }

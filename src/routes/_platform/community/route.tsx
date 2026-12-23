@@ -26,8 +26,8 @@ import {
 } from "#/components/ui/sidebar";
 import useBackend from "#/lib/backend/client";
 import { useStateUrl } from "#/lib/hooks";
+import Link from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
-import Link from "#/lib/router";
 import { LayoutProps } from "#/types";
 
 function NestedLayout(props: LayoutProps) {
@@ -171,7 +171,7 @@ function RouteLayout() {
     </Layout>
   );
 }
-export default function Layout(props: LayoutProps) {
+function Layout(props: LayoutProps) {
   return (
     <SidebarProvider className={"size-full min-h-0"}>
       <NestedLayout {...props} />

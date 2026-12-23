@@ -5,7 +5,7 @@ import LikesTab from "#/routes/_platform/manage/(user)/bookmarks/-components/lik
 
 export const Route = createFileRoute("/_platform/manage/(user)/bookmarks/")({ component: Page });
 
-export default function Page() {
+function Page() {
   return (
     <div>
       <Tabs className={"gap-0"} defaultValue={"likes"}>

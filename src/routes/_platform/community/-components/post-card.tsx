@@ -11,8 +11,8 @@ import { RichViewer } from "#/components/ui/custom/rich";
 import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/lib/backend/client";
 import { CommunityPost } from "#/lib/backend/connectors/community";
+import Link, { useRouter } from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
-import Link, { useRouter } from "#/lib/router";
 import { cn } from "#/lib/utils";
 
 interface PostCardProps {

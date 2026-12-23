@@ -6,8 +6,8 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "#/componen
 import { RichViewer } from "#/components/ui/custom/rich";
 import useBackend from "#/lib/backend/client";
 import { Order } from "#/lib/backend/connectors/orders";
+import { useRouter } from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
-import { useRouter } from "#/lib/router";
 import { formatDateTime } from "#/lib/utils";
 
 export default function OverviewTab(props: { order: Order; onOrderUpdate?: () => void }) {

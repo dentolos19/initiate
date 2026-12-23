@@ -3,7 +3,7 @@ import { ComponentProps } from "react";
 
 import ImageWrapper from "#/components/ui/wrappers/image";
 import { User } from "#/lib/backend/schema";
-import Link from "#/lib/router";
+import Link from "#/lib/navigation";
 import { cn } from "#/lib/utils";
 
 export default function UserCard(props: ComponentProps<"div"> & { data: User }) {

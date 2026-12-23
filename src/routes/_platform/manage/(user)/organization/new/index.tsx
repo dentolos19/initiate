@@ -10,7 +10,7 @@ import { authClient } from "#/lib/auth/auth";
 
 export const Route = createFileRoute("/_platform/manage/(user)/organization/new/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const [name, setName] = useState("");
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);

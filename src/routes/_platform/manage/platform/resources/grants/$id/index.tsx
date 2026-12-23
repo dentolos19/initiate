@@ -11,13 +11,13 @@ import { Label } from "#/components/ui/label";
 import { PageContent, PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import useBackend from "#/lib/backend/client";
 import { ResourceGrant } from "#/lib/backend/schema";
-import Link, { useParams, useRouter } from "#/lib/router";
+import Link, { useParams, useRouter } from "#/lib/navigation";
 
 export const Route = createFileRoute("/_platform/manage/platform/resources/grants/$id/")({
   component: GrantPage,
 });
 
-export default function GrantPage() {
+function GrantPage() {
   const backend = useBackend();
   const router = useRouter();
   const params = useParams();

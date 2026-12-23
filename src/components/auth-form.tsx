@@ -9,7 +9,7 @@ import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { authClient } from "#/lib/auth/auth";
 import { getAuthDestination } from "#/lib/auth/redirect";
-import Link, { useSearchParams } from "#/lib/router";
+import Link, { useSearchParams } from "#/lib/navigation";
 
 const authRoute = getRouteApi("/_standalone/auth");
 

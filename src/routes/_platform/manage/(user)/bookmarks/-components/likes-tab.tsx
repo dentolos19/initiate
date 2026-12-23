@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import LoadingSpinner from "#/components/loading-spinner";
 import useBackend from "#/lib/backend/client";
 import { Service } from "#/lib/backend/schema";
-import Link from "#/lib/router";
+import Link from "#/lib/navigation";
 import ServiceStack from "#/routes/_platform/-components/service-stack";
 
 export default function LikesTab() {

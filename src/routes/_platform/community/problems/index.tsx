@@ -9,7 +9,7 @@ import PostCard from "#/routes/_platform/community/-components/post-card";
 
 export const Route = createFileRoute("/_platform/community/problems/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const backend = useBackend();
 
   const [loading, setLoading] = useState<boolean>(true);

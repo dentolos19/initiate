@@ -18,14 +18,14 @@ import { Tabs, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import useBackend from "#/lib/backend/client";
 import { Order } from "#/lib/backend/connectors/orders";
 import { OrderStatus } from "#/lib/backend/schema";
-import Link, { useRouter, useSearchParams } from "#/lib/router";
+import Link, { useRouter, useSearchParams } from "#/lib/navigation";
 import orderStatus from "#/lib/store/order-status";
 import serviceTypes from "#/lib/store/service-types";
 import { formatDateTime, getLabel } from "#/lib/utils";
 
 export const Route = createFileRoute("/_platform/manage/(user)/orders/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const backend = useBackend();
   const router = useRouter();
   const searchParams = useSearchParams();

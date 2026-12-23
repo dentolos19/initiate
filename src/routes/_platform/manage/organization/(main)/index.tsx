@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import z from "zod";
 
+import Loading from "#/components/loading";
 import { Button } from "#/components/ui/button";
 import { MultiSelect } from "#/components/ui/custom/multi-select";
 import { RichEditor } from "#/components/ui/custom/rich";
@@ -15,10 +16,9 @@ import { PageContent, PageDescription, PageHeader, PageHeading, PageShell, PageT
 import FormWrapper from "#/components/ui/wrappers/form";
 import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/lib/backend/client";
+import Link from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
-import Link from "#/lib/router";
 import industries from "#/lib/store/industries";
-import Loading from "#/routes/-components/loading";
 
 const schema = z.object({
   id: z.string(),
@@ -36,7 +36,7 @@ const schema = z.object({
 
 export const Route = createFileRoute("/_platform/manage/organization/(main)/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const backend = useBackend();
   const { organization, refreshOrganization, loading: sessionLoading } = useSession();
   const organizationId = organization?.id;

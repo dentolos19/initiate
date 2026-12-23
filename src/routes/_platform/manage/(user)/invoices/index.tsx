@@ -14,7 +14,7 @@ import InvoiceTable from "./-components/invoice-table";
 
 export const Route = createFileRoute("/_platform/manage/(user)/invoices/")({ component: InvoicesPage });
 
-export default function InvoicesPage() {
+function InvoicesPage() {
   const backend = useBackend();
   const [invoices, setInvoices] = useState<OrderInvoice[]>([]);
   const [statistics, setStatistics] = useState<{

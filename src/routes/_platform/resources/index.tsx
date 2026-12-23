@@ -7,7 +7,7 @@ import GrantsTab from "#/routes/_platform/resources/-components/grants-tab";
 
 export const Route = createFileRoute("/_platform/resources/")({ component: Page });
 
-export default function Page() {
+function Page() {
   return (
     <div className="mb-8">
       <div className="relative mb-8 h-64 sm:h-72 md:h-80 lg:h-96">

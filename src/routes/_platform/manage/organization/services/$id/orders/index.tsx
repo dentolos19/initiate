@@ -4,6 +4,6 @@ export const Route = createFileRoute("/_platform/manage/organization/services/$i
   component: Page,
 });
 
-export default function Page() {
+function Page() {
   return <div className={"my-20 text-center"}>Coming Soon!</div>;
 }

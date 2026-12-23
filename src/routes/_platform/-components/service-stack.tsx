@@ -4,7 +4,7 @@ import { ComponentProps } from "react";
 import ImageWrapper from "#/components/ui/wrappers/image";
 import VerifiedBadge from "#/components/verified-badge";
 import { Service } from "#/lib/backend/schema";
-import Link from "#/lib/router";
+import Link from "#/lib/navigation";
 import { cn, formatPrice } from "#/lib/utils";
 
 export default function ServiceStack(props: ComponentProps<"a"> & { data: Service }) {

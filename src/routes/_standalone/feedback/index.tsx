@@ -5,7 +5,7 @@ import { useSession } from "#/lib/providers/session";
 
 export const Route = createFileRoute("/_standalone/feedback/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const session = useSession();
 
   return (

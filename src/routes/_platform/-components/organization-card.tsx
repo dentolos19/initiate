@@ -4,7 +4,7 @@ import { ComponentProps } from "react";
 import { Badge } from "#/components/ui/badge";
 import ImageWrapper from "#/components/ui/wrappers/image";
 import { Organization } from "#/lib/backend/schema";
-import Link from "#/lib/router";
+import Link from "#/lib/navigation";
 import industries from "#/lib/store/industries";
 import { cn, getLabel } from "#/lib/utils";
 

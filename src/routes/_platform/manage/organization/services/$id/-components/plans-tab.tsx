@@ -2,11 +2,11 @@ import { PlusIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import Loading from "#/components/loading";
 import { Badge } from "#/components/ui/badge";
 import useBackend from "#/lib/backend/client";
 import { Service, ServicePlan } from "#/lib/backend/schema";
 import { formatPrice } from "#/lib/utils";
-import Loading from "#/routes/-components/loading";
 import PlanDialog from "#/routes/_platform/manage/organization/services/$id/-components/plan-dialog";
 
 export default function PlansTab(props: { data: Service }) {

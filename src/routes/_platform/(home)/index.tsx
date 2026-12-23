@@ -17,9 +17,9 @@ import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious
 import { Skeleton } from "#/components/ui/skeleton";
 import useBackend from "#/lib/backend/client";
 import type { Service } from "#/lib/backend/schema";
+import Link from "#/lib/navigation";
 import { useAdvisor } from "#/lib/providers/advisor";
 import { useSession } from "#/lib/providers/session";
-import Link from "#/lib/router";
 import AmplifyBanner from "#/routes/_platform/(home)/-components/amplify-banner";
 import PublishBanner from "#/routes/_platform/(home)/-components/publish-banner";
 import ServiceCard from "#/routes/_platform/-components/service-card";
@@ -53,7 +53,7 @@ const pathways = [
 
 export const Route = createFileRoute("/_platform/(home)/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const backend = useBackend();
   const session = useSession();
   const { showAdvisorPopover } = useAdvisor();

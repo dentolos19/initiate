@@ -3,22 +3,22 @@ import Autoplay from "embla-carousel-autoplay";
 import { ArrowRightIcon, HeartIcon, PencilRulerIcon, TimerIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
+import Loading from "#/components/loading";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent } from "#/components/ui/card";
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "#/components/ui/carousel";
 import { Separator } from "#/components/ui/separator";
 import useBackend from "#/lib/backend/client";
 import { Service } from "#/lib/backend/schema";
-import Link from "#/lib/router";
+import Link from "#/lib/navigation";
 import domains from "#/lib/store/domains";
 import { randomizeArray } from "#/lib/utils";
-import Loading from "#/routes/-components/loading";
 import ServiceCard from "#/routes/_platform/-components/service-card";
 import ServiceBanner from "#/routes/_platform/market/-components/service-banner";
 
 export const Route = createFileRoute("/_platform/market/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const backend = useBackend();
 
   const [loading, setLoading] = useState<boolean>(true);

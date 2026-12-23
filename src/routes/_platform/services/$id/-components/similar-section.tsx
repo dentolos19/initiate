@@ -8,7 +8,7 @@ import { Carousel, CarouselContent, CarouselItem } from "#/components/ui/carouse
 import { Separator } from "#/components/ui/separator";
 import useBackend from "#/lib/backend/client";
 import { Service } from "#/lib/backend/schema";
-import { useParams } from "#/lib/router";
+import { useParams } from "#/lib/navigation";
 import ServiceCard from "#/routes/_platform/-components/service-card";
 
 export default function SimilarSection() {

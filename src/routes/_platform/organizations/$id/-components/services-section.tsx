@@ -2,14 +2,14 @@ import { PencilRulerIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import Loading from "#/components/loading";
 import LoadingSpinner from "#/components/loading-spinner";
 import { Card } from "#/components/ui/card";
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "#/components/ui/carousel";
 import { Separator } from "#/components/ui/separator";
 import useBackend from "#/lib/backend/client";
 import { Service } from "#/lib/backend/schema";
-import { useParams } from "#/lib/router";
-import Loading from "#/routes/-components/loading";
+import { useParams } from "#/lib/navigation";
 import ServiceCard from "#/routes/_platform/-components/service-card";
 
 export default function ServicesSection() {

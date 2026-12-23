@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import EmojiPicker, { Theme } from "emoji-picker-react";
-import { Edit, FileText, Mic, MicOff, MoreVertical, SendIcon, SmilePlus, Trash2, X } from "lucide-react";
+import { ArrowLeftIcon, Edit, FileText, Mic, MicOff, MoreVertical, SendIcon, SmilePlus, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import { toast } from "sonner";
@@ -13,13 +13,13 @@ import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover
 import useBackend from "#/lib/backend/client";
 import { Attachment, Message, messageSchema } from "#/lib/backend/connectors/messages";
 import { RealtimeKitRoom } from "#/lib/backend/connectors/realtimekit";
+import Link, { useParams, useSearchParams } from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
 import { useTheme } from "#/lib/providers/theme";
-import { useParams, useSearchParams } from "#/lib/router";
 import { CallButtons } from "#/routes/_platform/messages/$id/-components/call-buttons";
 import { CallInterface } from "#/routes/_platform/messages/$id/-components/call-interface";
+import { useMessagesContext } from "#/routes/_platform/messages/-components/messages-context";
 
-import { useMessagesContext } from "../route";
 import { MessageAttachment } from "./-components/message-attachment";
 import { MessageUpload } from "./-components/message-upload";
 
@@ -43,7 +43,7 @@ const messageWrapperSchema = z.object({
 
 export const Route = createFileRoute("/_platform/messages/$id/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const backend = useBackend();
   const session = useSession();
   const params = useParams();
@@ -218,7 +218,7 @@ export default function Page() {
       setChatInput("");
       setAttachments([]);
     } else {
-      toast.error("Socket is not connected.");
+      toast.error("You are not connected to this conversation. Refresh the page to try again.");
     }
   }
 
@@ -234,23 +234,19 @@ export default function Page() {
         if (act === "organization") {
           const otherUser = room.users?.[0]?.user;
           if (otherUser) {
-            setChatName(`${otherUser.firstName} ${otherUser.lastName}`.trim() || "Unknown User");
-            // TODO: Set chat status
+            setChatName([otherUser.firstName, otherUser.lastName].filter(Boolean).join(" ") || "Unknown User");
           } else {
             setChatName("Unknown User");
-            // TODO: Set chat status
           }
         } else {
           const userParticipants = room.users?.filter((user) => user.user.id !== session.user?.id);
           const otherUser = userParticipants?.[0]?.user;
           if (otherUser) {
-            setChatName(`${otherUser.firstName} ${otherUser.lastName}`.trim() || "Unknown User");
-            // TODO: Set chat status
+            setChatName([otherUser.firstName, otherUser.lastName].filter(Boolean).join(" ") || "Unknown User");
           } else {
             const otherOrganization = room.organizations?.[0].organization;
             if (otherOrganization) {
               setChatName(otherOrganization.name || "Unknown Organization");
-              // TODO: Set chat status
             }
           }
         }
@@ -265,13 +261,11 @@ export default function Page() {
 
         socket.addEventListener("open", () => {
           if (!active) return;
-          console.log("The connection to a room is established.");
           setConnecting(false);
         });
 
         socket.addEventListener("close", () => {
           if (!active) return;
-          console.log("The connection to a room is closed.");
           setConnecting(false);
           setSocket(undefined);
         });
@@ -279,7 +273,7 @@ export default function Page() {
         socket.addEventListener("error", (error) => {
           if (!active) return;
           console.error("An error had occurred during socket connection.", error);
-          toast.error("An error occurred with the socket connection. Please check the console for more details.");
+          toast.error("The connection to this conversation failed.");
           setConnecting(false);
         });
 
@@ -361,21 +355,9 @@ export default function Page() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [chatMessages]);
 
-  // useEffect(() => {
-  //   if (!receipientId) return;
-  //   backend.user
-  //     .getUser(receipientId)
-  //     .then((user) => {
-  //       setRecipient(user);
-  //       setDisplayName(`${user.firstName} ${user.lastName}`);
-  //     })
-  //     .catch((err) => console.error("Failed to fetch recipient profile:", err));
-  // }, [receipientId]);
-
   const handleEditMessage = (messageId: string, currentContent: string | null | undefined) => {
     setChatInput(currentContent || "");
     setSelectedMessageId(messageId);
-    console.log("Edit message:", messageId);
     setShowMenuForMessage(null);
   };
 
@@ -405,9 +387,13 @@ export default function Page() {
       {/* Header - Hidden during calls */}
       {!isInCall && (
         <header className={"flex h-16 items-center justify-between border-b bg-secondary px-4"}>
-          <div>
-            <div className={"font-bold"}>{chatName}</div>
-            {/* <div className={"text-muted-foreground text-xs"}>Online</div> */}
+          <div className="flex min-w-0 items-center gap-2">
+            <Button asChild className="size-10 md:hidden" size="icon" variant="ghost">
+              <Link aria-label="Back to Messages" href="/messages">
+                <ArrowLeftIcon />
+              </Link>
+            </Button>
+            <h1 className="truncate font-bold">{chatName}</h1>
           </div>
           <CallButtons roomId={id} onCallStart={handleStartCall} disabled={connecting || !socket} />
         </header>
@@ -427,9 +413,6 @@ export default function Page() {
               const isActive = showMenuForMessage === msg.id;
               const hasContent = msg.content && msg.content.trim();
               const hasAttachments = msg.attachments && msg.attachments.length > 0;
-
-              // Debug logging
-              console.log("Rendering message:", msg.id, "attachments:", msg.attachments);
 
               return (
                 <div
@@ -465,6 +448,8 @@ export default function Page() {
                       {fromMe && !hasAttachments && (hoveredMessageId === msg.id || isActive) && (
                         <div className="absolute top-1/2 -left-10.5 -translate-y-1/2 transform">
                           <Button
+                            aria-expanded={isActive}
+                            aria-label="Message Options"
                             variant="ghost"
                             size="sm"
                             className="h-8 w-8 p-0 hover:bg-muted"
@@ -480,13 +465,13 @@ export default function Page() {
                                   className="flex w-full items-center px-3 py-2 text-sm transition-colors hover:bg-muted"
                                   onClick={() => handleEditMessage(msg.id, msg.content)}
                                 >
-                                  <Edit className="mr-2 h-4 w-4" /> Edit message
+                                  <Edit className="mr-2 h-4 w-4" /> Edit
                                 </button>
                                 <button
                                   className="flex w-full items-center px-3 py-2 text-sm text-destructive transition-colors hover:bg-muted"
                                   onClick={() => handleDeleteMessage(msg.id)}
                                 >
-                                  <Trash2 className="mr-2 h-4 w-4" /> Delete message
+                                  <Trash2 className="mr-2 h-4 w-4" /> Delete
                                 </button>
                               </div>
                             </div>
@@ -515,6 +500,8 @@ export default function Page() {
                       {fromMe && (hoveredMessageId === msg.id || isActive) && (
                         <div className="absolute top-1/2 -left-10.5 -translate-y-1/2 transform">
                           <Button
+                            aria-expanded={isActive}
+                            aria-label="Message Options"
                             variant="ghost"
                             size="sm"
                             className="h-8 w-8 p-0 hover:bg-muted"
@@ -532,7 +519,7 @@ export default function Page() {
                                     className="flex w-full items-center px-3 py-2 text-sm transition-colors hover:bg-muted"
                                     onClick={() => handleEditMessage(msg.id, msg.content)}
                                   >
-                                    <Edit className="mr-2 h-4 w-4" /> Edit message
+                                    <Edit className="mr-2 h-4 w-4" /> Edit
                                   </button>
                                 )}
                                 <button
@@ -627,7 +614,7 @@ export default function Page() {
                 size="icon"
                 onClick={handleSummarize}
                 disabled={isSummarizing || chatMessages.length === 0}
-                title="Summarise chat"
+                title="Summarize Chat"
               >
                 <FileText className={isSummarizing ? "animate-spin motion-reduce:animate-none" : ""} />
               </Button>
@@ -681,9 +668,9 @@ export default function Page() {
                     <X className="h-4 w-4" />
                   </Button>
                 </div>
-                <p className="text-sm whitespace-pre-wrap">
+                <div className="text-sm">
                   <Markdown>{summary}</Markdown>
-                </p>
+                </div>
               </div>
             )}
           </footer>

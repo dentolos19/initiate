@@ -21,7 +21,7 @@ import { Label } from "#/components/ui/label";
 import { Separator } from "#/components/ui/separator";
 import useBackend from "#/lib/backend/client";
 import { OrderInvoice } from "#/lib/backend/connectors/orders";
-import Link, { useParams, useRouter } from "#/lib/router";
+import Link, { useParams, useRouter } from "#/lib/navigation";
 import invoiceStatus from "#/lib/store/invoice-status";
 import { formatAmount, formatDate, getLabel } from "#/lib/utils";
 
@@ -70,7 +70,7 @@ function isValidExpiry(value: string) {
   return expiry > new Date(now.getFullYear(), now.getMonth());
 }
 
-export default function InvoiceDetailPage() {
+function InvoiceDetailPage() {
   const router = useRouter();
   const backend = useBackend();
   const params = useParams();

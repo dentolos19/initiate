@@ -5,8 +5,8 @@ import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/components/ui/card";
 import { CommunityPost } from "#/lib/backend/connectors/community";
+import Link from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
-import Link from "#/lib/router";
 import ProposalItems from "#/routes/_platform/community/$id/-components/proposal-items";
 
 export default function ProposalSection(props: { data: CommunityPost }) {

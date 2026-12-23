@@ -1,15 +1,22 @@
 import { createRouter } from "@tanstack/react-router";
 
-import Loading from "./routes/-components/loading";
+import ErrorOccurred from "#/components/error";
+import Loading from "#/components/loading";
+import NotFound from "#/components/not-found";
+
 import { routeTree } from "./routeTree.gen";
 
 export function getRouter() {
   return createRouter({
     routeTree,
-    defaultPendingComponent: Loading,
+    scrollRestoration: true,
     defaultPreload: "intent",
     defaultPreloadStaleTime: 0,
-    scrollRestoration: true,
+    defaultPendingComponent: Loading,
+    defaultPendingMs: 150,
+    defaultPendingMinMs: 300,
+    defaultErrorComponent: ErrorOccurred,
+    defaultNotFoundComponent: NotFound,
   });
 }
 

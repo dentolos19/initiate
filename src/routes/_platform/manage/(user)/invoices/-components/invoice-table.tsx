@@ -4,7 +4,7 @@ import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table";
 import { OrderInvoice } from "#/lib/backend/connectors/orders";
-import Link from "#/lib/router";
+import Link from "#/lib/navigation";
 import invoiceStatus from "#/lib/store/invoice-status";
 import { formatAmount, formatDate, getLabel } from "#/lib/utils";
 

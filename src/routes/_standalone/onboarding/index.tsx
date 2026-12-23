@@ -1,11 +1,11 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
+import Loading from "#/components/loading";
 import ThemeParticles from "#/components/theme-particles";
 import { getSession } from "#/lib/auth/auth.functions";
 import { getAuthDestination } from "#/lib/auth/redirect";
+import { useRouter, useSearchParams } from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
-import { useRouter, useSearchParams } from "#/lib/router";
-import Loading from "#/routes/-components/loading";
 import ProfileOnboarding from "#/routes/_standalone/onboarding/-components/profile-onboarding";
 
 export const Route = createFileRoute("/_standalone/onboarding/")({
@@ -16,7 +16,7 @@ export const Route = createFileRoute("/_standalone/onboarding/")({
   component: Page,
 });
 
-export default function Page() {
+function Page() {
   const session = useSession();
   const router = useRouter();
   const searchParams = useSearchParams();

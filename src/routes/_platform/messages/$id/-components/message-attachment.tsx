@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "#/components/ui/button";
 import Image from "#/components/ui/wrappers/image";
 import { Attachment } from "#/lib/backend/connectors/messages";
-import Link from "#/lib/router";
+import Link from "#/lib/navigation";
 
 interface MessageAttachmentProps {
   attachment: Attachment;

@@ -3,8 +3,8 @@ import { EqualIcon, StoreIcon, TrendingUpIcon } from "lucide-react";
 
 import { Avatar, AvatarFallback } from "#/components/ui/avatar";
 import ImageWrapper from "#/components/ui/wrappers/image";
+import Link from "#/lib/navigation";
 import { useTheme } from "#/lib/providers/theme";
-import Link from "#/lib/router";
 
 const team = [
   {
@@ -47,7 +47,7 @@ const team = [
 
 export const Route = createFileRoute("/_platform/about/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const { resolvedTheme } = useTheme();
 
   return (

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 import { BACKEND_URL } from "#/environment";
 import useBackend from "#/lib/backend/client";
-import { useSearchParams } from "#/lib/router";
+import { useSearchParams } from "#/lib/navigation";
 
 export function useChatInternal(options: UseChatOptions<UIMessage> & { api?: string } = {}) {
   const backend = useBackend();

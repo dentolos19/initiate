@@ -3,23 +3,23 @@ import { HeartCrackIcon, HeartIcon, MessageCircleIcon, NewspaperIcon, StoreIcon 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import Loading from "#/components/loading";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import ImageWrapper from "#/components/ui/wrappers/image";
 import VerifiedBadge from "#/components/verified-badge";
 import useBackend from "#/lib/backend/client";
 import { Organization } from "#/lib/backend/schema";
-import { useParams, useRouter } from "#/lib/router";
+import { useParams, useRouter } from "#/lib/navigation";
 import domains from "#/lib/store/domains";
 import { getLabel } from "#/lib/utils";
-import Loading from "#/routes/-components/loading";
 import DescriptionSection from "#/routes/_platform/organizations/$id/-components/description-section";
 import ReviewsSection from "#/routes/_platform/organizations/$id/-components/reviews-section";
 import ServicesSection from "#/routes/_platform/organizations/$id/-components/services-section";
 
 export const Route = createFileRoute("/_platform/organizations/$id/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const backend = useBackend();
   const router = useRouter();
   const params = useParams();

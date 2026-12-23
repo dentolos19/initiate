@@ -11,13 +11,13 @@ import { Label } from "#/components/ui/label";
 import { PageContent, PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import useBackend from "#/lib/backend/client";
 import { ResourceDocumentation } from "#/lib/backend/schema";
-import Link, { useParams, useRouter } from "#/lib/router";
+import Link, { useParams, useRouter } from "#/lib/navigation";
 
 export const Route = createFileRoute("/_platform/manage/platform/resources/documentation/$id/")({
   component: DocumentationPage,
 });
 
-export default function DocumentationPage() {
+function DocumentationPage() {
   const backend = useBackend();
   const router = useRouter();
   const params = useParams();

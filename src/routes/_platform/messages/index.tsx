@@ -3,7 +3,7 @@ import { BuildingIcon, MessageCircleIcon, UsersIcon } from "lucide-react";
 
 export const Route = createFileRoute("/_platform/messages/")({ component: Page });
 
-export default function Page() {
+function Page() {
   return (
     <div className={"flex size-full items-center"}>
       <section className="w-full border-y">

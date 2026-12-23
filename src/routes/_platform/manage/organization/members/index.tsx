@@ -2,13 +2,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import Loading from "#/components/loading";
 import { Avatar, AvatarFallback } from "#/components/ui/avatar";
 import { Badge } from "#/components/ui/badge";
 import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import ImageWrapper from "#/components/ui/wrappers/image";
 import { authClient } from "#/lib/auth/auth";
 import { useSession } from "#/lib/providers/session";
-import Loading from "#/routes/-components/loading";
 
 type Member = {
   id: string;
@@ -23,7 +23,7 @@ type Member = {
 
 export const Route = createFileRoute("/_platform/manage/organization/members/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const { organization } = useSession();
   const [loading, setLoading] = useState(true);
   const [members, setMembers] = useState<Member[]>([]);

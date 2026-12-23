@@ -14,7 +14,7 @@ import NotificationDialog from "#/routes/_platform/manage/(user)/notifications/-
 
 export const Route = createFileRoute("/_platform/manage/(user)/notifications/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const backend = useBackend();
 
   const [tab, setTab] = useStateUrl("tab", "inbox");

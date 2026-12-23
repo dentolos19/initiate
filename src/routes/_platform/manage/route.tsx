@@ -20,6 +20,7 @@ import {
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import Loading from "#/components/loading";
 import { Avatar, AvatarFallback } from "#/components/ui/avatar";
 import {
   DropdownMenu,
@@ -48,10 +49,9 @@ import { getSession } from "#/lib/auth/auth.functions";
 import useBackend from "#/lib/backend/client";
 import { Organization } from "#/lib/backend/schema";
 import { useIsMobile } from "#/lib/hooks/use-mobile";
+import Link, { usePathname } from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
-import Link, { usePathname } from "#/lib/router";
 import { cn } from "#/lib/utils";
-import Loading from "#/routes/-components/loading";
 import { LayoutProps } from "#/types";
 
 const userLinks = [
@@ -321,7 +321,7 @@ function RouteLayout() {
     </Layout>
   );
 }
-export default function Layout(props: LayoutProps) {
+function Layout(props: LayoutProps) {
   return (
     <SidebarProvider className={"size-full min-h-0"}>
       <NestedLayout {...props} />

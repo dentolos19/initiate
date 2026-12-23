@@ -9,8 +9,8 @@ import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/components/ui/card";
 import { Separator } from "#/components/ui/separator";
 import useBackend from "#/lib/backend/client";
+import Link from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
-import Link from "#/lib/router";
 import userTypes from "#/lib/store/user-types";
 import { getLabel } from "#/lib/utils";
 

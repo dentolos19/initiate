@@ -10,7 +10,7 @@ import ServiceCard from "#/routes/_platform/-components/service-card";
 
 export const Route = createFileRoute("/_platform/market/popular/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const backend = useBackend();
 
   const [loading, setLoading] = useState<boolean>(true);

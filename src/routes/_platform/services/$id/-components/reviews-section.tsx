@@ -2,6 +2,7 @@ import { EditIcon, PencilRulerIcon, PlusIcon, TrashIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import Loading from "#/components/loading";
 import { Avatar, AvatarFallback } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent } from "#/components/ui/card";
@@ -10,10 +11,9 @@ import { Separator } from "#/components/ui/separator";
 import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/lib/backend/client";
 import { ServiceReview } from "#/lib/backend/schema";
+import Link, { useParams } from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
-import Link, { useParams } from "#/lib/router";
 import { formatDateTime, notifyLoading } from "#/lib/utils";
-import Loading from "#/routes/-components/loading";
 import ReviewDialog from "#/routes/_platform/services/$id/-components/review-dialog";
 
 export default function ReviewsSection() {

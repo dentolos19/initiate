@@ -1,19 +1,19 @@
-import { ComponentProps, useEffect, useState } from "react";
+import type { ComponentProps } from "react";
 
-import Image from "#/components/ui/wrappers/image";
-import { useTheme } from "#/lib/providers/theme";
+import { cn } from "#/lib/utils";
 
-export default function LogoTitle(props: Omit<ComponentProps<typeof Image>, "src" | "alt">) {
-  const { resolvedTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => setMounted(true), []);
-
+/** The wordmark in the color of the current theme. CSS picks the image, so it never flashes the wrong one. */
+export default function LogoTitle({ className, ...props }: Omit<ComponentProps<"img">, "src" | "alt">) {
   return (
-    <Image
-      {...props}
-      src={mounted && resolvedTheme === "dark" ? "/assets/title-light.png" : "/assets/title-dark.png"}
-      alt={"Initiate"}
-    />
+    <>
+      <img {...props} className={cn("block dark:hidden", className)} src={"/assets/title-dark.png"} alt={"Initiate"} />
+      <img
+        {...props}
+        className={cn("hidden dark:block", className)}
+        src={"/assets/title-light.png"}
+        alt={"Initiate"}
+        loading={"lazy"}
+      />
+    </>
   );
 }

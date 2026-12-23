@@ -11,8 +11,8 @@ import { RichViewer } from "#/components/ui/custom/rich";
 import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/lib/backend/client";
 import { CommunityPost } from "#/lib/backend/connectors/community";
+import Link, { useParams } from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
-import Link, { useParams } from "#/lib/router";
 import { cn, formatDateTime } from "#/lib/utils";
 import CommentSection from "#/routes/_platform/community/$id/-components/comment-section";
 import ProposalSection from "#/routes/_platform/community/$id/-components/proposal-section";
@@ -20,7 +20,7 @@ import UserProfile from "#/routes/_platform/community/$id/-components/user-profi
 
 export const Route = createFileRoute("/_platform/community/$id/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const backend = useBackend();
   const params = useParams();
   const session = useSession();

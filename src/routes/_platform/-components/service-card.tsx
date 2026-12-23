@@ -5,7 +5,7 @@ import { Badge } from "#/components/ui/badge";
 import ImageWrapper from "#/components/ui/wrappers/image";
 import VerifiedBadge from "#/components/verified-badge";
 import { Service } from "#/lib/backend/schema";
-import Link from "#/lib/router";
+import Link from "#/lib/navigation";
 import domains from "#/lib/store/domains";
 import { cn, formatPrice, getLabel } from "#/lib/utils";
 

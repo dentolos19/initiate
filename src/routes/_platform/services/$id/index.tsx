@@ -3,6 +3,7 @@ import { ArrowLeftRightIcon, HeartCrackIcon, HeartIcon, PhoneIcon, ShoppingBagIc
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import Loading from "#/components/loading";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from "#/components/ui/card";
@@ -11,18 +12,17 @@ import ImageWrapper from "#/components/ui/wrappers/image";
 import VerifiedBadge from "#/components/verified-badge";
 import useBackend from "#/lib/backend/client";
 import { Service, ServicePlan } from "#/lib/backend/schema";
+import Link, { useParams, useRouter } from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
-import Link, { useParams, useRouter } from "#/lib/router";
 import domains from "#/lib/store/domains";
 import { formatPrice, formatPriceModel, getLabel } from "#/lib/utils";
-import Loading from "#/routes/-components/loading";
 import DescriptionSection from "#/routes/_platform/services/$id/-components/description-section";
 import ReviewsSection from "#/routes/_platform/services/$id/-components/reviews-section";
 import SimilarSection from "#/routes/_platform/services/$id/-components/similar-section";
 
 export const Route = createFileRoute("/_platform/services/$id/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const backend = useBackend();
   const session = useSession();
   const params = useParams();

@@ -11,14 +11,14 @@ import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import useBackend from "#/lib/backend/client";
 import { ResourceDocumentation, ResourceGrant } from "#/lib/backend/schema";
-import Link from "#/lib/router";
+import Link from "#/lib/navigation";
 import DeleteDialog, {
   type DeleteTarget,
 } from "#/routes/_platform/manage/platform/resources/-components/delete-dialog";
 
 export const Route = createFileRoute("/_platform/manage/platform/resources/")({ component: ResourcesPage });
 
-export default function ResourcesPage() {
+function ResourcesPage() {
   const backend = useBackend();
 
   const [grants, setGrants] = useState<ResourceGrant[]>([]);

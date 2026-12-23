@@ -4,20 +4,20 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
+import Loading from "#/components/loading";
 import { Form } from "#/components/ui/form";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import useBackend from "#/lib/backend/client";
 import { Service } from "#/lib/backend/schema";
+import { useParams, useRouter } from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
-import { useParams, useRouter } from "#/lib/router";
-import Loading from "#/routes/-components/loading";
 import OverviewTab from "#/routes/_platform/manage/organization/services/$id/-components/overview-tab";
 import PlansTab from "#/routes/_platform/manage/organization/services/$id/-components/plans-tab";
 import { formSchema, FormValues } from "#/routes/_platform/manage/organization/services/$id/-form";
 
 export const Route = createFileRoute("/_platform/manage/organization/services/$id/")({ component: Page });
 
-export default function Page() {
+function Page() {
   const backend = useBackend();
   const router = useRouter();
   const params = useParams();
