@@ -84,11 +84,11 @@ function Layout() {
             </Tabs>
           </div>
         </aside>
-        <main
+        <div
           className={cn("flex min-w-0 flex-1 flex-col overflow-hidden bg-background", !params.id && "max-md:hidden")}
         >
           <Outlet />
-        </main>
+        </div>
       </div>
     </MessagesContext.Provider>
   );

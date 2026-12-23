@@ -127,7 +127,9 @@ function Page() {
     <FormWrapper className={"w-full p-4"} form={form} onSubmit={handleSubmit}>
       <Card>
         <CardHeader>
-          <CardTitle>{mode === "update" ? "Edit Proposal" : "Create Proposal"}</CardTitle>
+          <CardTitle>
+            <h1>{mode === "update" ? "Edit Proposal" : "Create Proposal"}</h1>
+          </CardTitle>
           <CardDescription>
             {mode === "update" ? "Edit your proposal" : "Submit your proposal"} for "{post?.title}"
           </CardDescription>
@@ -140,12 +142,13 @@ function Page() {
             render={({ field, formState }) => (
               <FormItem>
                 <FormLabel>Organization</FormLabel>
-                <FormControl>
-                  <Select
-                    value={field.value}
-                    disabled={formState.isSubmitting || organizations.length === 0}
-                    onValueChange={field.onChange}
-                  >
+
+                <Select
+                  value={field.value}
+                  disabled={formState.isSubmitting || organizations.length === 0}
+                  onValueChange={field.onChange}
+                >
+                  <FormControl>
                     <SelectTrigger>
                       <SelectValue
                         placeholder={
@@ -153,15 +156,16 @@ function Page() {
                         }
                       />
                     </SelectTrigger>
-                    <SelectContent>
-                      {organizations.map((organization) => (
-                        <SelectItem key={organization.id} value={organization.id}>
-                          {organization.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </FormControl>
+                  </FormControl>
+                  <SelectContent>
+                    {organizations.map((organization) => (
+                      <SelectItem key={organization.id} value={organization.id}>
+                        {organization.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
                 <FormDescription>
                   {organizations.length === 0
                     ? "You need to create or join an organization before submitting a proposal."

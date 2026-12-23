@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import LoadingSpinner from "#/components/loading-spinner";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
+import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import useBackend from "#/lib/backend/client";
@@ -90,7 +91,13 @@ function Page() {
   }, [loadOrders]);
 
   return (
-    <div className={"flex h-full flex-col"}>
+    <PageShell>
+      <PageHeader>
+        <PageHeading>
+          <PageTitle>Orders</PageTitle>
+          <PageDescription>Services you ordered, and where each order stands.</PageDescription>
+        </PageHeading>
+      </PageHeader>
       {/* Statistics */}
       <div className={"border-b"}>
         <div className={"grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4"}>
@@ -128,7 +135,7 @@ function Page() {
       {/* Filter */}
       <div className={"border-b"}>
         <Tabs value={filter} onValueChange={(value) => setFilter(value as OrderStatus | "all")}>
-          <TabsList className={"w-full rounded-none bg-transparent"}>
+          <TabsList className={"w-full justify-start overflow-x-auto rounded-none bg-transparent"}>
             <TabsTrigger value={"all"} className={"rounded-md"}>
               All
             </TabsTrigger>
@@ -224,6 +231,6 @@ function Page() {
           </TableBody>
         </Table>
       </div>
-    </div>
+    </PageShell>
   );
 }

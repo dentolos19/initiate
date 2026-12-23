@@ -206,7 +206,7 @@ function Page() {
 
         {/* Right */}
         {servicePlans.length > 0 && (
-          <Card className={"sticky top-20 h-max min-w-80"}>
+          <Card className={"h-max lg:sticky lg:top-20 lg:min-w-80"}>
             <CardHeader>
               {/* Plan Selector */}
               <Select value={selectedPlanId} onValueChange={setSelectedPlanId}>

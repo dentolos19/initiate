@@ -16,7 +16,7 @@ function Page() {
             Select a conversation from the sidebar to start messaging.
           </p>
         </header>
-        <div className="grid border-t md:grid-cols-3 md:divide-x">
+        <div className="grid border-t lg:grid-cols-3 lg:divide-x">
           <section className="flex min-w-0 items-center gap-3 px-4 py-5 sm:px-6">
             <div className="grid size-9 shrink-0 place-items-center rounded-md bg-muted text-primary">
               <UsersIcon className="size-4" aria-hidden="true" />
@@ -26,7 +26,7 @@ function Page() {
               <p className="mt-1 text-xs text-muted-foreground">Chat directly with other users.</p>
             </div>
           </section>
-          <section className="flex min-w-0 items-center gap-3 border-t px-4 py-5 sm:px-6 md:border-t-0">
+          <section className="flex min-w-0 items-center gap-3 border-t px-4 py-5 sm:px-6 lg:border-t-0">
             <div className="grid size-9 shrink-0 place-items-center rounded-md bg-muted text-primary">
               <BuildingIcon className="size-4" aria-hidden="true" />
             </div>
@@ -35,7 +35,7 @@ function Page() {
               <p className="mt-1 text-xs text-muted-foreground">Connect with organizations and teams.</p>
             </div>
           </section>
-          <section className="flex min-w-0 items-center gap-3 border-t px-4 py-5 sm:px-6 md:border-t-0">
+          <section className="flex min-w-0 items-center gap-3 border-t px-4 py-5 sm:px-6 lg:border-t-0">
             <div className="grid size-9 shrink-0 place-items-center rounded-md bg-muted text-primary">
               <UsersIcon className="size-4" aria-hidden="true" />
             </div>

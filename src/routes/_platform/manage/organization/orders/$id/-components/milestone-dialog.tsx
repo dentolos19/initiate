@@ -171,6 +171,7 @@ export default function MilestoneDialog(props: MilestoneDialogProps) {
                         <SelectValue />
                       </SelectTrigger>
                     </FormControl>
+
                     <SelectContent>
                       <SelectItem value={"draft"}>Draft</SelectItem>
                       <SelectItem value={"pending"}>Pending</SelectItem>

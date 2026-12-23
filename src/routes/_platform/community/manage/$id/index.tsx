@@ -23,14 +23,13 @@ import {
   TagsTrigger,
   TagsValue,
 } from "#/components/ui/kibo/tags";
-import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import FormWrapper from "#/components/ui/wrappers/form";
 import useBackend from "#/lib/backend/client";
 import type { CommunityPost } from "#/lib/backend/connectors/community";
 import { useParams, useRouter } from "#/lib/navigation";
 import { useAdvisor } from "#/lib/providers/advisor";
+import { usePrompt } from "#/lib/providers/prompt";
 import { useSession } from "#/lib/providers/session";
 import topicsValues from "#/lib/store/topics";
 import { notifyLoading } from "#/lib/utils";
@@ -55,6 +54,7 @@ function Page() {
   const form = useForm({ resolver: zodResolver(schema) });
   const { reset } = form;
   const { user } = useSession();
+  const { confirm } = usePrompt();
   const advisor = useAdvisor();
 
   const id = params.id as string;
@@ -87,6 +87,8 @@ function Page() {
 
   const handleDelete = async () => {
     if (mode !== "update") return;
+    if (!(await confirm("Your post and its comments are deleted. This cannot be undone.", "Delete Post?", "Delete")))
+      return;
 
     await notifyLoading(
       "Deleting post…",
@@ -187,9 +189,11 @@ function Page() {
     <FormWrapper className={"w-full p-4"} form={form} onSubmit={handleSubmit}>
       <Card>
         <CardHeader>
-          <CardTitle>{mode === "create" ? "New Post" : "Edit Post"}</CardTitle>
+          <CardTitle>
+            <h1>{mode === "create" ? "New Post" : "Edit Post"}</h1>
+          </CardTitle>
           <CardDescription>
-            {mode === "create" ? "Create a new post in the community." : "Update a post"}
+            {mode === "create" ? "Share something with the community." : "Change your post."}
           </CardDescription>
         </CardHeader>
         <CardContent className={"space-y-4"}>
@@ -239,6 +243,7 @@ function Page() {
                       <TagsList>
                         <TagsEmpty>
                           <button
+                            type="button"
                             disabled={formState.isSubmitting || field.value?.includes(tag)}
                             onClick={() => {
                               const value = tag.trim();
@@ -280,159 +285,112 @@ function Page() {
             render={({ field, formState }) => (
               <FormItem>
                 <FormLabel>Type</FormLabel>
-                <FormControl>
-                  <Select
-                    value={field.value}
-                    disabled={formState.isSubmitting || mode === "update"}
-                    onValueChange={field.onChange}
-                  >
+
+                <Select
+                  value={field.value}
+                  disabled={formState.isSubmitting || mode === "update"}
+                  onValueChange={field.onChange}
+                >
+                  <FormControl>
                     <SelectTrigger className={"w-full"}>
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={"general"}>General Discussion</SelectItem>
-                      <SelectItem value={"problem"}>Problem Statement</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </FormControl>
+                  </FormControl>
+                  <SelectContent>
+                    <SelectItem value={"general"}>General Discussion</SelectItem>
+                    <SelectItem value={"problem"}>Problem Statement</SelectItem>
+                  </SelectContent>
+                </Select>
+
                 <FormDescription />
               </FormItem>
             )}
           />
 
-          {/* Tabs */}
-          <Tabs className={"gap-4"} defaultValue={"general"}>
-            {type !== "general" && (
-              <TabsList className={"h-12 w-full"}>
-                <TabsTrigger value={"general"}>General</TabsTrigger>
-                {type === "problem" && (
-                  <TabsTrigger value={"proposals"} disabled={mode === "create"}>
-                    Proposals
-                  </TabsTrigger>
-                )}
-              </TabsList>
-            )}
-
-            {/* General */}
-            <TabsContent className={"space-y-4"} value={"general"}>
-              {type === "problem" && (
-                <>
-                  <FormField
-                    control={form.control}
-                    name={"budget"}
-                    render={({ field, formState }) => (
-                      <FormItem>
-                        <FormLabel>Budget</FormLabel>
-                        <FormControl>
-                          <Input
-                            type={"number"}
-                            value={field.value}
-                            disabled={formState.isSubmitting}
-                            onChange={(e) => field.onChange(Number(e.target.value))}
-                          />
-                        </FormControl>
-                        <FormDescription />
-                      </FormItem>
-                    )}
-                  />
-
-                  {/* AI Advisor Button */}
-                  <div className={"flex justify-center gap-2 [&>*]:flex-1"}>
-                    <Button
-                      type={"button"}
-                      variant={"outline"}
-                      size={"sm"}
-                      onClick={handleAdviseStructure}
-                      disabled={form.formState.isSubmitting}
-                    >
-                      <LightbulbIcon />
-                      <span>Get AI Help for Problem Structure</span>
-                    </Button>
-                    <Button
-                      type={"button"}
-                      variant={"outline"}
-                      size={"sm"}
-                      onClick={handleEnhanceContent}
-                      disabled={form.formState.isSubmitting}
-                    >
-                      <SparklesIcon />
-                      <span>Auto-Enhance Content</span>
-                    </Button>
-                    {advisor.messages.length > 1 && (
-                      <Button
-                        type={"button"}
-                        variant={"outline"}
-                        size={"sm"}
-                        onClick={handleGenerateDraftFromChat}
-                        disabled={form.formState.isSubmitting}
-                      >
-                        <SparklesIcon />
-                        <span>Generate Draft from AI Help</span>
-                      </Button>
-                    )}
-                  </div>
-                </>
-              )}
-
-              {/* Content */}
+          {type === "problem" && (
+            <>
               <FormField
                 control={form.control}
-                name={"content"}
+                name={"budget"}
                 render={({ field, formState }) => (
                   <FormItem>
+                    <FormLabel>Budget</FormLabel>
                     <FormControl>
-                      <RichEditor
+                      <Input
+                        type={"number"}
                         value={field.value}
                         disabled={formState.isSubmitting}
-                        onValueChange={field.onChange}
+                        onChange={(e) => field.onChange(Number(e.target.value))}
                       />
                     </FormControl>
                     <FormDescription />
                   </FormItem>
                 )}
               />
-            </TabsContent>
 
-            {/* Proposals */}
-            {type === "problem" && (
-              <TabsContent value={"proposals"}>
-                <div className={"text-center text-muted-foreground"}>
-                  <p>Proposals functionality will be implemented here.</p>
-                  <p className={"mt-2 text-sm"}>
-                    This section will allow users to submit and manage proposals for this problem statement.
-                  </p>
-                </div>
-              </TabsContent>
+              {/* AI Advisor Button */}
+              <div className={"flex gap-2 max-lg:flex-col lg:[&>*]:flex-1"}>
+                <Button
+                  type={"button"}
+                  variant={"outline"}
+                  size={"sm"}
+                  onClick={handleAdviseStructure}
+                  disabled={form.formState.isSubmitting}
+                >
+                  <LightbulbIcon />
+                  <span>Get AI Help for Problem Structure</span>
+                </Button>
+                <Button
+                  type={"button"}
+                  variant={"outline"}
+                  size={"sm"}
+                  onClick={handleEnhanceContent}
+                  disabled={form.formState.isSubmitting}
+                >
+                  <SparklesIcon />
+                  <span>Auto-Enhance Content</span>
+                </Button>
+                {advisor.messages.length > 1 && (
+                  <Button
+                    type={"button"}
+                    variant={"outline"}
+                    size={"sm"}
+                    onClick={handleGenerateDraftFromChat}
+                    disabled={form.formState.isSubmitting}
+                  >
+                    <SparklesIcon />
+                    <span>Generate Draft from AI Help</span>
+                  </Button>
+                )}
+              </div>
+            </>
+          )}
+
+          {/* Content */}
+          <FormField
+            control={form.control}
+            name={"content"}
+            render={({ field, formState }) => (
+              <FormItem>
+                <FormControl>
+                  <RichEditor value={field.value} disabled={formState.isSubmitting} onValueChange={field.onChange} />
+                </FormControl>
+                <FormDescription />
+              </FormItem>
             )}
-          </Tabs>
+          />
         </CardContent>
         <CardFooter className={"flex justify-between"}>
           {mode === "update" && post && post.userId === user?.id && (
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button type={"button"} variant={"destructive"}>
-                  <TrashIcon />
-                  <span>Delete</span>
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className={"w-80"}>
-                <div className={"space-y-3"}>
-                  <h4 className={"font-medium text-destructive"}>Delete Post</h4>
-                  <p className={"text-sm text-muted-foreground"}>
-                    This action cannot be undone. This will permanently delete your post and all its comments.
-                  </p>
-                  <Button
-                    type={"button"}
-                    variant={"destructive"}
-                    onClick={handleDelete}
-                    disabled={form.formState.isSubmitting}
-                    className={"w-full"}
-                  >
-                    Delete Permanently
-                  </Button>
-                </div>
-              </PopoverContent>
-            </Popover>
+            <Button
+              type={"button"}
+              variant={"destructive"}
+              disabled={form.formState.isSubmitting}
+              onClick={handleDelete}
+            >
+              <TrashIcon />
+              <span>Delete</span>
+            </Button>
           )}
 
           <Button
@@ -442,7 +400,7 @@ function Page() {
             className={mode === "create" ? "w-full" : "ml-auto"}
           >
             <SaveIcon />
-            <span>{mode === "create" ? "Submit" : "Update"}</span>
+            <span>{mode === "create" ? "Publish Post" : "Save Changes"}</span>
           </Button>
         </CardFooter>
       </Card>

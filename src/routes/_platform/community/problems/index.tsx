@@ -34,6 +34,7 @@ function Page() {
 
   return (
     <div className={"w-full p-4"}>
+      <h1 className="sr-only">Problem Statements</h1>
       <div className={"space-y-4"}>
         {/* Loading */}
         {loading && (

@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import LoadingSpinner from "#/components/loading-spinner";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
+import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import useBackend from "#/lib/backend/client";
@@ -93,7 +94,13 @@ function Page() {
   useEffect(loadOrders, [organization, filter, backend.organization]);
 
   return (
-    <div className={"flex h-full flex-col"}>
+    <PageShell>
+      <PageHeader>
+        <PageHeading>
+          <PageTitle>Organization Orders</PageTitle>
+          <PageDescription>Orders that customers placed with your organization.</PageDescription>
+        </PageHeading>
+      </PageHeader>
       {/* Statistics */}
       <div className={"border-b"}>
         <div className={"grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4"}>
@@ -226,6 +233,6 @@ function Page() {
           </TableBody>
         </Table>
       </div>
-    </div>
+    </PageShell>
   );
 }

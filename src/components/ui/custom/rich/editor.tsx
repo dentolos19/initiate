@@ -164,10 +164,10 @@ export function RichEditor(props: RichEditorProps) {
   }
 
   return (
-    <Card className={"gap-0 overflow-hidden p-0"}>
-      <CardHeader className={"flex justify-between overflow-x-auto border-b bg-muted !p-2"}>
+    <Card className={"min-w-0 gap-0 overflow-hidden p-0"}>
+      <CardHeader className={"flex justify-between gap-1 overflow-x-auto border-b bg-muted !p-2"}>
         {/* Left */}
-        <div className={"flex gap-1"}>
+        <div className={"flex shrink-0 gap-1"}>
           {/* Undo */}
           <Tooltip>
             <TooltipTrigger asChild>
@@ -204,6 +204,7 @@ export function RichEditor(props: RichEditorProps) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Toggle
+                aria-label="Heading 1"
                 pressed={editor.isActive("heading", { level: 1 })}
                 onPressedChange={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
               >
@@ -217,6 +218,7 @@ export function RichEditor(props: RichEditorProps) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Toggle
+                aria-label="Heading 2"
                 pressed={editor.isActive("heading", { level: 2 })}
                 onPressedChange={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
               >
@@ -230,6 +232,7 @@ export function RichEditor(props: RichEditorProps) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Toggle
+                aria-label="Heading 3"
                 pressed={editor.isActive("heading", { level: 3 })}
                 onPressedChange={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
               >
@@ -243,6 +246,7 @@ export function RichEditor(props: RichEditorProps) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Toggle
+                aria-label="Bold"
                 pressed={editor.isActive("bold")}
                 onPressedChange={() => editor.chain().focus().toggleBold().run()}
               >
@@ -256,6 +260,7 @@ export function RichEditor(props: RichEditorProps) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Toggle
+                aria-label="Italic"
                 pressed={editor.isActive("italic")}
                 onPressedChange={() => editor.chain().focus().toggleItalic().run()}
               >
@@ -269,6 +274,7 @@ export function RichEditor(props: RichEditorProps) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Toggle
+                aria-label="Strikethrough"
                 pressed={editor.isActive("strike")}
                 onPressedChange={() => editor.chain().focus().toggleStrike().run()}
               >
@@ -282,6 +288,7 @@ export function RichEditor(props: RichEditorProps) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Toggle
+                aria-label="Inline Code"
                 pressed={editor.isActive("code")}
                 onPressedChange={() => editor.chain().focus().toggleCode().run()}
               >
@@ -295,6 +302,7 @@ export function RichEditor(props: RichEditorProps) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Toggle
+                aria-label="Code Block"
                 pressed={editor.isActive("codeBlock")}
                 onPressedChange={() => editor.chain().focus().toggleCodeBlock().run()}
               >
@@ -308,6 +316,7 @@ export function RichEditor(props: RichEditorProps) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Toggle
+                aria-label="Blockquote"
                 pressed={editor.isActive("blockquote")}
                 onPressedChange={() => editor.chain().focus().toggleBlockquote().run()}
               >
@@ -321,6 +330,7 @@ export function RichEditor(props: RichEditorProps) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Toggle
+                aria-label="Bullet List"
                 pressed={editor.isActive("bulletList")}
                 onPressedChange={() => editor.chain().focus().toggleBulletList().run()}
               >
@@ -334,6 +344,7 @@ export function RichEditor(props: RichEditorProps) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Toggle
+                aria-label="Ordered List"
                 pressed={editor.isActive("orderedList")}
                 onPressedChange={() => editor.chain().focus().toggleOrderedList().run()}
               >
@@ -345,7 +356,7 @@ export function RichEditor(props: RichEditorProps) {
         </div>
 
         {/* Right */}
-        <div className={"flex gap-1"}>
+        <div className={"flex shrink-0 gap-1"}>
           {/* Embed Frame */}
           <Tooltip>
             <TooltipTrigger asChild>
@@ -370,9 +381,10 @@ export function RichEditor(props: RichEditorProps) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Button type={"button"} variant={"ghost"} size={"icon"} asChild>
-                <label aria-label="Upload Image">
+                <label aria-label="Upload Image" className="relative">
                   <input
-                    className={"hidden"}
+                    accept="image/*"
+                    className="sr-only"
                     type={"file"}
                     onChange={(e) => {
                       if (e.target.files) {
@@ -384,7 +396,7 @@ export function RichEditor(props: RichEditorProps) {
                 </label>
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Embed Image</TooltipContent>
+            <TooltipContent>Upload Image</TooltipContent>
           </Tooltip>
         </div>
       </CardHeader>
@@ -405,6 +417,7 @@ export function RichEditor(props: RichEditorProps) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Toggle
+                aria-label="Heading 1"
                 className={"rounded-none"}
                 pressed={editor.isActive("heading", { level: 1 })}
                 onPressedChange={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
@@ -419,6 +432,7 @@ export function RichEditor(props: RichEditorProps) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Toggle
+                aria-label="Heading 2"
                 className={"rounded-none"}
                 pressed={editor.isActive("heading", { level: 2 })}
                 onPressedChange={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
@@ -433,6 +447,7 @@ export function RichEditor(props: RichEditorProps) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Toggle
+                aria-label="Heading 3"
                 className={"rounded-none"}
                 pressed={editor.isActive("heading", { level: 3 })}
                 onPressedChange={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
@@ -447,6 +462,7 @@ export function RichEditor(props: RichEditorProps) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Toggle
+                aria-label="Bold"
                 className={"rounded-none"}
                 pressed={editor.isActive("bold")}
                 onPressedChange={() => editor.chain().focus().toggleBold().run()}
@@ -461,6 +477,7 @@ export function RichEditor(props: RichEditorProps) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Toggle
+                aria-label="Italic"
                 className={"rounded-none"}
                 pressed={editor.isActive("italic")}
                 onPressedChange={() => editor.chain().focus().toggleItalic().run()}
@@ -475,6 +492,7 @@ export function RichEditor(props: RichEditorProps) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Toggle
+                aria-label="Strikethrough"
                 className={"rounded-none"}
                 pressed={editor.isActive("strike")}
                 onPressedChange={() => editor.chain().focus().toggleStrike().run()}

@@ -55,7 +55,9 @@ export default function MilestonesTab(props: { order: Order }) {
   }
 
   async function handleDelete(milestone: OrderMilestone) {
-    if (!(await confirm(`Are you sure you want to delete the milestone "${milestone.name}"?`))) {
+    if (
+      !(await confirm(`“${milestone.name}” will be deleted. This cannot be undone.`, "Delete Milestone?", "Delete"))
+    ) {
       return;
     }
 

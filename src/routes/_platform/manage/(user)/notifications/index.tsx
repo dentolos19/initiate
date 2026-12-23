@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import LoadingSpinner from "#/components/loading-spinner";
 import { Button } from "#/components/ui/button";
+import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import { Tabs, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import useBackend from "#/lib/backend/client";
 import { Notification } from "#/lib/backend/connectors/notifications";
@@ -89,7 +90,13 @@ function Page() {
   };
 
   return (
-    <div className={"flex size-full flex-col"}>
+    <PageShell>
+      <PageHeader>
+        <PageHeading>
+          <PageTitle>Notifications</PageTitle>
+          <PageDescription>Updates about your orders, messages, and organization.</PageDescription>
+        </PageHeading>
+      </PageHeader>
       <Tabs
         value={tab}
         onValueChange={(value) => {
@@ -113,10 +120,13 @@ function Page() {
       {!loading && notifications.length === 0 && (
         <div className={"my-20 text-center text-muted-foreground"}>
           <BellIcon className={"mx-auto mb-4 size-12"} />
-          <h2 className={"mb-2 text-lg font-medium"}>No notifications yet</h2>
+          <h2 className={"mb-2 text-lg font-medium"}>
+            {tab === "archived" ? "No Archived Notifications" : "No Notifications Yet"}
+          </h2>
           <p className={"text-sm"}>
-            You haven't received any notifications yet. Notifications will appear here when you have new updates or
-            messages.
+            {tab === "archived"
+              ? "Notifications you archive appear here."
+              : "Updates about your orders and messages appear here."}
           </p>
         </div>
       )}
@@ -128,10 +138,11 @@ function Page() {
             {notifications.map((notification) => (
               <div
                 key={notification.id}
-                className={"flex cursor-pointer justify-between border-b p-4 transition hover:bg-muted"}
+                className={"flex justify-between gap-2 border-b p-4 transition hover:bg-muted"}
               >
-                <div
-                  className={"flex flex-1 cursor-pointer"}
+                <button
+                  type="button"
+                  className={"flex min-w-0 flex-1 cursor-pointer text-left"}
                   onClick={() => {
                     setSelectedNotification(notification);
                     setIsDialogOpen(true);
@@ -140,19 +151,19 @@ function Page() {
                   <div className={"flex-1"}>
                     <div className={"flex items-center gap-2 font-medium"}>
                       <InfoIcon className={"size-5"} />
-                      <h3>{notification.title}</h3>
+                      <span>{notification.title}</span>
                     </div>
                     <p className={"text-sm text-muted-foreground"}>{notification.description}</p>
                     <p className={"text-xs text-muted-foreground"}>{formatDateTime(notification.createdAt)}</p>
                   </div>
-                </div>
+                </button>
 
                 <div className={"flex items-center gap-2"}>
                   {tab === "inbox" && (
                     <Button
-                      size={"sm"}
+                      aria-label="Archive"
+                      size={"icon"}
                       variant={"ghost"}
-                      className={"h-8 w-8 p-0"}
                       disabled={archiving === notification.id}
                       onClick={(e) => {
                         e.stopPropagation();
@@ -164,9 +175,9 @@ function Page() {
                   )}
                   {tab === "archived" && (
                     <Button
-                      size={"sm"}
+                      aria-label="Move to Inbox"
+                      size={"icon"}
                       variant={"ghost"}
-                      className={"h-8 w-8 p-0"}
                       disabled={unarchiving === notification.id}
                       onClick={(e) => {
                         e.stopPropagation();
@@ -193,6 +204,6 @@ function Page() {
           />
         </>
       )}
-    </div>
+    </PageShell>
   );
 }

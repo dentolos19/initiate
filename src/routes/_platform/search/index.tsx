@@ -60,6 +60,7 @@ function Page() {
 
   return (
     <div className={"w-full space-y-2 p-4 sm:p-6"}>
+      <h1 className="sr-only">Search Results</h1>
       {/* Curator Loading */}
       {serviceLoading && (
         <div className={"flex h-auto flex-col rounded-lg border-b bg-card md:h-40 md:flex-row"}>

@@ -63,7 +63,7 @@ export default function InvoicesTab(props: { order: Order }) {
   }
 
   async function handleDeleteInvoice(invoiceId: string) {
-    if (!(await confirm("Are you sure you want to delete this invoice? This action cannot be undone."))) return;
+    if (!(await confirm("This cannot be undone.", "Delete Invoice?", "Delete"))) return;
     await backend.orders
       .deleteOrderInvoice(invoiceId)
       .then(() => {
@@ -77,7 +77,7 @@ export default function InvoicesTab(props: { order: Order }) {
   }
 
   async function handleVoidInvoice(invoiceId: string) {
-    if (!(await confirm("Are you sure you want to void this invoice? This action cannot be undone."))) return;
+    if (!(await confirm("This cannot be undone.", "Void Invoice?", "Void Invoice"))) return;
     await backend.orders
       .deleteOrderInvoice(invoiceId)
       .then(() => {
@@ -91,7 +91,7 @@ export default function InvoicesTab(props: { order: Order }) {
   }
 
   async function handleFinalizeInvoice(invoice: OrderInvoice) {
-    if (!(await confirm("Are you sure you want to finalize this invoice? This action cannot be undone."))) return;
+    if (!(await confirm("The buyer can then pay it. This cannot be undone.", "Finalize Invoice?"))) return;
     await backend.orders
       .finalizeOrderInvoice(invoice.id)
       .then(() => {
@@ -105,7 +105,8 @@ export default function InvoicesTab(props: { order: Order }) {
   }
 
   async function handleRefundInvoice(invoice: OrderInvoice) {
-    if (!(await confirm("Refund this invoice?"))) return;
+    if (!(await confirm("The full amount goes back to the buyer. This cannot be undone.", "Refund Invoice?", "Refund")))
+      return;
     await backend.payments
       .refundInvoice(invoice.id)
       .then((result) => {

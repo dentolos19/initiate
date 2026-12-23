@@ -111,13 +111,14 @@ function Page() {
 
   return (
     <div className={"flex w-full gap-4 p-4"}>
-      <div className={"flex-1 space-y-4"}>
+      <h1 className="sr-only">Community</h1>
+      <div className={"min-w-0 flex-1 space-y-4"}>
         <Card className={"border-border/50"}>
           <CardHeader>
             <div className={"flex items-center gap-3"}>
               <Avatar className={"size-10"}>
                 <ImageWrapper src={user?.imageUrl} avatar />
-                <AvatarFallback>X</AvatarFallback>
+                <AvatarFallback>{user?.firstName[0] ?? "?"}</AvatarFallback>
               </Avatar>
               <Button
                 className={
@@ -126,7 +127,9 @@ function Page() {
                 variant={"outline"}
                 asChild
               >
-                <Link href={"/community/manage/new"}>What's on your mind, {user?.firstName || "User"}?</Link>
+                <Link href={"/community/manage/new"}>
+                  {user ? `What's on your mind, ${user.firstName}?` : "What's on your mind?"}
+                </Link>
               </Button>
             </div>
             <Separator className={"my-2"} />

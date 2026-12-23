@@ -20,7 +20,7 @@ export default function AdvisorPopover(
         <div className={"flex border-b bg-secondary p-4"}>
           <div className={"flex flex-1 items-center gap-2"}>
             <BotMessageSquareIcon className={"size-6"} />
-            <h1 className={"text-lg font-bold"}>Advisor</h1>
+            <h2 className={"text-lg font-bold"}>Advisor</h2>
           </div>
           <div>
             <Button aria-label="Open Advisor" variant={"outline"} size={"icon"} onClick={showAdvisorDialog}>

@@ -144,11 +144,11 @@ export default function OverviewTab(props: { form: FormController }) {
           render={({ field, formState }) => (
             <FormItem>
               <FormLabel>Type</FormLabel>
-              <FormControl>
+              
                 <Select value={field.value} disabled={formState.isSubmitting} onValueChange={field.onChange}>
-                  <SelectTrigger className={"w-full"}>
+                  <FormControl><SelectTrigger className={"w-full"}>
                     <SelectValue />
-                  </SelectTrigger>
+                  </SelectTrigger></FormControl>
                   <SelectContent>
                     {serviceTypes.map((type) => (
                       <SelectItem key={type.value} value={type.value}>
@@ -157,7 +157,7 @@ export default function OverviewTab(props: { form: FormController }) {
                     ))}
                   </SelectContent>
                 </Select>
-              </FormControl>
+              
               <FormMessage />
             </FormItem>
           )}
@@ -170,20 +170,22 @@ export default function OverviewTab(props: { form: FormController }) {
           render={({ field, formState }) => (
             <FormItem>
               <FormLabel>Status</FormLabel>
-              <FormControl>
-                <Select value={field.value} disabled={formState.isSubmitting} onValueChange={field.onChange}>
+
+              <Select value={field.value} disabled={formState.isSubmitting} onValueChange={field.onChange}>
+                <FormControl>
                   <SelectTrigger className={"w-full"}>
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent>
-                    {serviceStatus.map((type) => (
-                      <SelectItem key={type.value} value={type.value}>
-                        {type.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </FormControl>
+                </FormControl>
+                <SelectContent>
+                  {serviceStatus.map((type) => (
+                    <SelectItem key={type.value} value={type.value}>
+                      {type.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
               <FormMessage />
             </FormItem>
           )}

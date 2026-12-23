@@ -32,7 +32,7 @@ function Page() {
   const [revision, setRevision] = useState(0);
 
   const handlePropose = async () => {
-    if (!(await confirm("Are you sure you want to propose this order to the buyer?"))) return;
+    if (!(await confirm("The buyer can then confirm or reject the order.", "Propose Order?"))) return;
     notifyLoading(
       "Sending order to buyer…",
       backend.orders
@@ -49,7 +49,7 @@ function Page() {
   };
 
   const handleAccept = async () => {
-    if (!(await confirm("Are you sure you want to accept this order?"))) return;
+    if (!(await confirm("The buyer is told that you accepted.", "Accept Order?"))) return;
     notifyLoading(
       "Accepting order…",
       backend.orders
@@ -66,7 +66,7 @@ function Page() {
   };
 
   const handleCancel = async () => {
-    if (!(await confirm("Are you sure you want to cancel this order?"))) return;
+    if (!(await confirm("The order cannot be reopened.", "Cancel Order?", "Cancel Order"))) return;
     notifyLoading(
       "Cancelling order…",
       backend.orders
@@ -83,7 +83,7 @@ function Page() {
   };
 
   const handleComplete = async () => {
-    if (!(await confirm("Are you sure you want to complete this order?"))) return;
+    if (!(await confirm("The buyer is told that the work is done.", "Complete Order?"))) return;
     await backend.orders
       .completeOrder(id)
       .then((order) => {

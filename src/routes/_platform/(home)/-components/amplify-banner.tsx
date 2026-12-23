@@ -24,16 +24,20 @@ export default function AmplifyBanner(props: ComponentProps<"div">) {
 
         {/* Content */}
         <div className={"dark absolute inset-0 flex flex-col items-center justify-center p-6 text-center"}>
-          <h1 className={"max-w-4xl text-4xl font-semibold tracking-[-0.035em] text-balance text-white md:text-6xl"}>
+          <h1
+            className={
+              "max-w-4xl text-3xl font-semibold tracking-[-0.035em] text-balance text-white sm:text-4xl md:text-6xl"
+            }
+          >
             Turn the next business challenge into forward motion.
           </h1>
           <p className={"mt-5 max-w-2xl text-sm leading-6 text-blue-50/85 md:text-lg"}>
             Find practical services, experienced collaborators, and relevant support in one place.
           </p>
           <Button className={"mt-7"} size={"lg"} onClick={showAdvisorPopover}>
-            Ask the AI advisor
+            Ask the Advisor
           </Button>
-          <div className={"mt-7 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-blue-50/80"}>
+          <div className={"mt-7 hidden flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-blue-50/80 sm:flex"}>
             {["Practical AI services", "Experienced operators", "Founder community"].map((item) => (
               <span key={item} className="flex items-center gap-1.5">
                 <CheckCircle2Icon className="size-4" aria-hidden="true" />

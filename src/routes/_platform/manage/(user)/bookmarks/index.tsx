@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import LikesTab from "#/routes/_platform/manage/(user)/bookmarks/-components/likes-tab";
 
@@ -7,7 +8,13 @@ export const Route = createFileRoute("/_platform/manage/(user)/bookmarks/")({ co
 
 function Page() {
   return (
-    <div>
+    <PageShell>
+      <PageHeader>
+        <PageHeading>
+          <PageTitle>Bookmarks</PageTitle>
+          <PageDescription>Services you liked.</PageDescription>
+        </PageHeading>
+      </PageHeader>
       <Tabs className={"gap-0"} defaultValue={"likes"}>
         <TabsList className={"w-full rounded-none border-b bg-sidebar"}>
           <TabsTrigger value={"likes"}>Liked Services</TabsTrigger>
@@ -19,6 +26,6 @@ function Page() {
           <LikesTab />
         </TabsContent>
       </Tabs>
-    </div>
+    </PageShell>
   );
 }

@@ -14,8 +14,10 @@ import useBackend from "#/lib/backend/client";
 import { Attachment, Message, messageSchema } from "#/lib/backend/connectors/messages";
 import { RealtimeKitRoom } from "#/lib/backend/connectors/realtimekit";
 import Link, { useParams, useSearchParams } from "#/lib/navigation";
+import { usePrompt } from "#/lib/providers/prompt";
 import { useSession } from "#/lib/providers/session";
 import { useTheme } from "#/lib/providers/theme";
+import { cn } from "#/lib/utils";
 import { CallButtons } from "#/routes/_platform/messages/$id/-components/call-buttons";
 import { CallInterface } from "#/routes/_platform/messages/$id/-components/call-interface";
 import { useMessagesContext } from "#/routes/_platform/messages/-components/messages-context";
@@ -46,6 +48,7 @@ export const Route = createFileRoute("/_platform/messages/$id/")({ component: Pa
 function Page() {
   const backend = useBackend();
   const session = useSession();
+  const { confirm } = usePrompt();
   const params = useParams();
   const { resolvedTheme } = useTheme();
   const searchParams = useSearchParams();
@@ -361,7 +364,9 @@ function Page() {
     setShowMenuForMessage(null);
   };
 
-  const handleDeleteMessage = (messageId: string) => {
+  const handleDeleteMessage = async (messageId: string) => {
+    setShowMenuForMessage(null);
+    if (!(await confirm("It disappears for everyone in this conversation.", "Delete Message?", "Delete"))) return;
     if (socket && socket.readyState === WebSocket.OPEN) {
       const data = JSON.stringify({
         id: messageId,
@@ -428,7 +433,7 @@ function Page() {
                   {hasContent && (
                     <div
                       className={[
-                        "relative w-max max-w-[500px] rounded-lg p-3 break-words whitespace-normal",
+                        "relative w-max max-w-[min(500px,85%)] rounded-lg p-3 break-words whitespace-normal",
                         fromMe ? "bg-primary text-primary-foreground" : "bg-muted",
                       ].join(" ")}
                     >
@@ -436,7 +441,9 @@ function Page() {
 
                       {/* Show timestamp only if there are no attachments */}
                       {!hasAttachments && (
-                        <span className="ml-2 text-xs text-muted-foreground">
+                        <span
+                          className={cn("text-xs", fromMe ? "text-primary-foreground/90" : "text-muted-foreground")}
+                        >
                           {new Date(msg.createdAt).toLocaleTimeString("en-GB", {
                             hour: "2-digit",
                             minute: "2-digit",
@@ -588,7 +595,7 @@ function Page() {
                 e.preventDefault();
                 handleSubmit();
               }}
-              className={"flex h-16 items-center gap-2"}
+              className={"flex items-center gap-2 py-3 max-sm:flex-wrap"}
             >
               <Popover>
                 <PopoverTrigger asChild>
@@ -625,7 +632,7 @@ function Page() {
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
                 placeholder="Send a message…"
-                className="flex-1"
+                className="flex-1 max-sm:order-first max-sm:basis-full"
               />
 
               {isRecording && (

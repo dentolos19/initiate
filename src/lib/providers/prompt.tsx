@@ -13,7 +13,8 @@ import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 
 interface PromptContextValue {
-  confirm: (message: string, title?: string) => Promise<boolean>;
+  /** Asks before an action. Pass `destructive` for an action that deletes, cancels, or refunds something. */
+  confirm: (message: string, title?: string, destructive?: string) => Promise<boolean>;
   prompt: (message: string, defaultValue?: string, title?: string) => Promise<string | null>;
   message: (message: string, title?: string) => Promise<void>;
 }
@@ -24,7 +25,7 @@ type DialogState = {
   message: string;
   defaultValue?: string;
 } & (
-  | { type: "confirm"; resolve: (value: boolean) => void }
+  | { type: "confirm"; destructive?: string; resolve: (value: boolean) => void }
   | { type: "prompt"; resolve: (value: string | null) => void }
   | { type: "message"; resolve: () => void }
 );
@@ -53,13 +54,14 @@ export function PromptProvider({ children }: PromptProviderProps) {
   });
   const [inputValue, setInputValue] = useState<string>("");
 
-  const confirm = useCallback((message: string, title: string = "Confirm") => {
+  const confirm = useCallback((message: string, title: string = "Confirm", destructive?: string) => {
     return new Promise<boolean>((resolve) => {
       setDialogState({
         isOpen: true,
         type: "confirm",
         title,
         message,
+        destructive,
         resolve,
       });
     });
@@ -146,13 +148,7 @@ export function PromptProvider({ children }: PromptProviderProps) {
           {dialogState.type === "prompt" && (
             <div className={"space-y-2"}>
               <Label htmlFor={"prompt-input"}>Input</Label>
-              <Input
-                id={"prompt-input"}
-                value={inputValue}
-                onChange={handleInputChange}
-                placeholder={"Enter your input..."}
-                autoFocus
-              />
+              <Input id={"prompt-input"} value={inputValue} onChange={handleInputChange} autoFocus />
             </div>
           )}
 
@@ -162,7 +158,9 @@ export function PromptProvider({ children }: PromptProviderProps) {
                 <Button variant={"outline"} onClick={handleCancel}>
                   Cancel
                 </Button>
-                <Button onClick={handleConfirm}>Confirm</Button>
+                <Button variant={dialogState.destructive ? "destructive" : "default"} onClick={handleConfirm}>
+                  {dialogState.destructive ?? "Confirm"}
+                </Button>
               </>
             )}
 

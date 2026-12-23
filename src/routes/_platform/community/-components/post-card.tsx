@@ -135,14 +135,14 @@ export default function PostCard({ post }: PostCardProps) {
   }, [post.comments]);
 
   return (
-    <Link className={"block"} href={`/community/${post.id}`} passHref>
-      <Card className={"gap-2"}>
+    <Card className={"gap-2"}>
+      <Link className={"flex min-w-0 flex-col gap-2"} href={`/community/${post.id}`}>
         <CardHeader>
           <div className={"flex justify-between"}>
             <div className={"flex items-center gap-1.5"}>
               <Avatar className={"size-4"}>
                 <ImageWrapper src={post.user.imageUrl} avatar />
-                <AvatarFallback>X</AvatarFallback>
+                <AvatarFallback>{post.user.firstName[0]}</AvatarFallback>
               </Avatar>
               <span className={"text-xs text-muted-foreground"}>
                 {post.user.firstName} {post.user.lastName}
@@ -150,9 +150,9 @@ export default function PostCard({ post }: PostCardProps) {
             </div>
             <div className={"text-xs text-muted-foreground"}>{timeAgo}</div>
           </div>
-          <h1 className={"text-2xl font-medium"}>{post.title}</h1>
+          <h2 className={"text-2xl font-medium"}>{post.title}</h2>
           {(post.type !== "general" || post.tags.length > 0) && (
-            <div className={"flex gap-2"}>
+            <div className={"flex flex-wrap gap-2"}>
               {post.type === "problem" && <Badge>Problem Statement</Badge>}
               {post.tags.map((tag) => (
                 <Badge key={tag} variant={"outline"}>
@@ -173,36 +173,42 @@ export default function PostCard({ post }: PostCardProps) {
             <RichViewer content={post.content} />
           </div>
         </CardContent>
-        <CardFooter className={"[&>*]:flex-1"}>
-          <Button variant={"ghost"} size={"lg"} onClick={handleLike}>
-            <HeartIcon className={cn(liked && "fill-red-400 text-red-400")} />
-            <span className={"max-sm:hidden"}>{likeCount} Likes</span>
+      </Link>
+      <CardFooter className={"[&>*]:flex-1"}>
+        <Button
+          aria-label={`Like, ${likeCount} so far`}
+          aria-pressed={liked}
+          variant={"ghost"}
+          size={"lg"}
+          onClick={handleLike}
+        >
+          <HeartIcon className={cn(liked && "fill-red-400 text-red-400")} />
+          <span className={"max-lg:hidden"}>{likeCount} Likes</span>
+        </Button>
+        <Button variant={"ghost"} size={"lg"} aria-label={`Comments, ${commentCount} so far`} onClick={handleComment}>
+          <MessageCircleIcon />
+          <span className={"max-lg:hidden"}>{commentCount} Comments</span>
+        </Button>
+        <Button variant={"ghost"} size={"lg"} aria-label="Share" onClick={handleShare}>
+          <ShareIcon />
+          <span className={"max-lg:hidden"}>Share</span>
+        </Button>
+        {post.userId === session?.user?.id ? (
+          <Button variant={"ghost"} size={"lg"} aria-label="Manage Post" onClick={handleManage}>
+            <PencilRulerIcon />
+            <span className={"max-lg:hidden"}>Manage</span>
           </Button>
-          <Button variant={"ghost"} size={"lg"} onClick={handleComment}>
-            <MessageCircleIcon />
-            <span className={"max-sm:hidden"}>{commentCount} Comments</span>
-          </Button>
-          <Button variant={"ghost"} size={"lg"} onClick={handleShare}>
-            <ShareIcon />
-            <span className={"max-sm:hidden"}>Share</span>
-          </Button>
-          {post.userId === session?.user?.id ? (
-            <Button variant={"ghost"} size={"lg"} onClick={handleManage}>
-              <PencilRulerIcon />
-              <span className={"max-sm:hidden"}>Manage</span>
-            </Button>
-          ) : (
-            <>
-              {post.type === "problem" && (
-                <Button variant={"ghost"} size={"lg"} onClick={handleOffer}>
-                  <HeartPulseIcon />
-                  <span className={"max-sm:hidden"}>Provide Solution</span>
-                </Button>
-              )}
-            </>
-          )}
-        </CardFooter>
-      </Card>
-    </Link>
+        ) : (
+          <>
+            {post.type === "problem" && (
+              <Button variant={"ghost"} size={"lg"} aria-label="Provide Solution" onClick={handleOffer}>
+                <HeartPulseIcon />
+                <span className={"max-lg:hidden"}>Provide Solution</span>
+              </Button>
+            )}
+          </>
+        )}
+      </CardFooter>
+    </Card>
   );
 }

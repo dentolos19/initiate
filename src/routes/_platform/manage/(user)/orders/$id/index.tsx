@@ -31,7 +31,7 @@ function Page() {
   const [loadedFor, setLoadedFor] = useState<{ id: string; backend: typeof backend.orders }>();
 
   const handleConfirm = async () => {
-    if (!(await confirm("Are you sure you want to confirm this order?"))) return;
+    if (!(await confirm("The seller can then start the work.", "Confirm Order?"))) return;
     notifyLoading(
       "Confirming order…",
       backend.orders
@@ -48,7 +48,7 @@ function Page() {
   };
 
   const handleCancel = async () => {
-    if (!(await confirm("Are you sure you want to cancel this order?"))) return;
+    if (!(await confirm("The order cannot be reopened.", "Cancel Order?", "Cancel Order"))) return;
     notifyLoading(
       "Cancelling order…",
       backend.orders
@@ -65,7 +65,7 @@ function Page() {
   };
 
   const handleReject = async () => {
-    if (!(await confirm("Are you sure you want to reject this order?"))) return;
+    if (!(await confirm("The seller is told that you rejected it.", "Reject Order?", "Reject Order"))) return;
     notifyLoading(
       "Rejecting order…",
       backend.orders

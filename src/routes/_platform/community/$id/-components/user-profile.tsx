@@ -75,7 +75,7 @@ export default function UserProfile(props: { data: User }) {
         <div className={"flex items-center gap-2"}>
           <Avatar className={"size-10"}>
             <ImageWrapper src={user.imageUrl} avatar />
-            <AvatarFallback>X</AvatarFallback>
+            <AvatarFallback>{user.firstName[0]}</AvatarFallback>
           </Avatar>
           <div>
             <Link className={"font-bold hover:underline"} href={`/users/${user.id}`}>

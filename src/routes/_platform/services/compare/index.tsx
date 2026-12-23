@@ -103,14 +103,17 @@ function Page() {
 
   return (
     <div className={"w-full space-y-4 p-4 sm:p-6"}>
-      <div className={"grid grid-cols-5 gap-4"}>
+      <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Compare Services</h1>
+      <div className={"grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5"}>
         {services.map((service) => (
           <button
             key={service.id}
+            aria-label={`Remove ${service.name}`}
+            type="button"
             className={"group relative aspect-square overflow-hidden rounded-lg bg-card"}
             onClick={() => removeService(service.id)}
           >
-            <Image className={"size-full"} src={service.imageUrl} alt={service.name} />
+            <Image className={"size-full"} src={service.imageUrl} alt="" />
             <div
               className={cn(
                 "absolute inset-0",
@@ -122,7 +125,7 @@ function Page() {
             </div>
             <div
               className={
-                "absolute inset-0 flex flex-col items-center justify-center bg-card/50 opacity-0 transition-opacity group-hover:opacity-100"
+                "absolute inset-0 flex flex-col items-center justify-center bg-card/50 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
               }
             >
               <TrashIcon className={"mb-2 size-8"} />

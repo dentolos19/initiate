@@ -30,21 +30,23 @@ export default function PlanPricingTab(props: { form: UseFormReturn<z.infer<type
         render={({ field, formState }) => (
           <FormItem>
             <FormLabel>Type</FormLabel>
-            <FormControl>
-              <Select value={field.value} disabled={formState.isSubmitting || !!id} onValueChange={field.onChange}>
+
+            <Select value={field.value} disabled={formState.isSubmitting || !!id} onValueChange={field.onChange}>
+              <FormControl>
                 <SelectTrigger className={"w-full"} disabled={formState.isSubmitting}>
                   <SelectValue placeholder={"Select type…"} />
                 </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={"one_time"}>One-Time</SelectItem>
-                  {/* TODO: Implement recurring plans */}
-                  <SelectItem value={"recurring"} disabled>
-                    <span>Recurring</span>
-                    <span className={"text-xs text-muted-foreground"}>Not Supported Yet</span>
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </FormControl>
+              </FormControl>
+              <SelectContent>
+                <SelectItem value={"one_time"}>One-Time</SelectItem>
+                {/* TODO: Implement recurring plans */}
+                <SelectItem value={"recurring"} disabled>
+                  <span>Recurring</span>
+                  <span className={"text-xs text-muted-foreground"}>Not Supported Yet</span>
+                </SelectItem>
+              </SelectContent>
+            </Select>
+
             <FormMessage />
           </FormItem>
         )}
@@ -58,20 +60,22 @@ export default function PlanPricingTab(props: { form: UseFormReturn<z.infer<type
           render={({ field, formState }) => (
             <FormItem>
               <FormLabel>Currency</FormLabel>
-              <FormControl>
-                <Select value={field.value} disabled={formState.isSubmitting || !!id} onValueChange={field.onChange}>
+
+              <Select value={field.value} disabled={formState.isSubmitting || !!id} onValueChange={field.onChange}>
+                <FormControl>
                   <SelectTrigger disabled={formState.isSubmitting}>
                     <SelectValue placeholder={"Select currency…"} />
                   </SelectTrigger>
-                  <SelectContent>
-                    {currencies.map((currency) => (
-                      <SelectItem key={currency.value} value={currency.value}>
-                        {currency.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </FormControl>
+                </FormControl>
+                <SelectContent>
+                  {currencies.map((currency) => (
+                    <SelectItem key={currency.value} value={currency.value}>
+                      {currency.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
               <FormMessage />
             </FormItem>
           )}

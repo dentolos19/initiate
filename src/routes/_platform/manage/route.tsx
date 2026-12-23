@@ -243,7 +243,7 @@ function NestedLayout(props: LayoutProps) {
                     <SidebarMenuButton size={"lg"}>
                       <Avatar className={"size-8 rounded-md"}>
                         <ImageWrapper src={session.organization?.imageUrl} avatar />
-                        <AvatarFallback>X</AvatarFallback>
+                        <AvatarFallback>{session.organization.name[0]}</AvatarFallback>
                       </Avatar>
                       <div className={"font-medium"}>{session.organization?.name}</div>
                       <ChevronRightIcon className={"ml-auto size-4"} />
@@ -298,7 +298,7 @@ function NestedLayout(props: LayoutProps) {
           className={"min-h-11 border-b bg-sidebar px-4 text-center text-sm font-medium md:hidden"}
           onClick={toggleSidebar}
         >
-          Toggle Sidebar
+          Show Menu
         </button>
         {props.children}
       </div>

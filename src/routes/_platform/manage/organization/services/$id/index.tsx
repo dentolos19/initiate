@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import Loading from "#/components/loading";
 import { Form } from "#/components/ui/form";
+import { PageDescription, PageHeader, PageHeading, PageTitle } from "#/components/ui/page";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import useBackend from "#/lib/backend/client";
 import { Service } from "#/lib/backend/schema";
@@ -101,6 +102,12 @@ function Page() {
   return (
     <Form {...form}>
       <form onSubmit={createSaveHandler()}>
+        <PageHeader>
+          <PageHeading>
+            <PageTitle>{mode === "create" ? "New Service" : (service?.name ?? "Service")}</PageTitle>
+            <PageDescription>Edit how this service appears on the market, and its plans.</PageDescription>
+          </PageHeading>
+        </PageHeader>
         <Tabs className={"gap-0"} defaultValue={"overview"}>
           <TabsList className={"w-full rounded-none border-b bg-sidebar"}>
             <TabsTrigger value={"overview"}>Overview</TabsTrigger>

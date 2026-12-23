@@ -118,7 +118,7 @@ export default function AdvisorProvider(props: LayoutProps) {
     // auto-generate summary immediately if callback is provided
     if (callback) {
       const summary = await notifyLoading(
-        "Generating problem statement summary...",
+        "Generating problem statement summary…",
         backend.ai.generateProblemStatementSummary(chat.messages),
       );
       callback(summary);
@@ -148,8 +148,10 @@ export default function AdvisorProvider(props: LayoutProps) {
       <AdvisorPopover open={popoverOpen} onOpenChange={setPopoverOpen} data={chat}>
         <PopoverTrigger asChild>
           <button
+            aria-label="Open Advisor"
+            type="button"
             className={cn(
-              "absolute right-4 bottom-4 z-50 cursor-pointer rounded-lg border bg-secondary p-3 transition",
+              "fixed right-4 bottom-4 z-50 cursor-pointer rounded-lg border bg-secondary p-3 transition focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
               buttonVisible || "hidden",
             )}
             onClick={() => setPopoverOpen(true)}

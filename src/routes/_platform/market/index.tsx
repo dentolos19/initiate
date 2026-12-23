@@ -50,6 +50,7 @@ function Page() {
 
   return (
     <div className={"w-full space-y-4 p-4 sm:p-6"}>
+      <h1 className="sr-only">Market</h1>
       {/* Marketplace Banners */}
       <Carousel plugins={[Autoplay({ delay: 10000 })]} opts={{ loop: false }}>
         <CarouselContent>

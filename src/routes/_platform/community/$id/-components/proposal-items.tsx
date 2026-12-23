@@ -12,6 +12,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import LoadingSpinner from "#/components/loading-spinner";
 import { Avatar, AvatarFallback } from "#/components/ui/avatar";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
@@ -27,6 +28,7 @@ import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/lib/backend/client";
 import { CommunityProposal } from "#/lib/backend/connectors/community";
 import { useRouter } from "#/lib/navigation";
+import { usePrompt } from "#/lib/providers/prompt";
 import { useSession } from "#/lib/providers/session";
 import { cn } from "#/lib/utils";
 
@@ -40,6 +42,7 @@ export default function ProposalItems({ problemId, onProposalUpdate, isProblemOw
   const backend = useBackend();
   const { user } = useSession();
   const router = useRouter();
+  const { confirm } = usePrompt();
   const [proposals, setProposals] = useState<CommunityProposal[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -86,10 +89,8 @@ export default function ProposalItems({ problemId, onProposalUpdate, isProblemOw
       });
   }
 
-  function handleDeleteProposal(proposalId: string) {
-    if (!confirm("Are you sure you want to delete this proposal? This action cannot be undone.")) {
-      return;
-    }
+  async function handleDeleteProposal(proposalId: string) {
+    if (!(await confirm("This cannot be undone.", "Delete Proposal?", "Delete"))) return;
 
     backend.community
       .deleteProposal(proposalId)
@@ -115,24 +116,20 @@ export default function ProposalItems({ problemId, onProposalUpdate, isProblemOw
   function getStatusColor(status: string) {
     switch (status) {
       case "proposal":
-        return "bg-yellow-100 text-yellow-800";
+        return "bg-yellow-100 text-yellow-800 dark:bg-yellow-950 dark:text-yellow-200";
       case "accepted":
-        return "bg-green-100 text-green-800";
+        return "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200";
       case "rejected":
-        return "bg-red-100 text-red-800";
+        return "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200";
       default:
-        return "bg-gray-100 text-gray-800";
+        return "bg-muted text-muted-foreground";
     }
   }
 
   if (loading) {
     return (
-      <div className={"flex items-center justify-center py-8"}>
-        <div
-          className={
-            "h-8 w-8 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none"
-          }
-        />
+      <div className={"py-8"}>
+        <LoadingSpinner />
       </div>
     );
   }
@@ -163,7 +160,7 @@ export default function ProposalItems({ problemId, onProposalUpdate, isProblemOw
       {proposals.map((proposal) => (
         <Card key={proposal.id} className={"relative"}>
           <CardHeader>
-            <div className={"flex items-start justify-between"}>
+            <div className={"flex flex-wrap items-start justify-between gap-3"}>
               <div className={"flex items-center gap-3"}>
                 <Avatar className={"size-10"}>
                   <ImageWrapper
@@ -190,14 +187,14 @@ export default function ProposalItems({ problemId, onProposalUpdate, isProblemOw
                   {proposal.status.toUpperCase()}
                 </Badge>
                 <div className={"flex items-center gap-1 text-sm font-medium"}>
-                  <DollarSignIcon className={"h-4 w-4"} />${proposal.cost?.toFixed(2) || "0.00"}
+                  ${proposal.cost?.toFixed(2) || "0.00"}
                 </div>
 
                 {/* Dropdown menu for proposal actions */}
                 {isProposalOwner(proposal) && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant={"ghost"} size={"sm"} className={"h-8 w-8 p-0"}>
+                      <Button aria-label="Proposal Actions" variant={"ghost"} size={"icon"}>
                         <MoreHorizontalIcon className={"h-4 w-4"} />
                       </Button>
                     </DropdownMenuTrigger>
@@ -206,7 +203,10 @@ export default function ProposalItems({ problemId, onProposalUpdate, isProblemOw
                         <EditIcon className={"mr-2 h-4 w-4"} />
                         Edit Proposal
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => handleDeleteProposal(proposal.id)} className={"text-red-600"}>
+                      <DropdownMenuItem
+                        onClick={() => handleDeleteProposal(proposal.id)}
+                        className={"text-destructive"}
+                      >
                         <TrashIcon className={"mr-2 h-4 w-4"} />
                         Delete Proposal
                       </DropdownMenuItem>
@@ -229,11 +229,6 @@ export default function ProposalItems({ problemId, onProposalUpdate, isProblemOw
             {/* Proposal Description */}
             <div>
               <h4 className={"mb-2 font-medium"}>Description</h4>
-              {/* <div className={"border rounded-lg p-3 bg-muted/20"}>
-                <p className={"text-sm text-muted-foreground leading-relaxed"}>
-                  {proposal.content}
-                </p>
-              </div> */}
               <RichViewer content={proposal.content} />
             </div>
 

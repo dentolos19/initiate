@@ -100,7 +100,6 @@ export default function GrantCard({ grant }: { grant: ResourceGrant }) {
     setSummaryText(undefined);
 
     try {
-      console.log("Asking AI for grant suitability", grant);
       const { result, similarityScore } = await backend.ai.getGrantSuitability(grant);
       setSummaryText(result);
       setSimilarityScore(similarityScore || 0);
@@ -154,6 +153,7 @@ export default function GrantCard({ grant }: { grant: ResourceGrant }) {
         tabIndex={0}
         onClick={() => setOpen(true)}
         onKeyDown={(event) => {
+          if (event.target !== event.currentTarget) return;
           if (event.key !== "Enter" && event.key !== " ") return;
           event.preventDefault();
           setOpen(true);
@@ -170,7 +170,7 @@ export default function GrantCard({ grant }: { grant: ResourceGrant }) {
 
         <CardHeader className={"pb-4"}>
           {/* FULL WIDTH LAYOUT */}
-          <div className={"flex items-start justify-between gap-6"}>
+          <div className={"flex items-start justify-between gap-6 max-sm:flex-col max-sm:gap-4"}>
             {/* Left side - Grant info (takes most space) */}
             <div className={"min-w-0 flex-1"}>
               <CardTitle
@@ -204,7 +204,7 @@ export default function GrantCard({ grant }: { grant: ResourceGrant }) {
             </div>
 
             {/* Right side - Funding and deadline */}
-            <div className={"flex min-w-fit flex-col items-end gap-3"}>
+            <div className={"flex min-w-fit flex-col gap-3 sm:items-end"}>
               <div className={"flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3"}>
                 <DollarSign className={"h-5 w-5 text-primary"} />
                 <span className={"text-lg font-bold text-primary"}>{formatFunding(grant.grant)}</span>

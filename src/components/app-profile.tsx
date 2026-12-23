@@ -1,6 +1,7 @@
 import {
   BellIcon,
   BuildingIcon,
+  LogInIcon,
   LogOutIcon,
   MessageCircleIcon,
   MoonIcon,
@@ -39,6 +40,8 @@ export default function AppProfile() {
 
   const [organizations, setOrganizations] = useState<Organization[]>([]);
 
+  const initial = user ? user.firstName[0] : <UserIcon className="size-4" />;
+
   function handleSwitchOrganization(id: string) {
     switchOrganization(id);
   }
@@ -58,22 +61,25 @@ export default function AppProfile() {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger>
+      <DropdownMenuTrigger
+        aria-label="Account Menu"
+        className="grid size-10 place-items-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      >
         <Avatar>
           <ImageWrapper src={user?.imageUrl} avatar />
-          <AvatarFallback>X</AvatarFallback>
+          <AvatarFallback>{initial}</AvatarFallback>
         </Avatar>
       </DropdownMenuTrigger>
       <DropdownMenuContent className={"mt-4 w-60"} side={"left"} sideOffset={8}>
         <DropdownMenuLabel className={"p-0"}>
           <div className={"flex items-center gap-2 p-2 text-sm"}>
             <Avatar className={"size-8"}>
-              <ImageWrapper src={user?.imageUrl ?? undefined} alt={"Profile"} avatar />
-              <AvatarFallback className={"rounded-lg"}>X</AvatarFallback>
+              <ImageWrapper src={user?.imageUrl ?? undefined} alt="" avatar />
+              <AvatarFallback>{initial}</AvatarFallback>
             </Avatar>
             <div className={"grid flex-1"}>
-              <div>{user ? `${user?.firstName} ${user?.lastName}` : "Guest User"}</div>
-              <div className={"text-xs text-muted-foreground"}>{getLabel(userTypes, user?.type)}</div>
+              <div>{user ? user.fullName : "Guest"}</div>
+              {user && <div className={"text-xs text-muted-foreground"}>{getLabel(userTypes, user.type)}</div>}
             </div>
           </div>
         </DropdownMenuLabel>
@@ -90,7 +96,7 @@ export default function AppProfile() {
                         <div className={"flex items-center gap-2 p-2 text-sm"}>
                           <Avatar className={"size-8"}>
                             <ImageWrapper src={organization.imageUrl} avatar />
-                            <AvatarFallback className={"rounded-lg"}>X</AvatarFallback>
+                            <AvatarFallback>{organization.name[0]}</AvatarFallback>
                           </Avatar>
                           <div className={"grid flex-1"}>
                             <div>{organization.name}</div>
@@ -154,7 +160,7 @@ export default function AppProfile() {
         <DropdownMenuGroup>
           <DropdownMenuItem onClick={() => setTheme(resolvedTheme === "light" ? "dark" : "light")}>
             {resolvedTheme === "light" ? <MoonIcon /> : <SunIcon />}
-            <span>{resolvedTheme === "light" ? "Toggle Dark Mode" : "Toggle Light Mode"}</span>
+            <span>{resolvedTheme === "light" ? "Dark Mode" : "Light Mode"}</span>
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
@@ -169,14 +175,14 @@ export default function AppProfile() {
               </DropdownMenuItem>
               <DropdownMenuItem onClick={signOut}>
                 <LogOutIcon />
-                <span>Logout</span>
+                <span>Sign Out</span>
               </DropdownMenuItem>
             </>
           ) : (
             <DropdownMenuItem asChild>
               <Link href={"/auth"}>
-                <LogOutIcon />
-                <span>Login</span>
+                <LogInIcon />
+                <span>Sign In</span>
               </Link>
             </DropdownMenuItem>
           )}

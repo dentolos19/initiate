@@ -56,7 +56,9 @@ export default function ProfileOnboarding({ onNext }: { onNext: () => void }) {
     <FormWrapper className="w-100 max-w-full" form={form} onSubmit={save}>
       <Card>
         <CardHeader>
-          <CardTitle>Welcome onboard!</CardTitle>
+          <CardTitle>
+            <h1>Welcome Aboard</h1>
+          </CardTitle>
           <CardDescription>Complete your profile to start using Initiate.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -102,20 +104,22 @@ export default function ProfileOnboarding({ onNext }: { onNext: () => void }) {
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Location</FormLabel>
-                <FormControl>
-                  <Select value={field.value} disabled={form.formState.isSubmitting} onValueChange={field.onChange}>
+
+                <Select value={field.value} disabled={form.formState.isSubmitting} onValueChange={field.onChange}>
+                  <FormControl>
                     <SelectTrigger className="w-full">
                       <SelectValue placeholder="Select location..." />
                     </SelectTrigger>
-                    <SelectContent>
-                      {countries.map((country) => (
-                        <SelectItem key={country.value} value={country.label}>
-                          {country.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </FormControl>
+                  </FormControl>
+                  <SelectContent>
+                    {countries.map((country) => (
+                      <SelectItem key={country.value} value={country.label}>
+                        {country.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
                 <FormMessage />
               </FormItem>
             )}

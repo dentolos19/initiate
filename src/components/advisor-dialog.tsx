@@ -5,7 +5,7 @@ import { toast } from "sonner";
 
 import AdvisorMessage from "#/components/advisor-message";
 import { Button } from "#/components/ui/button";
-import { Dialog, DialogContent } from "#/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "#/components/ui/dialog";
 import { Input } from "#/components/ui/input";
 import useBackend from "#/lib/backend/client";
 import { useChatInternal } from "#/lib/hooks";
@@ -101,7 +101,7 @@ export default function AdvisorDialog(
         <div className={"flex items-center justify-between border-b bg-secondary p-4"}>
           <div className={"flex flex-1 items-center gap-2"}>
             <BotMessageSquareIcon className={"size-6"} />
-            <h1 className={"text-lg font-bold"}>Advisor</h1>
+            <DialogTitle className={"text-lg font-bold"}>Advisor</DialogTitle>
           </div>
         </div>
 

@@ -25,7 +25,7 @@ export default function ProposalSection(props: { data: CommunityPost }) {
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2">
               <FileTextIcon className="h-5 w-5 text-primary" />

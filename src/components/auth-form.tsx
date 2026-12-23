@@ -88,7 +88,9 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
           I
         </div>
         <div>
-          <CardTitle className="font-heading text-2xl">{isSignUp ? "Create your account" : "Welcome back"}</CardTitle>
+          <CardTitle className="font-heading text-2xl">
+            <h1>{isSignUp ? "Create Your Account" : "Welcome Back"}</h1>
+          </CardTitle>
           <CardDescription className="mt-2">
             {isSignUp ? "Join the community and start building what matters." : "Sign in to continue to Initiate."}
           </CardDescription>
@@ -145,7 +147,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
               <Loader2 className="animate-spin motion-reduce:animate-none" />
             ) : (
               <>
-                {isSignUp ? "Create account" : "Sign in"}
+                {isSignUp ? "Sign Up" : "Sign In"}
                 <ArrowRight />
               </>
             )}

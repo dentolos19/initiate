@@ -40,18 +40,19 @@ export default function PlansTab(props: { data: Service }) {
   }
 
   return (
-    <div className={"grid auto-rows-fr grid-cols-2 gap-4 p-4 md:grid-cols-4"}>
+    <div className={"grid auto-rows-fr grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4"}>
       {/* Plans */}
       {plans.map((plan) => (
-        <div
+        <button
           key={plan.id}
-          className={"cursor-pointer rounded-lg border bg-card p-4 transition hover:bg-card/80"}
+          type="button"
+          className={"flex cursor-pointer flex-col rounded-lg border bg-card p-4 text-left transition hover:bg-card/80"}
           onClick={() => {
             setSelectedPlan(plan);
             setOpen(true);
           }}
         >
-          <div className={"mb-2 flex justify-between"}>
+          <div className={"mb-2 flex w-full justify-between gap-2"}>
             <div className={"flex items-center gap-2"}>
               <h3 className={"font-medium"}>{plan.name}</h3>
               {plan.default && <Badge variant={"default"}>Default</Badge>}
@@ -63,11 +64,12 @@ export default function PlansTab(props: { data: Service }) {
 
           {/* Description */}
           <div className={"text-sm text-muted-foreground"}>{plan.description ?? "No description available."}</div>
-        </div>
+        </button>
       ))}
 
       {/* Action */}
-      <div
+      <button
+        type="button"
         className={"cursor-pointer rounded-lg border bg-card transition hover:bg-card/80"}
         onClick={() => {
           setSelectedPlan(undefined);
@@ -78,7 +80,7 @@ export default function PlansTab(props: { data: Service }) {
           <PlusIcon />
           <span>New Plan</span>
         </div>
-      </div>
+      </button>
 
       {/* Dialogs */}
       <PlanDialog service={props.data} plan={selectedPlan} open={open} setOpen={setOpen} reloadCallback={loadPlans} />

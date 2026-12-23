@@ -254,20 +254,21 @@ function Page() {
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Location</FormLabel>
-                <FormControl>
-                  <Select value={field.value} disabled={submitting} onValueChange={field.onChange}>
+                <Select value={field.value} disabled={submitting} onValueChange={field.onChange}>
+                  <FormControl>
                     <SelectTrigger className="w-full">
                       <SelectValue placeholder="Select Location…" />
                     </SelectTrigger>
-                    <SelectContent>
-                      {countries.map((country) => (
-                        <SelectItem key={country.value} value={country.label}>
-                          {country.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </FormControl>
+                  </FormControl>
+
+                  <SelectContent>
+                    {countries.map((country) => (
+                      <SelectItem key={country.value} value={country.label}>
+                        {country.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <FormMessage />
               </FormItem>
             )}

@@ -6,11 +6,12 @@ import { toast } from "sonner";
 import Loading from "#/components/loading";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover";
+import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table";
 import useBackend from "#/lib/backend/client";
 import { Service } from "#/lib/backend/schema";
 import Link from "#/lib/navigation";
+import { usePrompt } from "#/lib/providers/prompt";
 import { useSession } from "#/lib/providers/session";
 import serviceStatus from "#/lib/store/service-status";
 import serviceTypes from "#/lib/store/service-types";
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/_platform/manage/organization/services/")
 function Page() {
   const backend = useBackend();
   const { organization } = useSession();
+  const { confirm } = usePrompt();
 
   const [loading, setLoading] = useState<boolean>(true);
   const [services, setServices] = useState<Service[]>([]);
@@ -43,9 +45,12 @@ function Page() {
       });
   }
 
-  function deleteService(id: string) {
+  async function deleteService(service: Service) {
+    if (!(await confirm(`“${service.name}” leaves the market. This cannot be undone.`, "Delete Service?", "Delete")))
+      return;
+
     backend.service
-      .deleteService(id)
+      .deleteService(service.id)
       .then(() => {
         toast.success("Service deleted.");
       })
@@ -78,10 +83,23 @@ function Page() {
   }
 
   return (
-    <div>
-      <div className={"flex gap-2 border-b p-2"}>
-        <div className={"relative flex-1"}>
+    <PageShell>
+      <PageHeader>
+        <PageHeading>
+          <PageTitle>Services</PageTitle>
+          <PageDescription>What your organization offers on the market.</PageDescription>
+        </PageHeading>
+        <Button asChild>
+          <Link href="/manage/organization/services/create">
+            <PlusIcon />
+            <span>Create Service</span>
+          </Link>
+        </Button>
+      </PageHeader>
+      <div className={"border-b p-2"}>
+        <div className={"relative"}>
           <Input
+            aria-label="Search Services"
             className={"pl-9"}
             placeholder={"Search services…"}
             value={searchTerm}
@@ -91,12 +109,6 @@ function Page() {
             <SearchIcon className={"size-4"} aria-hidden="true" />
           </div>
         </div>
-        <Button variant={"default"} asChild>
-          <Link className={"flex items-center"} href={"/manage/organization/services/create"}>
-            <PlusIcon />
-            <span>Create Service</span>
-          </Link>
-        </Button>
       </div>
 
       <div className="overflow-x-auto border-b">
@@ -145,27 +157,16 @@ function Page() {
                       <span>Edit</span>
                     </Link>
                   </Button>
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <Button variant={"destructive"} size={"sm"}>
-                        <TrashIcon />
-                        <span>Delete</span>
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className={"w-60"}>
-                      <h3 className={"mb-1 font-semibold"}>Delete Service?</h3>
-                      <p className={"mb-3 text-sm text-muted-foreground"}>This action cannot be undone.</p>
-                      <Button variant={"destructive"} size={"sm"} onClick={() => deleteService(service.id)}>
-                        Delete Service
-                      </Button>
-                    </PopoverContent>
-                  </Popover>
+                  <Button variant={"outline"} size={"sm"} onClick={() => deleteService(service)}>
+                    <TrashIcon />
+                    <span>Delete</span>
+                  </Button>
                 </TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
       </div>
-    </div>
+    </PageShell>
   );
 }

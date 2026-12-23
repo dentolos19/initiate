@@ -16,7 +16,7 @@ import Form from "#/components/ui/wrappers/form";
 import Image from "#/components/ui/wrappers/image";
 import useBackend from "#/lib/backend/client";
 import { Service, ServicePlan } from "#/lib/backend/schema";
-import { useParams, useRouter, useSearchParams } from "#/lib/navigation";
+import Link, { useParams, useRouter, useSearchParams } from "#/lib/navigation";
 import domains from "#/lib/store/domains";
 import { formatPrice, getLabel } from "#/lib/utils";
 
@@ -106,7 +106,15 @@ function Page() {
   }, [backend.service, id, planId]);
 
   if (!planId) {
-    return <div className={"my-20 text-center"}>No plan selected.</div>;
+    return (
+      <div className="my-20 px-4 text-center">
+        <h1 className="text-lg font-medium">No Plan Selected</h1>
+        <p className="mt-2 text-sm text-muted-foreground">Choose a plan on the service page to order it.</p>
+        <Button asChild className="mt-6">
+          <Link href={`/services/${id}`}>Back to Service</Link>
+        </Button>
+      </div>
+    );
   }
 
   if (
@@ -133,8 +141,10 @@ function Page() {
         {/* Service Information */}
         <Card>
           <CardHeader>
-            <CardTitle>Service Information</CardTitle>
-            <CardDescription>This is what you are going to be purchasing.</CardDescription>
+            <CardTitle>
+              <h1>Order Service</h1>
+            </CardTitle>
+            <CardDescription>Check the details before you pay.</CardDescription>
           </CardHeader>
           <CardContent>
             <div className={"flex border bg-card"}>
@@ -185,7 +195,7 @@ function Page() {
       </div>
 
       {/* Right */}
-      <div className={"min-w-80"}>
+      <div className={"lg:min-w-80"}>
         <Card>
           <CardHeader>
             <CardTitle>Order Summary</CardTitle>
@@ -199,7 +209,7 @@ function Page() {
           <CardFooter className={"flex-col gap-2"}>
             <Button className={"w-full"} type={"submit"} variant={"default"} disabled={form.formState.isSubmitting}>
               <ShoppingCartIcon />
-              <span>Continue to payment</span>
+              <span>Continue to Payment</span>
             </Button>
             <Button
               className={"w-full"}
@@ -209,7 +219,7 @@ function Page() {
               onClick={handleCancel}
             >
               <ArrowLeftIcon />
-              <span>Back To Service</span>
+              <span>Back to Service</span>
             </Button>
           </CardFooter>
         </Card>

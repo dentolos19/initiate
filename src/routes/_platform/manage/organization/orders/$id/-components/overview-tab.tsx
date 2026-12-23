@@ -31,44 +31,46 @@ export default function OverviewTab(props: { order: Order; onOrderUpdate?: () =>
 
   return (
     <div className={"space-y-4 p-4"}>
-      <div className={"flex gap-4"}>
-        <Card className={"flex-1"}>
+      <div className={"flex gap-4 max-lg:flex-col"}>
+        <Card className={"min-w-0 flex-1"}>
           <CardHeader>
             <CardTitle>Order Information</CardTitle>
           </CardHeader>
           <CardContent className={"space-y-2"}>
-            <div className={"flex items-center justify-between"}>
-              <span className={"text-muted-foreground"}>Order ID</span>
-              <span className={"font-medium"}>{props.order.id}</span>
+            <div className={"flex items-center justify-between gap-4"}>
+              <span className={"shrink-0 text-muted-foreground"}>Order ID</span>
+              <span className={"min-w-0 text-right font-medium break-words"}>{props.order.id}</span>
             </div>
-            <div className={"flex items-center justify-between"}>
-              <span className={"text-muted-foreground"}>Service Name</span>
-              <span className={"font-medium"}>{props.order.service?.name}</span>
+            <div className={"flex items-center justify-between gap-4"}>
+              <span className={"shrink-0 text-muted-foreground"}>Service Name</span>
+              <span className={"min-w-0 text-right font-medium break-words"}>{props.order.service?.name}</span>
             </div>
             {props.order.plan && (
-              <div className={"flex items-center justify-between"}>
-                <span className={"text-muted-foreground"}>Plan Name</span>
-                <span className={"font-medium"}>{props.order.plan?.name}</span>
+              <div className={"flex items-center justify-between gap-4"}>
+                <span className={"shrink-0 text-muted-foreground"}>Plan Name</span>
+                <span className={"min-w-0 text-right font-medium break-words"}>{props.order.plan?.name}</span>
               </div>
             )}
-            <div className={"flex items-center justify-between"}>
-              <span className={"text-muted-foreground"}>Duration</span>
-              <span className={"font-medium"}>Immediate</span>
+            <div className={"flex items-center justify-between gap-4"}>
+              <span className={"shrink-0 text-muted-foreground"}>Duration</span>
+              <span className={"min-w-0 text-right font-medium break-words"}>Immediate</span>
             </div>
-            <div className={"flex items-center justify-between"}>
-              <span className={"text-muted-foreground"}>Ordered On</span>
-              <span className={"font-medium"}>{formatDateTime(props.order.createdAt)}</span>
+            <div className={"flex items-center justify-between gap-4"}>
+              <span className={"shrink-0 text-muted-foreground"}>Ordered On</span>
+              <span className={"min-w-0 text-right font-medium break-words"}>
+                {formatDateTime(props.order.createdAt)}
+              </span>
             </div>
           </CardContent>
         </Card>
-        <Card className={"min-w-80"}>
+        <Card className={"lg:min-w-80"}>
           <CardHeader>
             <CardTitle>Buyer Information</CardTitle>
           </CardHeader>
           <CardContent className={"flex-1 space-y-2"}>
-            <div className={"flex items-center justify-between"}>
-              <span className={"text-muted-foreground"}>Name</span>
-              <span className={"font-medium"}>
+            <div className={"flex items-center justify-between gap-4"}>
+              <span className={"shrink-0 text-muted-foreground"}>Name</span>
+              <span className={"min-w-0 text-right font-medium break-words"}>
                 {props.order.user?.firstName} {props.order.user?.lastName}
               </span>
             </div>

@@ -130,7 +130,7 @@ function Page() {
         <Card>
           <CardHeader className={"border-b"}>
             {(post.type !== "general" || post.tags.length > 0) && (
-              <div className={"flex gap-2"}>
+              <div className={"flex flex-wrap gap-2"}>
                 {post.type === "problem" && <Badge>Problem Statement</Badge>}
                 {post.tags.map((tag) => (
                   <Badge key={tag} variant={"outline"}>
@@ -139,7 +139,9 @@ function Page() {
                 ))}
               </div>
             )}
-            <CardTitle className={"text-2xl"}>{post.title}</CardTitle>
+            <CardTitle className={"text-2xl"}>
+              <h1 className="text-balance break-words">{post.title}</h1>
+            </CardTitle>
             <CardDescription>{formatDateTime(post.createdAt)}</CardDescription>
           </CardHeader>
           <CardContent>
@@ -160,9 +162,8 @@ function Page() {
         <Card className={"gap-0 overflow-hidden p-0"}>
           <ImageWrapper className={"h-auto w-full"} src={post.imageUrl} alt={post.title} />
           <div className={"p-4"}>
-            <h2 className={"mb-4 text-lg font-medium"}>{post.title}</h2>
             <div className={"grid grid-cols-2 gap-2"}>
-              <Button variant={"outline"} size={"sm"} onClick={handleLike}>
+              <Button aria-pressed={isLiked} variant={"outline"} size={"sm"} onClick={handleLike}>
                 <HeartIcon className={cn(isLiked && "fill-red-400 text-red-400")} />
                 <span>{likeCount} Likes</span>
               </Button>
@@ -184,8 +185,6 @@ function Page() {
 
         {/* User Profile */}
         <UserProfile data={post.user} />
-
-        {/* TODO: Organization Profile */}
       </div>
     </div>
   );

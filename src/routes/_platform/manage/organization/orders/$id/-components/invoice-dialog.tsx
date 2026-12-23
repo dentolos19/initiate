@@ -146,24 +146,26 @@ export default function InvoiceDialog(props: {
                 render={({ field, formState }) => (
                   <FormItem>
                     <FormLabel>Currency</FormLabel>
-                    <FormControl>
-                      <Select
-                        value={field.value}
-                        disabled={formState.isSubmitting || !editable || mode === "update"}
-                        onValueChange={field.onChange}
-                      >
+
+                    <Select
+                      value={field.value}
+                      disabled={formState.isSubmitting || !editable || mode === "update"}
+                      onValueChange={field.onChange}
+                    >
+                      <FormControl>
                         <SelectTrigger disabled={formState.isSubmitting}>
                           <SelectValue placeholder={"Select currency…"} />
                         </SelectTrigger>
-                        <SelectContent>
-                          {currencies.map((currency) => (
-                            <SelectItem key={currency.value} value={currency.value}>
-                              {currency.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </FormControl>
+                      </FormControl>
+                      <SelectContent>
+                        {currencies.map((currency) => (
+                          <SelectItem key={currency.value} value={currency.value}>
+                            {currency.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+
                     <FormMessage />
                   </FormItem>
                 )}
@@ -204,25 +206,27 @@ export default function InvoiceDialog(props: {
               render={({ field, formState }) => (
                 <FormItem>
                   <FormLabel>Milestone (Optional)</FormLabel>
-                  <FormControl>
-                    <Select
-                      value={field.value}
-                      disabled={formState.isSubmitting || !editable}
-                      onValueChange={field.onChange}
-                    >
+
+                  <Select
+                    value={field.value}
+                    disabled={formState.isSubmitting || !editable}
+                    onValueChange={field.onChange}
+                  >
+                    <FormControl>
                       <SelectTrigger className={"w-full"}>
                         <SelectValue placeholder={"Select milestone…"} />
                       </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value={"none"}>No milestone</SelectItem>
-                        {milestones.map((milestone) => (
-                          <SelectItem key={milestone.id} value={milestone.id}>
-                            {milestone.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </FormControl>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value={"none"}>No milestone</SelectItem>
+                      {milestones.map((milestone) => (
+                        <SelectItem key={milestone.id} value={milestone.id}>
+                          {milestone.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
                   <FormMessage />
                 </FormItem>
               )}

@@ -10,12 +10,14 @@ import { Textarea } from "#/components/ui/textarea";
 import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/lib/backend/client";
 import { CommunityComment, CommunityPost } from "#/lib/backend/connectors/community";
+import { usePrompt } from "#/lib/providers/prompt";
 import { useSession } from "#/lib/providers/session";
 import CommentItems from "#/routes/_platform/community/$id/-components/comment-items";
 
 export default function CommentSection(props: { data: CommunityPost }) {
   const backend = useBackend();
   const { user } = useSession();
+  const { confirm } = usePrompt();
 
   const [loading, setLoading] = useState<boolean>(true);
   const [comment, setNewComment] = useState<string>("");
@@ -60,6 +62,8 @@ export default function CommentSection(props: { data: CommunityPost }) {
   }
 
   async function handleDeleteComment(commentId: string) {
+    if (!(await confirm("This cannot be undone.", "Delete Comment?", "Delete"))) return;
+
     try {
       await backend.community.deleteComment(commentId);
 
@@ -103,17 +107,27 @@ export default function CommentSection(props: { data: CommunityPost }) {
       <CardHeader className={"flex items-center gap-2"}>
         <Avatar>
           <ImageWrapper src={user?.imageUrl} avatar />
-          <AvatarFallback>X</AvatarFallback>
+          <AvatarFallback>{user?.firstName[0] ?? "?"}</AvatarFallback>
         </Avatar>
         <Textarea
           className={"min-h-8 flex-1 resize-none"}
-          placeholder={"Write a comment…"}
-          disabled={postingComment}
+          aria-label="Comment"
+          placeholder={user ? "Write a comment…" : "Sign in to write a comment."}
+          disabled={postingComment || !user}
           value={comment}
-          onKeyDown={(e) => e.key === "Enter" && handleComment()}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" || e.shiftKey) return;
+            e.preventDefault();
+            handleComment();
+          }}
           onChange={(e) => setNewComment(e.target.value)}
         />
-        <Button disabled={postingComment || !comment.trim()} onClick={handleComment}>
+        <Button
+          aria-label="Post Comment"
+          size="icon"
+          disabled={postingComment || !comment.trim()}
+          onClick={handleComment}
+        >
           <SendIcon />
         </Button>
       </CardHeader>

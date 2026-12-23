@@ -1,5 +1,5 @@
 import { BellIcon, MenuIcon, MessageCircleIcon, SearchIcon, ShoppingCartIcon } from "lucide-react";
-import { ComponentProps, useEffect, useState } from "react";
+import { ComponentProps, useState } from "react";
 
 import AppProfile from "#/components/app-profile";
 import { Button } from "#/components/ui/button";
@@ -13,11 +13,9 @@ import {
 } from "#/components/ui/navigation-menu";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "#/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
-import ImageWrapper from "#/components/ui/wrappers/image";
 import { useIsMobile } from "#/lib/hooks/use-mobile";
 import Link, { usePathname, useRouter, useSearchParams } from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
-import { useTheme } from "#/lib/providers/theme";
 import { cn } from "#/lib/utils";
 
 const items = [
@@ -43,11 +41,7 @@ export default function AppNavigation(props: ComponentProps<"nav">) {
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const { user } = useSession();
-  const { resolvedTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => setMounted(true), []);
 
   const isMobile = useIsMobile();
   const query = searchParams.get("query") as string;
@@ -66,7 +60,7 @@ export default function AppNavigation(props: ComponentProps<"nav">) {
         <div className={"flex flex-1 items-center justify-start md:hidden"}>
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger asChild>
-              <Button variant={"ghost"} size={"icon"} aria-label="Open navigation">
+              <Button variant={"ghost"} size={"icon"} aria-label="Open Navigation">
                 <MenuIcon className={"size-6"} />
               </Button>
             </SheetTrigger>
@@ -121,13 +115,10 @@ export default function AppNavigation(props: ComponentProps<"nav">) {
     return (
       <nav className={cn("flex h-16 items-center border-b bg-background/95 px-5 shadow-xs", props.className)}>
         {/* Left */}
-        <div className={"flex min-w-0 flex-1 items-center justify-start gap-5"}>
-          <Link href={"/"}>
-            <ImageWrapper
-              className={"size-10 object-contain"}
-              src={mounted && resolvedTheme === "dark" ? "/assets/logo-light.png" : "/assets/logo-dark.png"}
-              alt={"Logo"}
-            />
+        <div className={"flex shrink-0 items-center justify-start gap-2 lg:flex-1 lg:gap-5"}>
+          <Link aria-label="Initiate Home" className="shrink-0" href={"/"}>
+            <img className="size-10 object-contain dark:hidden" src="/assets/logo-dark.png" alt="" />
+            <img className="hidden size-10 object-contain dark:block" src="/assets/logo-light.png" alt="" />
           </Link>
           <NavigationMenu>
             <NavigationMenuList>
@@ -154,7 +145,7 @@ export default function AppNavigation(props: ComponentProps<"nav">) {
         </div>
 
         {/* Center */}
-        <div className={"relative mx-6 flex max-w-xl grow items-center"}>
+        <div className={"relative mx-3 flex max-w-xl min-w-0 grow items-center lg:mx-6"}>
           <Input
             className={"pl-10"}
             defaultValue={query}
@@ -168,7 +159,7 @@ export default function AppNavigation(props: ComponentProps<"nav">) {
         </div>
 
         {/* Right */}
-        <div className={"flex min-w-0 flex-1 items-center justify-end gap-3"}>
+        <div className={"flex shrink-0 items-center justify-end gap-3 lg:flex-1"}>
           {user && (
             <div className={"flex items-center gap-1"}>
               <Tooltip>

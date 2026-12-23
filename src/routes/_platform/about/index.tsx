@@ -51,7 +51,7 @@ function Page() {
   const { resolvedTheme } = useTheme();
 
   return (
-    <main className={"w-full space-y-16 overflow-x-hidden px-4 py-8 sm:space-y-24 sm:px-6 sm:py-12 lg:px-8"}>
+    <div className={"w-full space-y-16 overflow-x-hidden px-4 py-8 sm:space-y-24 sm:px-6 sm:py-12 lg:px-8"}>
       {/* Welcome to Initiate */}
       <section>
         <header className={"mb-10 text-center sm:mb-14"}>
@@ -173,6 +173,6 @@ function Page() {
           ))}
         </div>
       </section>
-    </main>
+    </div>
   );
 }

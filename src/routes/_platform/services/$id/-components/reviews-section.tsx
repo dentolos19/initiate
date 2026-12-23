@@ -6,12 +6,12 @@ import Loading from "#/components/loading";
 import { Avatar, AvatarFallback } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent } from "#/components/ui/card";
-import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover";
 import { Separator } from "#/components/ui/separator";
 import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/lib/backend/client";
 import { ServiceReview } from "#/lib/backend/schema";
 import Link, { useParams } from "#/lib/navigation";
+import { usePrompt } from "#/lib/providers/prompt";
 import { useSession } from "#/lib/providers/session";
 import { formatDateTime, notifyLoading } from "#/lib/utils";
 import ReviewDialog from "#/routes/_platform/services/$id/-components/review-dialog";
@@ -20,6 +20,7 @@ export default function ReviewsSection() {
   const backend = useBackend();
   const params = useParams();
   const { user } = useSession();
+  const { confirm } = usePrompt();
 
   const id = params.id as string;
 
@@ -44,7 +45,8 @@ export default function ReviewsSection() {
       });
   }
 
-  function deleteReview(reviewId: string) {
+  async function deleteReview(reviewId: string) {
+    if (!(await confirm("This cannot be undone.", "Delete Review?", "Delete"))) return;
     notifyLoading(
       "Deleting review…",
       backend.service
@@ -122,7 +124,7 @@ export default function ReviewsSection() {
               <div className={"flex gap-2"}>
                 <Avatar className={"size-12"}>
                   <ImageWrapper src={review.user.imageUrl} avatar />
-                  <AvatarFallback>X</AvatarFallback>
+                  <AvatarFallback>{review.user.firstName[0]}</AvatarFallback>
                 </Avatar>
                 <div className={"flex-1"}>
                   <Link className={"font-medium hover:underline"} href={`/users/${review.userId}`}>
@@ -145,20 +147,14 @@ export default function ReviewsSection() {
                     >
                       <EditIcon />
                     </Button>
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <Button aria-label="Delete Review" variant={"destructive"} size={"icon"}>
-                          <TrashIcon />
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className={"w-60"}>
-                        <div className={"font-medium"}>Are you sure?</div>
-                        <div className={"mb-2 text-sm text-muted-foreground"}>This action is permanent!</div>
-                        <Button variant={"destructive"} onClick={() => deleteReview(review.id)}>
-                          Delete
-                        </Button>
-                      </PopoverContent>
-                    </Popover>
+                    <Button
+                      aria-label="Delete Review"
+                      variant={"ghost"}
+                      size={"icon"}
+                      onClick={() => deleteReview(review.id)}
+                    >
+                      <TrashIcon />
+                    </Button>
                   </div>
                 )}
               </div>

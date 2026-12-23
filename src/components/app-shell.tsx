@@ -11,9 +11,13 @@ export default function AppShell(props: { children?: ReactNode }) {
       >
         Skip to Main Content
       </a>
-      <div id="main-content" className="h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain" tabIndex={-1}>
+      <main
+        id="main-content"
+        className="h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain focus:outline-none"
+        tabIndex={-1}
+      >
         {props.children}
-      </div>
+      </main>
       <AppNavigation className="fixed inset-x-0 top-0 z-50" />
     </div>
   );

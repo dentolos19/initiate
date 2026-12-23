@@ -73,7 +73,7 @@ function Page() {
   }, [backend.service]);
 
   return (
-    <main className="w-full space-y-10 px-4 py-6 sm:px-6 lg:space-y-14 lg:py-10">
+    <div className="w-full space-y-10 px-4 py-6 sm:px-6 lg:space-y-14 lg:py-10">
       {session.user && !session.user.location ? (
         <Link className="block" href="/onboarding">
           <Alert className="border-primary/20 bg-primary/5 transition-colors hover:bg-primary/8">
@@ -159,7 +159,7 @@ function Page() {
         services={latestServices}
         title="Latest releases"
       />
-    </main>
+    </div>
   );
 }
 

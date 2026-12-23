@@ -8,8 +8,7 @@ import { Input } from "#/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import useBackend from "#/lib/backend/client";
 import { ResourceGrant } from "#/lib/backend/schema";
-
-import GrantCard from "./grant-card";
+import GrantCard from "#/routes/_platform/resources/-components/grant-card";
 
 export default function GrantsTab() {
   const backend = useBackend();
@@ -86,6 +85,7 @@ export default function GrantsTab() {
         <div className="relative flex-1">
           <SearchIcon className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 transform text-muted-foreground" />
           <Input
+            aria-label="Search Grants"
             placeholder="Search grants by name, provider, location, description, or funding…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -96,7 +96,7 @@ export default function GrantsTab() {
         {/* Location Filter */}
         <div className="min-w-[200px]">
           <Select value={locationFilter} onValueChange={setLocationFilter}>
-            <SelectTrigger>
+            <SelectTrigger aria-label="Location">
               <SelectValue placeholder="All locations" />
             </SelectTrigger>
             <SelectContent>

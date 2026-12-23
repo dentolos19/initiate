@@ -103,7 +103,7 @@ function CommentThread({
       });
   };
 
-  const handleKeyPress = function handleEnterKeyPress(e: React.KeyboardEvent) {
+  const handleReplyKeyDown = function handleReplyEnterKey(e: React.KeyboardEvent) {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       handleReply();
@@ -147,7 +147,7 @@ function CommentThread({
           <ImageWrapper src={comment.user.imageUrl} alt={comment.user.firstName} avatar />
           <AvatarFallback className="text-xs">
             {comment.user.firstName[0]}
-            {comment.user.lastName[0]}
+            {comment.user.lastName?.[0]}
           </AvatarFallback>
         </Avatar>
         <div className="min-w-0 flex-1">
@@ -161,6 +161,7 @@ function CommentThread({
           {isEditing ? (
             <div className={"relative mb-2"}>
               <Textarea
+                aria-label="Edit Comment"
                 value={editContent}
                 onChange={(e) => setEditContent(e.target.value)}
                 onKeyDown={handleEditKeyPress}
@@ -170,10 +171,18 @@ function CommentThread({
                 autoFocus
               />
               <div className={"absolute top-1/2 right-1 flex -translate-y-1/2 items-center gap-1"}>
-                <Button size="sm" variant="ghost" onClick={cancelEdit} disabled={updating} className={"h-7 w-7 p-0"}>
+                <Button
+                  aria-label="Cancel"
+                  size="sm"
+                  variant="ghost"
+                  onClick={cancelEdit}
+                  disabled={updating}
+                  className={"h-7 w-7 p-0"}
+                >
                   <X className={"h-3 w-3"} />
                 </Button>
                 <Button
+                  aria-label="Save Changes"
                   size="sm"
                   onClick={handleUpdateComment}
                   disabled={updating || !editContent.trim() || editContent === localContent}
@@ -193,16 +202,18 @@ function CommentThread({
           )}
 
           <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={toggleReplyBox}
-              className={"h-6 px-2 text-xs text-muted-foreground hover:text-foreground"}
-              disabled={isEditing}
-            >
-              <MessageCircle className={"mr-1 h-3 w-3"} />
-              {showReplyBox ? "Cancel" : "Reply"}
-            </Button>
+            {currentUser && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={toggleReplyBox}
+                className={"px-2 text-xs text-muted-foreground hover:text-foreground"}
+                disabled={isEditing}
+              >
+                <MessageCircle className={"mr-1 h-3 w-3"} />
+                {showReplyBox ? "Cancel" : "Reply"}
+              </Button>
+            )}
 
             {isCurrentUserComment && (
               <>
@@ -210,7 +221,7 @@ function CommentThread({
                   variant="ghost"
                   size="sm"
                   onClick={startEdit}
-                  className={"h-6 px-2 text-xs text-muted-foreground hover:text-blue-500"}
+                  className={"px-2 text-xs text-muted-foreground hover:text-blue-500"}
                   disabled={isEditing}
                 >
                   <PencilIcon className={"mr-1 h-3 w-3"} />
@@ -221,7 +232,7 @@ function CommentThread({
                   variant="ghost"
                   size="sm"
                   onClick={() => onDeleteComment?.(comment.id)}
-                  className={"h-6 px-2 text-xs text-muted-foreground hover:text-destructive"}
+                  className={"px-2 text-xs text-muted-foreground hover:text-destructive"}
                   disabled={isEditing}
                 >
                   <Trash2Icon className={"mr-1 h-3 w-3"} />
@@ -235,14 +246,16 @@ function CommentThread({
             <div className={"mt-2 flex items-center gap-2"}>
               <div className={"relative flex-1"}>
                 <Textarea
+                  aria-label={`Reply to ${comment.user.firstName}`}
                   value={reply}
                   onChange={(e) => setReply(e.target.value)}
-                  onKeyPress={handleKeyPress}
+                  onKeyDown={handleReplyKeyDown}
                   placeholder={`Reply to ${comment.user.firstName}`}
                   className={"min-h-[40px] resize-none py-2 pr-10 text-sm"}
                   rows={1}
                 />
                 <Button
+                  aria-label="Post Reply"
                   size="sm"
                   className={"absolute top-1/2 right-1 h-7 w-7 -translate-y-1/2 p-0"}
                   onClick={handleReply}

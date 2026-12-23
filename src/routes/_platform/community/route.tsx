@@ -152,9 +152,9 @@ function NestedLayout(props: LayoutProps) {
           </SidebarMenu>
         </SidebarFooter>
       </Sidebar>
-      <div className={"flex flex-1 flex-col"}>
+      <div className={"flex min-w-0 flex-1 flex-col"}>
         <button className={"border-b bg-sidebar py-1 text-center md:hidden"} onClick={toggleSidebar}>
-          Toggle Sidebar
+          Show Menu
         </button>
         {props.children}
       </div>
