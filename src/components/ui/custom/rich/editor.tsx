@@ -26,7 +26,6 @@ import {
   BoldIcon,
   CodeIcon,
   CodeSquareIcon,
-  FrameIcon,
   Heading1Icon,
   Heading2Icon,
   Heading3Icon,
@@ -45,7 +44,6 @@ import { toast } from "sonner";
 
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader } from "#/components/ui/card";
-import { Iframe } from "#/components/ui/custom/rich/extensions";
 import { Toggle } from "#/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
 import useBackend from "#/lib/backend/client";
@@ -94,7 +92,6 @@ export function RichEditor(props: RichEditorProps) {
 
       // Media extensions
       Image,
-      Iframe,
       Youtube.configure({
         inline: false,
       }),
@@ -116,15 +113,6 @@ export function RichEditor(props: RichEditorProps) {
 
   if (!editor) {
     return null;
-  }
-
-  async function embedFrame() {
-    if (!editor) return;
-
-    const url = await prompt("Please enter the URL of the website you want to embed.");
-    if (!url) return;
-
-    editor.chain().focus().setIframe({ src: url }).run();
   }
 
   async function embedVideo() {
@@ -357,16 +345,6 @@ export function RichEditor(props: RichEditorProps) {
 
         {/* Right */}
         <div className={"flex shrink-0 gap-1"}>
-          {/* Embed Frame */}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button aria-label="Embed Frame" type={"button"} variant={"ghost"} size={"icon"} onClick={embedFrame}>
-                <FrameIcon />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Embed Frame</TooltipContent>
-          </Tooltip>
-
           {/* Embed Video */}
           <Tooltip>
             <TooltipTrigger asChild>
