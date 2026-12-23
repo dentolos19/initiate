@@ -1,60 +1,42 @@
-import { BotMessageSquareIcon, SendIcon, SquareArrowOutUpRightIcon } from "lucide-react";
+import { Maximize2Icon } from "lucide-react";
 import { ComponentProps } from "react";
 
-import AdvisorMessage from "#/components/advisor-message";
+import AdvisorChat from "#/components/advisor-chat";
 import { Button } from "#/components/ui/button";
-import { Input } from "#/components/ui/input";
 import { Popover, PopoverContent } from "#/components/ui/popover";
 import { useChatInternal } from "#/lib/hooks";
 import { useAdvisor } from "#/lib/providers/advisor";
 
-export default function AdvisorPopover(
-  props: ComponentProps<typeof Popover> & { data: ReturnType<typeof useChatInternal> },
-) {
+export default function AdvisorPopover({
+  children,
+  data,
+  ...props
+}: ComponentProps<typeof Popover> & { data: ReturnType<typeof useChatInternal> }) {
   const { showAdvisorDialog } = useAdvisor();
+
   return (
     <Popover {...props}>
-      {props.children}
-      <PopoverContent className={"mr-4 mb-2 flex max-h-[80vh] min-h-100 w-[95vw] flex-col p-0 sm:w-120"}>
-        {/* Header */}
-        <div className={"flex border-b bg-secondary p-4"}>
-          <div className={"flex flex-1 items-center gap-2"}>
-            <BotMessageSquareIcon className={"size-6"} />
-            <h2 className={"text-lg font-bold"}>Advisor</h2>
-          </div>
-          <div>
-            <Button aria-label="Open Advisor" variant={"outline"} size={"icon"} onClick={showAdvisorDialog}>
-              <SquareArrowOutUpRightIcon />
-            </Button>
-          </div>
-        </div>
-
-        {/* Messages */}
-        <div className={"flex flex-1 flex-col gap-4 overflow-y-auto bg-background p-4"}>
-          {props.data.messages.map((message) => (
-            <AdvisorMessage key={message.id} data={message} />
-          ))}
-        </div>
-
-        {/* Input */}
-        <form className={"flex gap-2 border-t bg-secondary p-4"} onSubmit={props.data.handleSubmit}>
-          <Input
-            type={"text"}
-            placeholder={"I need help with…"}
-            value={props.data.input}
-            disabled={props.data.status !== "ready"}
-            onChange={props.data.handleInputChange}
-          />
+      {children}
+      <PopoverContent
+        align={"end"}
+        aria-label={"Advisor"}
+        className={
+          "flex h-[min(32rem,var(--radix-popover-content-available-height))] w-[calc(100vw-2rem)] flex-col p-0 sm:w-104"
+        }
+      >
+        <div className={"flex items-center justify-between border-b py-2 pr-2 pl-4"}>
+          <h2 className={"font-semibold"}>Advisor</h2>
           <Button
-            aria-label="Send Message"
-            type={"submit"}
-            variant={"default"}
+            aria-label={"Open in a Larger Window"}
             size={"icon"}
-            disabled={props.data.status !== "ready"}
+            title={"Open in a Larger Window"}
+            variant={"ghost"}
+            onClick={showAdvisorDialog}
           >
-            <SendIcon />
+            <Maximize2Icon />
           </Button>
-        </form>
+        </div>
+        <AdvisorChat chat={data} />
       </PopoverContent>
     </Popover>
   );

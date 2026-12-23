@@ -51,7 +51,7 @@ export default function AdvisorProvider(props: LayoutProps) {
       {
         id: "initial",
         role: "assistant",
-        parts: [{ type: "text", text: "Hello! How can I assist you today?" }],
+        parts: [{ type: "text", text: "Tell me what your business needs, and I can look for services that fit." }],
       },
     ],
     onError: (error) => {
@@ -108,22 +108,21 @@ export default function AdvisorProvider(props: LayoutProps) {
 
   async function generateSummaryAndApply(callback?: (summary: string) => void) {
     if (chat.messages.length <= 1) {
-      toast.error("No conversation available to summarize.");
+      toast.error("Tell the Advisor about your problem first.");
       return;
     }
 
-    setSummaryCallback(() => callback);
-    setDialogOpen(true);
-
-    // auto-generate summary immediately if callback is provided
-    if (callback) {
-      const summary = await notifyLoading(
-        "Generating problem statement summary…",
-        backend.ai.generateProblemStatementSummary(chat.messages),
-      );
-      callback(summary);
+    if (!callback) {
+      setDialogOpen(true);
+      return;
+    }
+    try {
+      callback(await notifyLoading("Writing your draft…", backend.ai.generateProblemStatementSummary(chat.messages)));
       hideAdvisorDialog();
-      toast.success("Summary generated and applied successfully!");
+      toast.success("Draft added to your post.");
+    } catch (error) {
+      console.error("Failed to write the draft.", error);
+      toast.error("We couldn't write the draft. Try again.");
     }
   }
 
@@ -151,7 +150,7 @@ export default function AdvisorProvider(props: LayoutProps) {
             aria-label="Open Advisor"
             type="button"
             className={cn(
-              "fixed right-4 bottom-[calc(1rem+var(--concept-notice-height))] z-50 cursor-pointer rounded-lg border bg-secondary p-3 transition focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              "fixed right-4 bottom-[calc(1rem+var(--concept-notice-height))] z-50 cursor-pointer rounded-lg border bg-secondary p-3 transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
               buttonVisible || "hidden",
             )}
             onClick={() => setPopoverOpen(true)}

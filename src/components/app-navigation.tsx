@@ -1,204 +1,163 @@
-import { BellIcon, MenuIcon, MessageCircleIcon, SearchIcon, ShoppingCartIcon } from "lucide-react";
-import { ComponentProps, useState } from "react";
+import { BellIcon, MenuIcon, MessageCircleIcon, PackageIcon, SearchIcon } from "lucide-react";
+import { type ComponentProps, type FormEvent, useState } from "react";
 
 import AppProfile from "#/components/app-profile";
+import LogoTitle from "#/components/logo-title";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
-import {
-  NavigationMenu,
-  NavigationMenuItem,
-  NavigationMenuLink,
-  NavigationMenuList,
-  navigationMenuTriggerStyle,
-} from "#/components/ui/navigation-menu";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "#/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
-import { useIsMobile } from "#/lib/hooks/use-mobile";
 import Link, { usePathname, useRouter, useSearchParams } from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
 import { cn } from "#/lib/utils";
 
-const items = [
-  {
-    name: "Market",
-    url: "/market",
-    auth: false,
-  },
-  {
-    name: "Community",
-    url: "/community",
-    auth: false,
-  },
-  {
-    name: "Resources",
-    url: "/resources",
-    auth: false,
-  },
+const pages = [
+  { name: "Market", url: "/market" },
+  { name: "Community", url: "/community" },
+  { name: "Resources", url: "/resources" },
 ];
 
-export default function AppNavigation(props: ComponentProps<"nav">) {
+const shortcuts = [
+  { icon: MessageCircleIcon, name: "Messages", url: "/messages" },
+  { icon: PackageIcon, name: "Orders", url: "/manage/orders" },
+  { icon: BellIcon, name: "Notifications", url: "/manage/notifications" },
+];
+
+export default function AppNavigation({ className, ...props }: ComponentProps<"header">) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const pathname = usePathname();
-  const { user } = useSession();
+  const { loading, user } = useSession();
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const isMobile = useIsMobile();
-  const query = searchParams.get("query") as string;
+  const query = pathname.startsWith("/search") ? (searchParams.get("query") ?? "") : "";
 
-  function search(query: string) {
-    const newSearchParams = new URLSearchParams(searchParams);
-    newSearchParams.set("query", query);
-
-    router.push(`/search?${newSearchParams.toString()}`);
+  function handleSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const query = String(new FormData(event.currentTarget).get("query") ?? "").trim();
+    if (query) router.push(`/search?query=${encodeURIComponent(query)}`);
   }
 
-  if (isMobile) {
-    return (
-      <nav className={cn("flex h-16 items-center gap-3 border-b bg-background/95 px-4 shadow-xs", props.className)}>
-        {/* Left */}
-        <div className={"flex flex-1 items-center justify-start md:hidden"}>
-          <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-            <SheetTrigger asChild>
-              <Button variant={"ghost"} size={"icon"} aria-label="Open Navigation">
-                <MenuIcon className={"size-6"} />
+  function getCurrent(url: string) {
+    return pathname.startsWith(url) ? ("page" as const) : undefined;
+  }
+
+  return (
+    <header
+      className={cn("flex h-16 items-center gap-2 border-b bg-background px-3 shadow-xs md:gap-4 md:px-5", className)}
+      {...props}
+    >
+      {/* Phones */}
+      <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+        <SheetTrigger asChild>
+          <Button aria-label={"Open Navigation"} className={"md:hidden"} size={"icon"} variant={"ghost"}>
+            <MenuIcon className={"size-5"} />
+          </Button>
+        </SheetTrigger>
+        <SheetContent side={"left"}>
+          <SheetHeader>
+            <SheetTitle>
+              <LogoTitle className={"h-6 w-auto"} />
+            </SheetTitle>
+            <SheetDescription>Services, community, and resources.</SheetDescription>
+          </SheetHeader>
+          <nav aria-label={"Main"} className={"flex flex-col gap-1 px-3"}>
+            {[{ name: "Home", url: "/" }, ...pages, ...(user ? shortcuts : [])].map((item) => (
+              <Button
+                key={item.url}
+                asChild
+                className={"justify-start aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"}
+                variant={"ghost"}
+              >
+                <Link
+                  aria-current={item.url === "/" ? (pathname === "/" ? "page" : undefined) : getCurrent(item.url)}
+                  href={item.url}
+                  onClick={() => setMenuOpen(false)}
+                >
+                  {item.name}
+                </Link>
               </Button>
-            </SheetTrigger>
-            <SheetContent side={"left"}>
-              <SheetHeader>
-                <SheetTitle>Explore Initiate</SheetTitle>
-                <SheetDescription>Find services, community knowledge, and practical resources.</SheetDescription>
-              </SheetHeader>
-              <div>
-                <Button className={"w-full justify-start"} variant={pathname === "/" ? "secondary" : "ghost"} asChild>
-                  <Link href={"/"} onClick={() => setMenuOpen(false)}>
-                    Home
+            ))}
+          </nav>
+        </SheetContent>
+      </Sheet>
+
+      {/* Larger Screens */}
+      <div className={"flex shrink-0 items-center gap-2 max-md:hidden lg:flex-1 lg:gap-4"}>
+        <Link
+          aria-label={"Initiate Home"}
+          className={
+            "shrink-0 rounded-md focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+          }
+          href={"/"}
+        >
+          <img className={"size-10 object-contain dark:hidden"} src={"/assets/logo-dark.png"} alt={""} />
+          <img className={"hidden size-10 object-contain dark:block"} src={"/assets/logo-light.png"} alt={""} />
+        </Link>
+        <nav aria-label={"Main"} className={"flex gap-1"}>
+          {pages.map((item) => (
+            <Button
+              key={item.url}
+              asChild
+              className={"aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"}
+              variant={"ghost"}
+            >
+              <Link aria-current={getCurrent(item.url)} href={item.url}>
+                {item.name}
+              </Link>
+            </Button>
+          ))}
+        </nav>
+      </div>
+
+      <form
+        className={"relative min-w-0 flex-1 md:max-w-xl"}
+        aria-label={"Search Initiate"}
+        role={"search"}
+        onSubmit={handleSearch}
+      >
+        <SearchIcon
+          aria-hidden={"true"}
+          className={"pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"}
+        />
+        <Input
+          key={query}
+          aria-label={"Search Initiate"}
+          className={"pl-9 text-ellipsis"}
+          defaultValue={query}
+          enterKeyHint={"search"}
+          name={"query"}
+          placeholder={"Search services and people"}
+          type={"search"}
+        />
+      </form>
+
+      <div className={"flex shrink-0 items-center justify-end gap-1 md:min-w-40 lg:flex-1"}>
+        {user &&
+          shortcuts.map((item) => (
+            <Tooltip key={item.url}>
+              <TooltipTrigger asChild>
+                <Button
+                  asChild
+                  className={"aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground max-md:hidden"}
+                  size={"icon"}
+                  variant={"ghost"}
+                >
+                  <Link aria-current={getCurrent(item.url)} aria-label={item.name} href={item.url}>
+                    <item.icon />
                   </Link>
                 </Button>
-                {items.map((item) => (
-                  <Button
-                    key={item.url}
-                    className={"w-full justify-start"}
-                    variant={pathname.startsWith(item.url) ? "secondary" : "ghost"}
-                    asChild
-                  >
-                    <Link href={item.url} onClick={() => setMenuOpen(false)}>
-                      {item.name}
-                    </Link>
-                  </Button>
-                ))}
-              </div>
-            </SheetContent>
-          </Sheet>
-        </div>
-
-        {/* Center */}
-        <div className={"relative flex grow items-center"}>
-          <Input
-            className={"pl-10"}
-            defaultValue={query}
-            onKeyUp={(e) => e.key === "Enter" && search((e.target as HTMLInputElement).value)}
-            aria-label="Search Initiate"
-            placeholder={"Search Initiate"}
-          />
-          <div className={"absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"}>
-            <SearchIcon className={"size-5"} />
-          </div>
-        </div>
-
-        <div className={"flex flex-1 items-center justify-end"}>
-          <AppProfile />
-        </div>
-      </nav>
-    );
-  } else {
-    return (
-      <nav className={cn("flex h-16 items-center border-b bg-background/95 px-5 shadow-xs", props.className)}>
-        {/* Left */}
-        <div className={"flex shrink-0 items-center justify-start gap-2 lg:flex-1 lg:gap-5"}>
-          <Link aria-label="Initiate Home" className="shrink-0" href={"/"}>
-            <img className="size-10 object-contain dark:hidden" src="/assets/logo-dark.png" alt="" />
-            <img className="hidden size-10 object-contain dark:block" src="/assets/logo-light.png" alt="" />
-          </Link>
-          <NavigationMenu>
-            <NavigationMenuList>
-              {items.map((item) => {
-                if (item.auth && !user) return null;
-                return (
-                  <NavigationMenuItem key={item.url}>
-                    <NavigationMenuLink asChild>
-                      <Link
-                        href={item.url}
-                        className={cn(
-                          navigationMenuTriggerStyle(),
-                          pathname.startsWith(item.url) && "bg-accent text-accent-foreground",
-                        )}
-                      >
-                        {item.name}
-                      </Link>
-                    </NavigationMenuLink>
-                  </NavigationMenuItem>
-                );
-              })}
-            </NavigationMenuList>
-          </NavigationMenu>
-        </div>
-
-        {/* Center */}
-        <div className={"relative mx-3 flex max-w-xl min-w-0 grow items-center lg:mx-6"}>
-          <Input
-            className={"pl-10"}
-            defaultValue={query}
-            onKeyUp={(e) => e.key === "Enter" && search((e.target as HTMLInputElement).value)}
-            aria-label="Search Initiate"
-            placeholder={"Search services, people, and resources"}
-          />
-          <div className={"absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"}>
-            <SearchIcon className={"size-5"} />
-          </div>
-        </div>
-
-        {/* Right */}
-        <div className={"flex shrink-0 items-center justify-end gap-3 lg:flex-1"}>
-          {user && (
-            <div className={"flex items-center gap-1"}>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button variant={"ghost"} size={"icon"} asChild>
-                    <Link href={"/messages"} aria-label="Messages">
-                      <MessageCircleIcon />
-                    </Link>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>My Messages</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button variant={"ghost"} size={"icon"} asChild>
-                    <Link href={"/manage/orders"} aria-label="Orders">
-                      <ShoppingCartIcon />
-                    </Link>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>My Orders</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button variant={"ghost"} size={"icon"} asChild>
-                    <Link href={`/manage/notifications`} aria-label="Notifications">
-                      <BellIcon />
-                    </Link>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>My Notifications</TooltipContent>
-              </Tooltip>
-            </div>
-          )}
-
-          {/* Avatar */}
-          <AppProfile />
-        </div>
-      </nav>
-    );
-  }
+              </TooltipTrigger>
+              <TooltipContent>{item.name}</TooltipContent>
+            </Tooltip>
+          ))}
+        {!user && !loading && (
+          <Button asChild className={"max-[22rem]:hidden"} size={"sm"}>
+            <Link href={"/auth"}>Sign In</Link>
+          </Button>
+        )}
+        <AppProfile />
+      </div>
+    </header>
+  );
 }

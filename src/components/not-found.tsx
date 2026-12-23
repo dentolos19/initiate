@@ -5,7 +5,7 @@ import { Button } from "#/components/ui/button";
 
 export default function NotFound() {
   return (
-    <section className={"grid min-h-[60dvh] place-items-center bg-background p-6 text-center text-foreground"}>
+    <main className={"grid min-h-[60dvh] place-items-center bg-background p-6 text-center text-foreground"}>
       <meta name={"robots"} content={"noindex"} />
       <div className={"max-w-md"}>
         <LogoTitle className={"mx-auto h-10 w-auto"} />
@@ -20,6 +20,6 @@ export default function NotFound() {
           <Link to={"/"}>Home</Link>
         </Button>
       </div>
-    </section>
+    </main>
   );
 }

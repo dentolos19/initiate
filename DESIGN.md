@@ -51,6 +51,8 @@ The palette is neutral first. A clear cobalt blue provides the only routine acce
 - **Dark Muted Ink**: Supporting copy, metadata, placeholders, and inactive labels in the dark theme.
 - **Dark Rule**: Borders, input strokes, row separators, and section dividers in the dark theme.
 
+**The Readable Text Rule.** `text-primary` and `text-destructive` resolve to their own text tokens in [`src/styles.css`](src/styles.css), so links and errors meet WCAG AA in both themes. Use those classes for colored text, never the fill colors.
+
 **The One Accent Rule.** Blue should carry no more meaning than action, focus, and selection on operational pages. Do not introduce page-specific accent palettes.
 
 **The Semantic Color Rule.** Green, amber, and red may communicate state. They must not become large decorative fields or compete with the primary action.
@@ -86,9 +88,9 @@ Page content uses the full remaining width. `PageShell` provides the page bounda
 
 Use the 4-pixel spacing scale. Routine clusters use 8, 12, or 16 pixels. Page gutters and substantial component padding use 20 or 24 pixels. Use 32 pixels or more only for major public-page rhythm, empty states, or deliberate section breaks.
 
-Tables and dense lists should stretch across the page. Let wide tables scroll horizontally rather than compressing columns into unreadable widths. Use borders and sticky headers to preserve structure. Summary metrics may form responsive grids with shared dividers instead of separate floating cards.
+Tables and dense lists should stretch across the page. On phones, use the `stacked` table so each row becomes a labeled block. Let a table that people compare across columns scroll horizontally instead. Use borders and sticky headers to preserve structure. Summary metrics may form responsive grids with shared dividers instead of separate floating cards.
 
-At narrow widths, stack header content and actions. Preserve touch targets near 44 pixels where space permits. Move dense secondary navigation into sheets, menus, or horizontally scrollable tab rows instead of shrinking labels beyond readability.
+At narrow widths, stack header content and actions. Touch targets are 44 pixels on touch screens. The shared controls handle this with `pointer-coarse`, so do not set smaller heights on them. Move dense secondary navigation into sheets, menus, or horizontally scrollable tab rows instead of shrinking labels beyond readability.
 
 **The Edge-to-Edge Rule.** A page may have internal padding, but it must not sit inside a centered `max-width` container or an outer card.
 
@@ -124,10 +126,16 @@ Borders are one pixel and use the semantic rule color for the active theme. Avoi
 - **Page Header**: Uses a bottom border, compact title, optional description, and actions that stack on small screens.
 - **Page Content**: Uses responsive page padding and never adds a centered maximum width by default.
 - **Page Section**: Uses a bottom divider. Prefer it over a card when the content is part of the page itself.
+- **Metrics**: [`metrics.tsx`](src/components/ui/metrics.tsx) shows peer numbers in one divider grid. Show only numbers the data supports.
+- **Details**: [`details.tsx`](src/components/ui/details.tsx) lists labeled facts about one record, such as an order or invoice.
+- **Sign-In And Onboarding**: [`standalone-frame.tsx`](src/components/standalone-frame.tsx) frames the pages outside the application shell.
 
 ### Shared States
 
 - **Loading, Error, And Not Found**: The router falls back to [`loading.tsx`](src/components/loading.tsx), [`error.tsx`](src/components/error.tsx), and [`not-found.tsx`](src/components/not-found.tsx). They work without the app's providers, since the root route can fail before those mount.
+- **Requests**: Load page data with [`useRequest`](src/lib/hooks/use-request.ts). It returns `loading`, `failed`, and `reload`, so every page can show a skeleton, a plain error, and a way to try again.
+- **Empty And Failed**: Use [`empty.tsx`](src/components/ui/empty.tsx) with one title, one sentence, and the next action.
+- **Amounts**: Format money with `formatAmount`, and totals with `sumByCurrency` and `formatSums`. Never add two currencies together.
 - **Confirmations**: Ask through `confirm` from [`usePrompt`](src/lib/providers/prompt.tsx) before a destructive action, and name the action on its button. Never use `window.confirm`.
 
 ### Buttons
@@ -155,11 +163,14 @@ Borders are one pixel and use the semantic rule color for the active theme. Avoi
 - **Invalid**: Use the destructive border and ring treatment. Pair color with a clear text message.
 - **Disabled**: Reduce opacity and remove pointer interaction. Preserve readable labels.
 - **Groups**: Keep related fields in a simple grid or divided section. Do not wrap each field in its own card.
+- **Editors**: Group long forms with `FormSection` and end them with `FormActions` from [`form-section.tsx`](src/components/ui/form-section.tsx). The actions stay in view above the concept notice.
+- **Pictures**: Use [`image-field.tsx`](src/components/ui/custom/image-field.tsx), which checks the type and size before an upload.
 
 ### Badges And Status
 
 - **Style**: Use compact, medium-radius labels with 2 pixels of vertical padding and 8 pixels of horizontal padding.
 - **State**: Use filled blue for selected or primary status, a neutral fill for supporting status, an outline for quiet metadata, and red for destructive or failed status.
+- **Records**: Use [`status-badge.tsx`](src/components/ui/status-badge.tsx) for orders, invoices, milestones, and proposals. It pairs a colored dot with the word, so color is never the only signal.
 - **Copy**: Keep labels short and literal. Do not use badges for full sentences.
 
 ### Tables And Lists
@@ -167,14 +178,17 @@ Borders are one pixel and use the semantic rule color for the active theme. Avoi
 - **Structure**: Stretch across the available width and separate rows with one-pixel rules.
 - **Header**: Use a stable canvas background. Make it sticky when the table scrolls vertically.
 - **Rows**: Use a subtle muted hover fill. Keep actions aligned in the final column.
+- **Missing Pictures**: Show the initials of the name on the selection wash. Do not show a broken or placeholder image.
+- **Loading And Messages**: Use `TableSkeleton` and `TableMessage` inside the table body.
 - **Empty And Error States**: Occupy the same full-width region as the data. State what happened and provide the next available action.
 
 ### Navigation
 
 - **Top Navigation**: Use a 64-pixel fixed bar with a bottom border, a very small structural shadow, and a centered search field on desktop.
 - **Sidebar**: Use the theme canvas or muted surface. Group links with small labels and use a soft blue fill for the active item.
+- **Tabs**: Use the `line` variant for the sections and filters of a page, and the default variant for a small switch inside one. Put what a tab changes inside `TabsContent`.
 - **Icon Actions**: Provide an accessible name and a tooltip when the meaning is not visible in text.
-- **Mobile**: Replace the desktop link row and sidebar with sheets. Keep search and the profile action visible.
+- **Mobile**: Replace the desktop link row and sidebar with sheets. [`section-menu.tsx`](src/components/section-menu.tsx) names the current section and opens its sheet. Keep search and the profile action visible.
 
 ### Dialogs And Menus
 

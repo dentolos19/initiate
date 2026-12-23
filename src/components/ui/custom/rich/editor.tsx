@@ -53,6 +53,8 @@ import { cn } from "#/lib/utils";
 interface RichEditorProps {
   className?: string;
   disabled?: boolean;
+  /** Names the editor for screen readers. */
+  label?: string;
   placeholder?: string;
   value?: string;
   onValueChange?: (value: string) => void;
@@ -97,6 +99,9 @@ export function RichEditor(props: RichEditorProps) {
       }),
     ],
     content: props.value,
+    editorProps: {
+      attributes: { "aria-label": props.label ?? "Description", "aria-multiline": "true", role: "textbox" },
+    },
     onUpdate: ({ editor }) => {
       const html = editor.getHTML();
       props.onValueChange?.(html);
@@ -118,12 +123,12 @@ export function RichEditor(props: RichEditorProps) {
   async function embedVideo() {
     if (!editor) return;
 
-    const url = await prompt("Please enter the URL of the video you want to embed. We only support YouTube for now.");
+    const url = await prompt("Paste the address of a YouTube video.");
     if (!url) return;
 
     const regex = /^(https?:\/\/)?(www\.)?(youtube\.com\/(watch\?v=|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/;
     if (!regex.test(url)) {
-      toast.error("Please enter a valid YouTube URL.");
+      toast.error("That isn't a YouTube video address.");
       return;
     }
 
@@ -135,7 +140,7 @@ export function RichEditor(props: RichEditorProps) {
 
     for (const file of files) {
       if (!file.type.startsWith("image/")) {
-        toast.error("Unsupported file type: " + file.name);
+        toast.error(`${file.name} is not an image.`);
         continue;
       }
 
@@ -152,7 +157,11 @@ export function RichEditor(props: RichEditorProps) {
   }
 
   return (
-    <Card className={"min-w-0 gap-0 overflow-hidden p-0"}>
+    <Card
+      className={
+        "min-w-0 gap-0 overflow-hidden p-0 transition-[border-color,box-shadow] has-[.ProseMirror-focused]:border-ring has-[.ProseMirror-focused]:ring-[3px] has-[.ProseMirror-focused]:ring-ring/50"
+      }
+    >
       <CardHeader className={"flex justify-between gap-1 overflow-x-auto border-b bg-muted !p-2"}>
         {/* Left */}
         <div className={"flex shrink-0 gap-1"}>

@@ -1,10 +1,12 @@
 import * as React from "react";
 
+import { Skeleton } from "#/components/ui/skeleton";
 import { cn } from "#/lib/utils";
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+/** `stacked` turns each row into a block on phones. Give every cell but the first and the actions a `data-label`. */
+function Table({ className, stacked, ...props }: React.ComponentProps<"table"> & { stacked?: boolean }) {
   return (
-    <div data-slot="table-container" className="relative w-full overflow-x-auto">
+    <div data-slot="table-container" data-stacked={stacked || undefined} className="relative w-full overflow-x-auto">
       <table data-slot="table" className={cn("w-full caption-bottom text-sm", className)} {...props} />
     </div>
   );
@@ -43,7 +45,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+        "h-10 px-3 text-left align-middle text-xs font-medium whitespace-nowrap text-muted-foreground first:pl-4 last:pr-4 sm:first:pl-6 sm:last:pr-6 [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
         className,
       )}
       {...props}
@@ -56,7 +58,7 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
     <td
       data-slot="table-cell"
       className={cn(
-        "p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+        "px-3 py-3 align-middle whitespace-nowrap first:pl-4 last:pr-4 sm:first:pl-6 sm:last:pr-6 [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
         className,
       )}
       {...props}
@@ -70,4 +72,39 @@ function TableCaption({ className, ...props }: React.ComponentProps<"caption">) 
   );
 }
 
-export { Table, TableHeader, TableBody, TableFooter, TableHead, TableRow, TableCell, TableCaption };
+/** Fills a table while its rows load, so the page below does not jump. */
+function TableSkeleton({ columns, rows = 4 }: { columns: number; rows?: number }) {
+  return Array.from({ length: rows }, (_, row) => (
+    <TableRow key={row} aria-hidden={"true"} className={"hover:bg-transparent"}>
+      {Array.from({ length: columns }, (_, column) => (
+        <TableCell key={column}>
+          <Skeleton className={cn("h-4", column === 0 ? "w-40" : "w-20")} />
+        </TableCell>
+      ))}
+    </TableRow>
+  ));
+}
+
+/** Holds an `Empty` where the rows would be. */
+function TableMessage({ children, columns }: { children: React.ReactNode; columns: number }) {
+  return (
+    <TableRow className={"hover:bg-transparent"}>
+      <TableCell className={"p-0"} colSpan={columns}>
+        {children}
+      </TableCell>
+    </TableRow>
+  );
+}
+
+export {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableMessage,
+  TableRow,
+  TableSkeleton,
+};

@@ -3,6 +3,7 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useState 
 import { authClient } from "#/lib/auth/auth";
 import useBackend from "#/lib/backend/client";
 import { Organization, User } from "#/lib/backend/schema";
+import { useRouter } from "#/lib/navigation";
 
 const SessionContext = createContext<{
   loading: boolean;
@@ -26,20 +27,32 @@ export function useSession() {
   return useContext(SessionContext);
 }
 
+/** Returns a check for actions that need an account. It sends guests to sign in, then back to this page. */
+export function useRequireUser() {
+  const { user } = useSession();
+  const router = useRouter();
+
+  return () => {
+    if (user) return true;
+    const { hash, pathname, search } = window.location;
+    router.push(`/auth?redirect=${encodeURIComponent(`${pathname}${search}${hash}`)}`);
+    return false;
+  };
+}
+
 export default function SessionProvider(props: { children?: ReactNode }) {
   const backend = useBackend();
 
   const { data: authSession, isPending: sessionPending } = authClient.useSession();
-  const { data: activeOrganization, isPending: organizationPending } = authClient.useActiveOrganization();
 
-  const activeOrganizationId = activeOrganization?.id;
+  const activeOrganizationId = authSession?.session.activeOrganizationId;
   const userId = authSession?.user.id;
 
   const [loadedKey, setLoadedKey] = useState<string>();
   const [user, setUser] = useState<User | null>(null);
   const [organization, setOrganization] = useState<Organization | null>(null);
   const sessionKey = `${userId ?? ""}:${activeOrganizationId ?? ""}`;
-  const loading = sessionPending || organizationPending || loadedKey !== sessionKey;
+  const loading = sessionPending || loadedKey !== sessionKey;
 
   const loadUser = useCallback(async () => {
     if (!userId) return null;
@@ -70,7 +83,7 @@ export default function SessionProvider(props: { children?: ReactNode }) {
   }
 
   useEffect(() => {
-    if (sessionPending || organizationPending) return;
+    if (sessionPending) return;
     let active = true;
 
     void Promise.allSettled([loadUser(), loadOrganization()]).then(([userResult, organizationResult]) => {
@@ -90,7 +103,7 @@ export default function SessionProvider(props: { children?: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [loadOrganization, loadUser, organizationPending, sessionKey, sessionPending]);
+  }, [loadOrganization, loadUser, sessionKey, sessionPending]);
 
   return (
     <SessionContext.Provider

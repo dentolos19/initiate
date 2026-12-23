@@ -3,7 +3,7 @@ import * as React from "react";
 import { cn } from "#/lib/utils";
 
 function PageShell({ className, ...props }: React.ComponentProps<"div">) {
-  return <div className={cn("w-full min-w-0", className)} {...props} />;
+  return <div className={cn("advisor-clearance w-full min-w-0", className)} {...props} />;
 }
 
 function PageHeader({ className, ...props }: React.ComponentProps<"header">) {

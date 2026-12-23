@@ -1,12 +1,11 @@
 import {
   BellIcon,
-  BuildingIcon,
   LogInIcon,
   LogOutIcon,
   MessageCircleIcon,
   MoonIcon,
+  PackageIcon,
   SettingsIcon,
-  ShoppingCartIcon,
   SunIcon,
   UserIcon,
   UsersIcon,
@@ -21,6 +20,8 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
@@ -30,8 +31,6 @@ import { Organization } from "#/lib/backend/schema";
 import Link from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
 import { useTheme } from "#/lib/providers/theme";
-import userTypes from "#/lib/store/user-types";
-import { cn, getLabel } from "#/lib/utils";
 
 export default function AppProfile() {
   const { resolvedTheme, setTheme } = useTheme();
@@ -41,10 +40,6 @@ export default function AppProfile() {
   const [organizations, setOrganizations] = useState<Organization[]>([]);
 
   const initial = user ? user.firstName[0] : <UserIcon className="size-4" />;
-
-  function handleSwitchOrganization(id: string) {
-    switchOrganization(id);
-  }
 
   useEffect(() => {
     if (!user) return;
@@ -63,23 +58,23 @@ export default function AppProfile() {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label="Account Menu"
-        className="grid size-10 place-items-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="grid size-10 place-items-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:size-11"
       >
         <Avatar>
           <ImageWrapper src={user?.imageUrl} avatar />
           <AvatarFallback>{initial}</AvatarFallback>
         </Avatar>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className={"mt-4 w-60"} side={"left"} sideOffset={8}>
+      <DropdownMenuContent className={"w-60"} align={"end"} sideOffset={8}>
         <DropdownMenuLabel className={"p-0"}>
           <div className={"flex items-center gap-2 p-2 text-sm"}>
             <Avatar className={"size-8"}>
               <ImageWrapper src={user?.imageUrl ?? undefined} alt="" avatar />
               <AvatarFallback>{initial}</AvatarFallback>
             </Avatar>
-            <div className={"grid flex-1"}>
-              <div>{user ? user.fullName : "Guest"}</div>
-              {user && <div className={"text-xs text-muted-foreground"}>{getLabel(userTypes, user.type)}</div>}
+            <div className={"grid min-w-0 flex-1"}>
+              <div className={"truncate"}>{user ? user.fullName : "Guest"}</div>
+              {user?.email && <div className={"truncate text-xs text-muted-foreground"}>{user.email}</div>}
             </div>
           </div>
         </DropdownMenuLabel>
@@ -90,33 +85,14 @@ export default function AppProfile() {
             <DropdownMenuGroup>
               {organizations.length > 0 && (
                 <>
-                  {organization && (
-                    <>
-                      <DropdownMenuLabel className={"p-0"}>
-                        <div className={"flex items-center gap-2 p-2 text-sm"}>
-                          <Avatar className={"size-8"}>
-                            <ImageWrapper src={organization.imageUrl} avatar />
-                            <AvatarFallback>{organization.name[0]}</AvatarFallback>
-                          </Avatar>
-                          <div className={"grid flex-1"}>
-                            <div>{organization.name}</div>
-                            <div className={"text-xs text-muted-foreground"}>Current Organization</div>
-                          </div>
-                        </div>
-                      </DropdownMenuLabel>
-                      <DropdownMenuSeparator />
-                    </>
-                  )}
-                  {organizations.map((org) => (
-                    <DropdownMenuItem
-                      key={org.id}
-                      className={cn(organization?.id === org.id && "bg-primary text-primary-foreground")}
-                      onClick={() => handleSwitchOrganization(org.id)}
-                    >
-                      <BuildingIcon />
-                      <span>{org.name}</span>
-                    </DropdownMenuItem>
-                  ))}
+                  <DropdownMenuLabel className={"text-xs text-muted-foreground"}>Organization</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup value={organization?.id} onValueChange={switchOrganization}>
+                    {organizations.map((item) => (
+                      <DropdownMenuRadioItem key={item.id} value={item.id}>
+                        <span className={"truncate"}>{item.name}</span>
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
                   <DropdownMenuSeparator />
                 </>
               )}
@@ -134,7 +110,7 @@ export default function AppProfile() {
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <Link href={"/manage/orders"}>
-                  <ShoppingCartIcon />
+                  <PackageIcon />
                   <span>My Orders</span>
                 </Link>
               </DropdownMenuItem>

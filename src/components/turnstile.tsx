@@ -31,10 +31,20 @@ function loadTurnstile() {
 }
 
 /** Renders a Cloudflare Turnstile widget and reports its token, or `undefined` once the token expires or fails. */
-export function Turnstile({ onToken, siteKey }: { onToken: (token?: string) => void; siteKey: string }) {
+export function Turnstile({
+  onError,
+  onToken,
+  siteKey,
+}: {
+  onError?: () => void;
+  onToken: (token?: string) => void;
+  siteKey: string;
+}) {
   const container = useRef<HTMLDivElement>(null);
   const report = useRef(onToken);
+  const fail = useRef(onError);
   report.current = onToken;
+  fail.current = onError;
 
   useEffect(() => {
     let widgetId: string | undefined;
@@ -45,12 +55,18 @@ export function Turnstile({ onToken, siteKey }: { onToken: (token?: string) => v
         if (!active || !container.current) return;
         widgetId = turnstile.render(container.current, {
           callback: (token: string) => report.current(token),
-          "error-callback": () => report.current(undefined),
+          "error-callback": () => {
+            report.current(undefined);
+            fail.current?.();
+          },
           "expired-callback": () => report.current(undefined),
           sitekey: siteKey,
         });
       })
-      .catch((error) => console.error("Failed to load the captcha.", error));
+      .catch((error) => {
+        console.error("Failed to load the captcha.", error);
+        if (active) fail.current?.();
+      });
 
     return () => {
       active = false;

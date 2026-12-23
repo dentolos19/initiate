@@ -4,63 +4,64 @@ import Markdown from "react-markdown";
 import ImageWrapper from "#/components/ui/wrappers/image";
 import { Service, serviceSchema } from "#/lib/backend/schema";
 import Link from "#/lib/navigation";
-import { cn } from "#/lib/utils";
 
-function SearchServicesWidget(props: { data: Service[] }) {
+function ServiceResults({ services }: { services: Service[] }) {
   return (
-    <div className={"flex flex-col gap-2"}>
-      {props.data.map((service) => (
-        <Link
-          key={service.id}
-          className={"flex overflow-hidden rounded-lg border bg-card shadow-lg hover:bg-card/80"}
-          href={`/services/${service.id}`}
-        >
-          <ImageWrapper className={"size-16"} src={service.imageUrl} />
-          <div className={"p-2"}>
-            <h3 className={"line-clamp-1 text-lg font-bold"}>{service.name}</h3>
-            <p className={"line-clamp-1 text-sm text-muted-foreground"}>{service.tagline || "No tagline available."}</p>
-          </div>
-        </Link>
+    <ul className={"divide-y rounded-lg border"}>
+      {services.map((service) => (
+        <li key={service.id}>
+          <Link
+            className={
+              "flex items-center gap-3 p-3 outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+            }
+            href={`/services/${service.id}`}
+          >
+            <ImageWrapper className={"size-10 shrink-0 rounded-md"} src={service.imageUrl} alt={service.name} />
+            <span className={"min-w-0"}>
+              <span className={"block truncate text-sm font-medium"}>{service.name}</span>
+              {service.tagline && (
+                <span className={"block truncate text-sm text-muted-foreground"}>{service.tagline}</span>
+              )}
+            </span>
+          </Link>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
-export default function AdvisorMessage(props: { data: Message }) {
+export default function AdvisorMessage({ data }: { data: Message }) {
+  const text = data.parts
+    .filter((part) => part.type === "text")
+    .map((part) => part.text)
+    .join("");
+
+  if (data.role === "user") {
+    return (
+      <p
+        className={
+          "ml-auto w-fit max-w-[85%] rounded-lg bg-primary px-3 py-2 text-sm leading-6 wrap-anywhere whitespace-pre-wrap text-primary-foreground"
+        }
+      >
+        {text}
+      </p>
+    );
+  }
+
   return (
-    <div className={"flex flex-col"}>
-      <div className={cn("w-max max-w-[80%]", props.data.role === "user" && "self-end")}>
-        <div
-          className={cn(
-            "prose prose-sm rounded-lg bg-secondary p-2 shadow-lg dark:prose-invert",
-            props.data.role === "user" && "bg-primary text-primary-foreground",
-          )}
-        >
-          <Markdown>
-            {props.data.parts
-              .filter((part) => part.type === "text")
-              .map((part) => part.text)
-              .join("")}
-          </Markdown>
+    <div className={"flex max-w-prose min-w-0 flex-col gap-3"}>
+      {text && (
+        <div className={"prose prose-sm max-w-none wrap-anywhere dark:prose-invert"}>
+          <Markdown>{text}</Markdown>
         </div>
-        {props.data.parts && (
-          <div className={"mt-2"}>
-            {props.data.parts.map((part) => {
-              if (!isToolUIPart(part)) return null;
-
-              const toolName = getToolName(part);
-              const { toolCallId, state } = part;
-
-              if (state !== "output-available") return null;
-
-              if (toolName === "searchServices") {
-                const services = serviceSchema.array().parse(part.output);
-                return <SearchServicesWidget key={toolCallId} data={services} />;
-              }
-            })}
-          </div>
-        )}
-      </div>
+      )}
+      {data.parts.map((part) => {
+        if (!isToolUIPart(part) || part.state !== "output-available") return null;
+        if (getToolName(part) !== "searchServices") return null;
+        const services = serviceSchema.array().safeParse(part.output);
+        if (!services.success || !services.data.length) return null;
+        return <ServiceResults key={part.toolCallId} services={services.data} />;
+      })}
     </div>
   );
 }

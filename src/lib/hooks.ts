@@ -47,7 +47,13 @@ export function useStateUrl(key: string, initial: string) {
     const params = new URLSearchParams(window.location.search);
     params.set(key, value);
     if (value === initial) params.delete(key);
-    window.history.replaceState({}, "", `?${params.toString()}`);
+    const search = params.size > 0 ? `?${params}` : "";
+    if (search === window.location.search) return;
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${window.location.pathname}${search}${window.location.hash}`,
+    );
   }, [key, value, initial]);
 
   useEffect(() => {

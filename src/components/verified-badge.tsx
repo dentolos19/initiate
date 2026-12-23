@@ -1,24 +1,18 @@
-import { TriangleIcon } from "lucide-react";
+import { BadgeCheckIcon } from "lucide-react";
 import { ComponentProps } from "react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
 import { cn } from "#/lib/utils";
 
-export default function VerifiedBadge(props: ComponentProps<"div">) {
+export default function VerifiedBadge(props: ComponentProps<"span">) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <div className={cn("grid size-6 place-content-center rounded-sm bg-primary", props.className)}>
-          <TriangleIcon className={"size-3"} />
-        </div>
+        <span role={"img"} aria-label={"Verified seller"} className={cn("inline-block text-primary", props.className)}>
+          <BadgeCheckIcon className={"size-5"} aria-hidden={"true"} />
+        </span>
       </TooltipTrigger>
-      <TooltipContent>
-        <div className={"flex items-center gap-2"}>
-          <TriangleIcon className={"size-4"} />
-          <span className={"text-sm font-semibold"}>Verified</span>
-        </div>
-        <p className={"text-xs"}>The seller has been verified by our team.</p>
-      </TooltipContent>
+      <TooltipContent>Our team checked this seller.</TooltipContent>
     </Tooltip>
   );
 }
