@@ -6,6 +6,7 @@ import { serviceReview } from "#/lib/database/schema.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
 import { database } from "#/lib/server/integrations/database.js";
 import { reviewSchema } from "#/lib/server/lib/schema.js";
+import { checkMembership } from "#/lib/server/lib/utils.js";
 
 const serviceReviews = new Hono();
 
@@ -33,11 +34,16 @@ serviceReviews.post("/:serviceId/reviews", async (c) => {
     },
     columns: {
       id: true,
+      organizationId: true,
     },
   });
 
   if (!service) {
     return c.json({ message: "Service not found." }, 404);
+  }
+
+  if (await checkMembership(auth.userId, service.organizationId)) {
+    return c.json({ message: "You cannot review your own service." }, 403);
   }
 
   // Check if the user has ordered this service
@@ -53,6 +59,14 @@ serviceReviews.post("/:serviceId/reviews", async (c) => {
 
   if (!order) {
     return c.json({ message: "You can only review services you have ordered." }, 403);
+  }
+
+  const existingReview = await database.query.serviceReview.findFirst({
+    where: { serviceId, userId: auth.userId },
+    columns: { id: true },
+  });
+  if (existingReview) {
+    return c.json({ message: "You already reviewed this service. Edit your review instead." }, 409);
   }
 
   const [createdReview] = await database

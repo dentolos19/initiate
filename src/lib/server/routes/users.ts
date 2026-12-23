@@ -15,6 +15,7 @@ import { getAuth } from "#/lib/server/integrations/auth.js";
 import { database, insertEmbedding } from "#/lib/server/integrations/database.js";
 import { indexEmbeddings } from "#/lib/server/lib/embeddings.js";
 import { getPagination, searchUsers } from "#/lib/server/lib/utils.js";
+import { createLimitMiddleware } from "#/lib/server/middlewares.js";
 
 const users = new Hono();
 
@@ -89,7 +90,7 @@ users.get("/:id", async (c) => {
 });
 
 // Update user
-users.put("/:id", async (c) => {
+users.put("/:id", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   const auth = getAuth(c);
   if (!auth.userId) {
     return c.json({ message: "Sign in to update your profile." }, 401);

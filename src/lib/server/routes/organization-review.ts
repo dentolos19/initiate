@@ -6,6 +6,7 @@ import { organizationReview } from "#/lib/database/schema.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
 import { database } from "#/lib/server/integrations/database.js";
 import { reviewSchema } from "#/lib/server/lib/schema.js";
+import { checkMembership } from "#/lib/server/lib/utils.js";
 
 const organizationReviews = new Hono();
 
@@ -32,6 +33,18 @@ organizationReviews.post("/:organizationId/reviews", async (c) => {
 
   if (!organization) {
     return c.json({ message: "Organization not found." }, 404);
+  }
+
+  if (await checkMembership(auth.userId, organizationId)) {
+    return c.json({ message: "You cannot review your own organization." }, 403);
+  }
+
+  const existingReview = await database.query.organizationReview.findFirst({
+    where: { organizationId, userId: auth.userId },
+    columns: { id: true },
+  });
+  if (existingReview) {
+    return c.json({ message: "You already reviewed this organization. Edit your review instead." }, 409);
   }
 
   const [createdReview] = await database

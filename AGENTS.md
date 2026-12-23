@@ -26,6 +26,7 @@ TanStack Start with React 19 and Hono on Cloudflare Workers (D1, R2, Vectorize, 
 - Never pass the deployment's `CLOUDFLARE_API_TOKEN` to the Worker. The app calls Cloudflare APIs, such as RealtimeKit, with its own `CLOUDFLARE_APP_TOKEN`, and a new call adds only the permission it needs to that token. See [0003](docs/decisions/0003-app-cloudflare-token.md).
 - Sign-in and sign-up check a Turnstile token and every credential request counts against a per-IP rate limit. See [0006](docs/decisions/0006-protect-production-and-harden-auth.md).
 - Guard every API route in `src/lib/server/routes/` with the caller's session and membership, return only public user columns with `publicUser`, and put `createLimitMiddleware` on any route that calls a model, creates an embedding, or stores a file. See [API Limits](docs/guides/deployment.md#api-limits).
+- Pass the room ID when uploading a file for a conversation, or anyone with its link can open it. See [ADR 0010](docs/decisions/0010-limit-conversation-files.md).
 - Do not export components from route files. The router cannot split them, and anything they share is loaded twice.
 - Generate migrations into `migrations/` with `bun x drizzle-kit generate`, and never edit or rename one that has been deployed.
 - Render stored HTML only through `sanitizeHtml` from [`src/lib/sanitize.ts`](src/lib/sanitize.ts). See [0004](docs/decisions/0004-sanitize-rich-text.md).

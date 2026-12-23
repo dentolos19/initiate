@@ -13,6 +13,7 @@ import { getAuth } from "#/lib/server/integrations/auth.js";
 import { database, insertEmbedding } from "#/lib/server/integrations/database.js";
 import { indexEmbeddings } from "#/lib/server/lib/embeddings.js";
 import { checkMembership, getOrganizationId, getPagination, searchOrganizations } from "#/lib/server/lib/utils.js";
+import { createLimitMiddleware } from "#/lib/server/middlewares.js";
 
 const organizations = new Hono();
 
@@ -85,7 +86,7 @@ organizations.get("/popular", async (c) => {
 });
 
 // Update organization
-organizations.put("/:id", async (c) => {
+organizations.put("/:id", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   const auth = getAuth(c);
 
   if (!auth?.userId) {

@@ -15,7 +15,7 @@ function toUrl(id: string, name?: string) {
 
 export function createBucketClient(context: AppContext) {
   return {
-    uploadFile: async (file: File) => {
+    uploadFile: async (file: File, roomId?: string) => {
       const { database } = context.var.integrations;
 
       const fileName = file.name;
@@ -32,6 +32,7 @@ export function createBucketClient(context: AppContext) {
           hash: fileHash,
           name: fileName,
           type: fileType,
+          ...(roomId && { room: roomId }),
         },
         httpMetadata: { contentType: fileType },
         sha256: checksum,

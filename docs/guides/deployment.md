@@ -59,14 +59,14 @@ On `production`, the D1 database, R2 bucket, Vectorize index, both queues, and t
 
 ## API Limits
 
-Three more bindings limit paid or heavy API routes per minute, per user, or per client IP for guests. `createLimitMiddleware` in [`src/lib/server/middlewares.ts`](../../src/lib/server/middlewares.ts) answers 429 when one runs out, except for searches, which fall back to matching text.
+Three more bindings limit paid or heavy API routes per minute, per user, or per client IP for guests. `createLimitMiddleware` in [`src/lib/server/middlewares.ts`](../../src/lib/server/middlewares.ts) answers 429 when one runs out. Searches fall back to matching text, and suggested services fall back to popular ones.
 
-| Binding        | Namespace ID | Requests per Minute | Used By                              |
-| -------------- | ------------ | ------------------- | ------------------------------------ |
-| `AUTH_LIMITER` | `1100`       | 10                  | Sign-in, sign-up, and password reset |
-| `AI_LIMIT`     | `1101`       | 20                  | The advisor and every other AI call  |
-| `SEARCH_LIMIT` | `1102`       | 60                  | Searches that create an embedding    |
-| `UPLOAD_LIMIT` | `1103`       | 30                  | File uploads                         |
+| Binding        | Namespace ID | Requests per Minute | Used By                                                   |
+| -------------- | ------------ | ------------------- | --------------------------------------------------------- |
+| `AUTH_LIMITER` | `1100`       | 10                  | Sign-in, sign-up, and password reset                      |
+| `AI_LIMIT`     | `1101`       | 20                  | The advisor and every other AI call                       |
+| `SEARCH_LIMIT` | `1102`       | 60                  | Searches, suggestions, and saves that create an embedding |
+| `UPLOAD_LIMIT` | `1103`       | 30                  | File uploads                                              |
 
 Give each new rate limit binding in the account its own namespace ID. When a limiter fails, requests pass and the Worker logs `rate_limit_failed`.
 

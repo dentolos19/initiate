@@ -8,6 +8,7 @@ import { getAuth } from "#/lib/server/integrations/auth.js";
 import { database, insertEmbedding } from "#/lib/server/integrations/database.js";
 import { indexEmbeddings } from "#/lib/server/lib/embeddings.js";
 import { checkMembership, getPagination } from "#/lib/server/lib/utils.js";
+import { createLimitMiddleware } from "#/lib/server/middlewares.js";
 
 const community = new Hono();
 
@@ -68,7 +69,7 @@ community.get("/popular", async (c) => {
 });
 
 // Create a new post
-community.post("/", async (c) => {
+community.post("/", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   const auth = getAuth(c);
 
   if (!auth?.userId) {
@@ -135,7 +136,7 @@ community.post("/", async (c) => {
 });
 
 // Update a post
-community.put("/:id", async (c) => {
+community.put("/:id", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   const auth = getAuth(c);
 
   if (!auth?.userId) {

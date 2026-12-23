@@ -17,9 +17,11 @@ export type Asset = z.infer<typeof assetSchema>;
 
 export default function mapConnectors(primitives: BackendPrimitives) {
   return {
-    uploadFile: async (file: File): Promise<Asset> => {
+    /** Uploads a file. Anyone with its link can open it, unless a room limits it to the participants of a conversation. */
+    uploadFile: async (file: File, roomId?: string): Promise<Asset> => {
       const formData = new FormData();
       formData.append("file", file);
+      if (roomId) formData.append("roomId", roomId);
       const response = await primitives.post(`/assets`, formData);
       return assetSchema.parse(response);
     },

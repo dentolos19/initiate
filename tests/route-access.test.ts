@@ -8,6 +8,7 @@ import { Miniflare } from "miniflare";
 import { type AppDatabase, createDatabase, runWithDatabase } from "#/lib/database/database.server";
 import { createBucketClient } from "#/lib/server/integrations/bucket";
 import { createNotificationClient, deliverNotification } from "#/lib/server/integrations/notification";
+import { canReadAsset } from "#/lib/server/lib/asset-access";
 import { handleError } from "#/lib/server/middlewares";
 import admin from "#/lib/server/routes/admin";
 import ai from "#/lib/server/routes/ai";
@@ -39,7 +40,10 @@ const miniflare = new Miniflare({
           mainModule: "index.js",
           modules: { "index.js": { type: "esm", contents: "export default { fetch: () => new Response('ok') }" } },
         },
-        env: { DATABASE: { type: "d1", id: "route-access-test" } },
+        env: {
+          BUCKET: { type: "r2", name: "route-access-test" },
+          DATABASE: { type: "d1", id: "route-access-test" },
+        },
       },
     },
   ],
@@ -284,6 +288,16 @@ describe("changes", () => {
     expect(await status("buyer", "/community/post/comments/comment/reply", "POST", reply)).toBe(200);
   });
 
+  test("a person reviews what they do not own, once", async () => {
+    const review = { title: "Great", message: "Great work.", stars: 5 };
+    expect(await status("owner", "/organization/org/reviews", "POST", review)).toBe(403);
+    expect(await status("owner", "/service/live/reviews", "POST", review)).toBe(403);
+    expect(await status("buyer", "/organization/org/reviews", "POST", review)).toBe(409);
+    expect(await status("buyer", "/service/live/reviews", "POST", review)).toBe(409);
+    expect(await status("stranger", "/organization/org/reviews", "POST", review)).toBe(200);
+    expect(await status("stranger", "/service/live/reviews", "POST", review)).toBe(403);
+  });
+
   test("a call can only be left through a known meeting", async () => {
     expect(await status("buyer", "/realtimekit/rooms/unknown/leave", "POST")).toBe(404);
     expect(await status("buyer", `/realtimekit/rooms/${encodeURIComponent("../../apps")}/leave`, "POST")).toBe(404);
@@ -309,6 +323,41 @@ describe("changes", () => {
     await bindings.DATABASE.prepare("UPDATE services SET tags = '[\"web\"]' WHERE id = 'draft'").run();
     const service = await (await request("owner", "/service/draft", "PUT", { tagline: "New" })).json();
     expect(service).toMatchObject({ tagline: "New", tags: ["web"] });
+  });
+});
+
+describe("files", () => {
+  async function upload(userId: string, roomId?: string) {
+    const body = new FormData();
+    body.append("file", new File(["contract"], "contract.txt", { type: "text/plain" }));
+    if (roomId) body.append("roomId", roomId);
+    return runWithDatabase(database, undefined, () =>
+      app.request("/assets", { method: "POST", headers: { "X-Test-User": userId }, body }, bindings),
+    );
+  }
+
+  async function canRead(id: string, userId?: string) {
+    const object = await bindings.BUCKET.head(id);
+    return canReadAsset(bindings.DATABASE, object!, async () => userId);
+  }
+
+  test("sent in a conversation open only for its participants", async () => {
+    expect((await upload("stranger", "room")).status).toBe(403);
+    const { id } = (await (await upload("buyer", "room")).json()) as { id: string };
+
+    expect(await canRead(id)).toBe(false);
+    expect(await canRead(id, "stranger")).toBe(false);
+    expect(await canRead(id, "buyer")).toBe(true);
+    expect(await canRead(id, "owner")).toBe(true);
+
+    expect(await status(null, `/assets/${id}`)).toBe(401);
+    expect(await status("stranger", `/assets/${id}`)).toBe(404);
+    expect(await status("owner", `/assets/${id}`)).toBe(200);
+  });
+
+  test("such as logos stay public", async () => {
+    const { id } = (await (await upload("buyer")).json()) as { id: string };
+    expect(await canRead(id)).toBe(true);
   });
 });
 
@@ -356,6 +405,39 @@ describe("requests", () => {
       );
     }
     expect(await status(null, "/ai/enhance-problem", "POST", { content: "Help" })).toBe(401);
+  });
+
+  test("saving text that becomes an embedding stops at its limit", async () => {
+    const limits = { SEARCH_LIMIT: blockedLimit };
+    for (const [method, path] of [
+      ["POST", "/service"],
+      ["PUT", "/service/live"],
+      ["POST", "/community"],
+      ["PUT", "/community/post"],
+      ["PUT", "/organization/org"],
+      ["PUT", "/user/buyer"],
+      ["POST", "/resources/grants"],
+      ["POST", "/resources/documentation"],
+    ]) {
+      expect(`${path} ${await status("buyer", path, method, {}, limits)}`).toBe(`${path} 429`);
+    }
+  });
+
+  test("suggestions over the limit skip the paid lookup and still answer", async () => {
+    const realFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls += 1;
+      return Response.json({}, { status: 500 });
+    }) as unknown as typeof fetch;
+    try {
+      for (const path of ["/service/live/similar", "/service/relevant"]) {
+        expect(await status("buyer", path, "GET", undefined, { SEARCH_LIMIT: blockedLimit })).toBe(200);
+      }
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    expect(calls).toBe(0);
   });
 });
 

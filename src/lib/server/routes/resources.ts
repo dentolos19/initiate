@@ -7,6 +7,7 @@ import { HttpError } from "#/lib/http.server.js";
 import { database, insertEmbedding } from "#/lib/server/integrations/database.js";
 import { indexEmbeddings } from "#/lib/server/lib/embeddings.js";
 import { getUser } from "#/lib/server/lib/utils.js";
+import { createLimitMiddleware } from "#/lib/server/middlewares.js";
 
 const resources = new Hono();
 
@@ -50,7 +51,7 @@ async function requireAdmin(c: Context) {
 }
 
 // Create a grant
-resources.post("/grants", async (c) => {
+resources.post("/grants", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   await requireAdmin(c);
 
   const { success, data } = grantSchema.safeParse(await c.req.json());
@@ -73,7 +74,7 @@ resources.get("/grants", async (c) => {
 });
 
 // Update a grant
-resources.put("/grants/:id", async (c) => {
+resources.put("/grants/:id", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   await requireAdmin(c);
 
   const { success, data } = grantSchema.safeParse(await c.req.json());
@@ -106,7 +107,7 @@ resources.delete("/grants/:id", async (c) => {
 });
 
 // Create a documentation
-resources.post("/documentation", async (c) => {
+resources.post("/documentation", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   await requireAdmin(c);
 
   const { success, data } = documentationSchema.safeParse(await c.req.json());
@@ -120,7 +121,7 @@ resources.post("/documentation", async (c) => {
 });
 
 // Update a documentation
-resources.put("/documentation/:id", async (c) => {
+resources.put("/documentation/:id", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   await requireAdmin(c);
 
   const { success, data } = documentationSchema.safeParse(await c.req.json());

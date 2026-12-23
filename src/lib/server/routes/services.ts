@@ -5,14 +5,16 @@ import { z } from "zod";
 import { publicUser, serviceCountExtras } from "#/lib/database/query-fragments.js";
 import { service as serviceTable, serviceLike } from "#/lib/database/schema.js";
 import { logError } from "#/lib/http.server.js";
+import { withinLimit } from "#/lib/rate-limit.server.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
 import { database, insertEmbedding, searchEmbeddings } from "#/lib/server/integrations/database.js";
 import { aggregateEmbeddings, generateEmbeddings, indexEmbeddings } from "#/lib/server/lib/embeddings.js";
 import { createPaymentReference } from "#/lib/server/lib/payments.js";
 import { findVisibleService, getServiceAccess } from "#/lib/server/lib/service-access.js";
-import { getOrganization, getPagination, getUser, searchServices } from "#/lib/server/lib/utils.js";
+import { getCallerKey, getOrganization, getPagination, getUser, searchServices } from "#/lib/server/lib/utils.js";
+import { createLimitMiddleware } from "#/lib/server/middlewares.js";
 
-const services = new Hono();
+const services = new Hono<{ Bindings: Env }>();
 const serviceSchema = z.object({
   imageUrl: z.string().max(2000).optional(),
   bannerUrl: z.string().max(2000).optional(),
@@ -184,7 +186,8 @@ services.get("/relevant", async (c) => {
   const user = await getUser(c);
   const { page, limit } = getPagination(c);
 
-  if (!user || !user.prompt) {
+  // Over the limit, popular services still answer the page without paying for an embedding.
+  if (!user?.prompt || !(await withinLimit(c.env.SEARCH_LIMIT, getCallerKey(c)))) {
     return c.json(await getPopularServices(user?.id, page, limit));
   }
 
@@ -245,7 +248,7 @@ services.get("/relevant", async (c) => {
 });
 
 // Create service
-services.post("/", async (c) => {
+services.post("/", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   const user = await getUser(c);
   const organization = await getOrganization(c);
 
@@ -284,7 +287,7 @@ services.post("/", async (c) => {
 });
 
 // Update service
-services.put("/:id", async (c) => {
+services.put("/:id", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   const user = await getUser(c);
   const organization = await getOrganization(c);
 
@@ -472,6 +475,9 @@ services.get("/:id/similar", async (c) => {
   }
 
   const user = await getUser(c);
+  const getFallback = async () => (await getPopularServices(user?.id, 1, 10)).filter((item) => item.id !== id);
+  if (!(await withinLimit(c.env.SEARCH_LIMIT, getCallerKey(c)))) return c.json(await getFallback());
+
   let similarities: Awaited<ReturnType<typeof searchEmbeddings>>;
 
   try {
@@ -480,8 +486,7 @@ services.get("/:id/similar", async (c) => {
     similarities = await searchEmbeddings("service", aggregate.vector);
   } catch (error) {
     logError("similar_services_failed", error, { serviceId: id });
-    const fallback = await getPopularServices(user?.id, 1, 10);
-    return c.json(fallback.filter((item) => item.id !== id));
+    return c.json(await getFallback());
   }
 
   const services = await database.query.service.findMany({

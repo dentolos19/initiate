@@ -121,7 +121,7 @@ function Page() {
         });
 
         try {
-          const asset = await backend.assets.uploadFile(audioFile);
+          const asset = await backend.assets.uploadFile(audioFile, id);
           const attachment: Attachment = {
             id: asset.id,
             name: asset.name,
@@ -611,8 +611,8 @@ function Page() {
                 </PopoverContent>
               </Popover>
 
-              <MessageUpload onUpload={handleAttachment} variant="image" />
-              <MessageUpload onUpload={handleAttachment} variant="file" />
+              <MessageUpload roomId={id} onUpload={handleAttachment} variant="image" />
+              <MessageUpload roomId={id} onUpload={handleAttachment} variant="file" />
 
               <Button
                 aria-label="Summarize Chat"

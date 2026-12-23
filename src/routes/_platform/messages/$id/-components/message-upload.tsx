@@ -7,12 +7,13 @@ import useBackend from "#/lib/backend/client";
 import { Attachment } from "#/lib/backend/connectors/messages";
 
 interface MessageUploadProps {
+  roomId: string;
   onUpload: (attachment: Attachment) => void;
   variant?: "image" | "file";
   enableDragDrop?: boolean;
 }
 
-export function MessageUpload({ onUpload, variant = "file", enableDragDrop = false }: MessageUploadProps) {
+export function MessageUpload({ roomId, onUpload, variant = "file", enableDragDrop = false }: MessageUploadProps) {
   const backend = useBackend();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
@@ -94,7 +95,7 @@ export function MessageUpload({ onUpload, variant = "file", enableDragDrop = fal
     const loadingToast = toast.loading("Uploading file…");
 
     backend.assets
-      .uploadFile(file)
+      .uploadFile(file, roomId)
       .then((asset) => {
         const attachment: Attachment = {
           id: asset.id,

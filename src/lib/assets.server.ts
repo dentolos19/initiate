@@ -25,6 +25,8 @@ export function getAssetHeaders(object: R2Object, request: Request) {
     ETag: object.httpEtag,
     "X-Content-Type-Options": "nosniff",
   });
+  // A file shared in a conversation must not stay in a cache that others can read.
+  if (object.customMetadata?.room) headers.set("Cache-Control", "private, no-store");
   if (!inline) headers.set("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'");
   return headers;
 }
