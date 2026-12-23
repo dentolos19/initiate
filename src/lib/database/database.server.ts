@@ -12,7 +12,7 @@ type DatabaseContext = {
 const databaseStorage = new AsyncLocalStorage<DatabaseContext>();
 
 export function createDatabase(connection: D1Database) {
-  if (!connection) throw new Error("The DB binding is required.");
+  if (!connection) throw new Error("The DATABASE binding is required.");
   return drizzle(connection, { relations });
 }
 

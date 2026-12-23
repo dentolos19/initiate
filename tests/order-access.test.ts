@@ -23,7 +23,7 @@ const miniflare = new Miniflare({
           mainModule: "index.js",
           modules: { "index.js": { type: "esm", contents: "export default { fetch: () => new Response('ok') }" } },
         },
-        env: { DB: { type: "d1", id: "order-access-test" } },
+        env: { DATABASE: { type: "d1", id: "order-access-test" } },
       },
     },
   ],
@@ -60,34 +60,34 @@ function request(userId: string | null, path: string, method = "GET", body?: unk
 
 beforeAll(async () => {
   bindings = await miniflare.getBindings<Env>();
-  database = createDatabase(bindings.DB);
+  database = createDatabase(bindings.DATABASE);
   const migrations = join(import.meta.dir, "../migrations");
   for (const name of readdirSync(migrations).sort()) {
     const sql = readFileSync(join(migrations, name, "migration.sql"), "utf8");
     for (const statement of sql.split("--> statement-breakpoint")) {
-      if (statement.trim()) await bindings.DB.prepare(statement).run();
+      if (statement.trim()) await bindings.DATABASE.prepare(statement).run();
     }
   }
 
-  await bindings.DB.batch([
-    bindings.DB.prepare(`
+  await bindings.DATABASE.batch([
+    bindings.DATABASE.prepare(`
     INSERT INTO users (id, firstName, type) VALUES
       ('buyer', 'Buyer', 'user'), ('provider', 'Provider', 'user'),
       ('stranger', 'Stranger', 'user'), ('admin', 'Admin', 'admin')`),
-    bindings.DB.prepare("INSERT INTO organizations (id, name) VALUES ('provider-org', 'Provider')"),
-    bindings.DB.prepare(
+    bindings.DATABASE.prepare("INSERT INTO organizations (id, name) VALUES ('provider-org', 'Provider')"),
+    bindings.DATABASE.prepare(
       "INSERT INTO auth_members (id, organizationId, userId) VALUES ('member', 'provider-org', 'provider')",
     ),
-    bindings.DB.prepare(`INSERT INTO service_orders (id, userId, organizationId, name, status)
+    bindings.DATABASE.prepare(`INSERT INTO service_orders (id, userId, organizationId, name, status)
       VALUES ('order', 'buyer', 'provider-org', 'Order', 'proposed')`),
-    bindings.DB.prepare(`INSERT INTO order_milestones (id, orderId, name, status)
+    bindings.DATABASE.prepare(`INSERT INTO order_milestones (id, orderId, name, status)
       VALUES ('milestone', 'order', 'Milestone', 'draft')`),
   ]);
 });
 
 beforeEach(async () => {
   notifications.length = 0;
-  await bindings.DB.prepare("UPDATE service_orders SET status = 'proposed', name = 'Order' WHERE id = 'order'").run();
+  await bindings.DATABASE.prepare("UPDATE service_orders SET status = 'proposed', name = 'Order' WHERE id = 'order'").run();
 });
 
 afterAll(async () => miniflare.dispose());
@@ -115,11 +115,11 @@ describe("order authorization", () => {
     for (const [method, path, body] of actions) {
       expect((await request("stranger", path, method, body)).status).toBe(404);
     }
-    expect(await bindings.DB.prepare("SELECT name, status FROM service_orders").first()).toEqual({
+    expect(await bindings.DATABASE.prepare("SELECT name, status FROM service_orders").first()).toEqual({
       name: "Order",
       status: "proposed",
     });
-    expect(await bindings.DB.prepare("SELECT name FROM order_milestones").first("name")).toBe("Milestone");
+    expect(await bindings.DATABASE.prepare("SELECT name FROM order_milestones").first("name")).toBe("Milestone");
   });
 
   test("preserves provider and admin management while preventing the buyer from editing milestones", async () => {
@@ -150,18 +150,18 @@ describe("order authorization", () => {
   test("restricts order status transitions to the responsible participant", async () => {
     expect((await request("provider", "/orders/order/status", "PATCH", { status: "confirmed" })).status).toBe(403);
     expect((await request("buyer", "/orders/order/status", "PATCH", { status: "confirmed" })).status).toBe(200);
-    await bindings.DB.prepare("UPDATE service_orders SET status = 'pending' WHERE id = 'order'").run();
+    await bindings.DATABASE.prepare("UPDATE service_orders SET status = 'pending' WHERE id = 'order'").run();
     expect((await request("buyer", "/orders/order/status", "PATCH", { status: "confirmed" })).status).toBe(403);
     expect((await request("provider", "/orders/order/status", "PATCH", { status: "confirmed" })).status).toBe(200);
     expect((await request("admin", "/orders/order/status", "PATCH", { status: "draft" })).status).toBe(200);
   });
 
   test("confirmation opens only invoices that are still drafts", async () => {
-    await bindings.DB.batch([
-      bindings.DB.prepare(
+    await bindings.DATABASE.batch([
+      bindings.DATABASE.prepare(
         "INSERT INTO service_orders (id, userId, organizationId, name, status) VALUES ('confirm-order', 'buyer', 'provider-org', 'Confirm', 'pending')",
       ),
-      bindings.DB
+      bindings.DATABASE
         .prepare(`INSERT INTO service_invoices (id, orderId, userId, amount, status, paymentAccountId, customerReference, reference) VALUES
         ('confirm-draft', 'confirm-order', 'buyer', 10000, 'draft', 'acct', 'customer', 'ref-confirm-draft'),
         ('confirm-void', 'confirm-order', 'buyer', 10000, 'void', 'acct', 'customer', 'ref-confirm-void'),
@@ -173,7 +173,7 @@ describe("order authorization", () => {
     );
     expect(
       (
-        await bindings.DB.prepare(
+        await bindings.DATABASE.prepare(
           "SELECT id, status FROM service_invoices WHERE orderId = 'confirm-order' ORDER BY id",
         ).all()
       ).results,
@@ -183,27 +183,27 @@ describe("order authorization", () => {
       { id: "confirm-void", status: "void" },
     ]);
 
-    await bindings.DB.batch([
-      bindings.DB.prepare("DELETE FROM service_invoices WHERE orderId = 'confirm-order'"),
-      bindings.DB.prepare("DELETE FROM service_orders WHERE id = 'confirm-order'"),
+    await bindings.DATABASE.batch([
+      bindings.DATABASE.prepare("DELETE FROM service_invoices WHERE orderId = 'confirm-order'"),
+      bindings.DATABASE.prepare("DELETE FROM service_orders WHERE id = 'confirm-order'"),
     ]);
   });
 
   test("cancellation voids only unpaid invoices without claiming or recording a refund", async () => {
-    await bindings.DB.batch([
-      bindings.DB.prepare(
+    await bindings.DATABASE.batch([
+      bindings.DATABASE.prepare(
         "INSERT INTO services (id, organizationId, name) VALUES ('service', 'provider-org', 'Service')",
       ),
-      bindings.DB.prepare(
+      bindings.DATABASE.prepare(
         "INSERT INTO service_plans (id, serviceId, name, amount) VALUES ('plan', 'service', 'Plan', 10000)",
       ),
-      bindings.DB.prepare(
+      bindings.DATABASE.prepare(
         "UPDATE service_orders SET status = 'pending', serviceId = 'service', planId = 'plan' WHERE id = 'order'",
       ),
-      bindings.DB.prepare(
+      bindings.DATABASE.prepare(
         "INSERT INTO service_orders (id, userId, organizationId, name, status) VALUES ('other', 'buyer', 'provider-org', 'Other', 'pending')",
       ),
-      bindings.DB
+      bindings.DATABASE
         .prepare(`INSERT INTO service_invoices (id, orderId, userId, amount, status, paymentAccountId, customerReference, reference) VALUES
         ('draft', 'order', 'buyer', 10000, 'draft', 'acct', 'customer', 'ref-draft'),
         ('open', 'order', 'buyer', 10000, 'open', 'acct', 'customer', 'ref-open'),
@@ -211,17 +211,17 @@ describe("order authorization", () => {
         ('refunded', 'order', 'buyer', 10000, 'refunded', 'acct', 'customer', 'ref-refunded'),
         ('void', 'order', 'buyer', 10000, 'void', 'acct', 'customer', 'ref-void'),
         ('other-open', 'other', 'buyer', 10000, 'open', 'acct', 'customer', 'ref-other')`),
-      bindings.DB
+      bindings.DATABASE
         .prepare(`INSERT INTO payment_intents (id, invoiceId, paymentAccountId, customerReference, amount, currency, status, latestChargeId) VALUES
         ('intent-paid', 'paid', 'acct', 'customer', 10000, 'sgd', 'succeeded', 'charge-paid'),
         ('intent-refunded', 'refunded', 'acct', 'customer', 10000, 'sgd', 'succeeded', 'charge-refunded')`),
-      bindings.DB
+      bindings.DATABASE
         .prepare(`INSERT INTO payment_charges (id, paymentIntentId, invoiceId, amount, currency, status, refundedAmount) VALUES
         ('charge-paid', 'intent-paid', 'paid', 10000, 'sgd', 'succeeded', 0),
         ('charge-refunded', 'intent-refunded', 'refunded', 10000, 'sgd', 'succeeded', 10000)`),
-      bindings.DB.prepare(`INSERT INTO payment_refunds (id, chargeId, invoiceId, amount, currency) VALUES
+      bindings.DATABASE.prepare(`INSERT INTO payment_refunds (id, chargeId, invoiceId, amount, currency) VALUES
         ('refund', 'charge-refunded', 'refunded', 10000, 'sgd')`),
-      bindings.DB
+      bindings.DATABASE
         .prepare(`INSERT INTO payment_balance_transactions (id, paymentAccountId, sourceId, type, amount, currency) VALUES
         ('charge-balance', 'acct', 'charge-paid', 'charge', 10000, 'sgd'),
         ('refund-balance', 'acct', 'refund', 'refund', -10000, 'sgd')`),
@@ -229,15 +229,15 @@ describe("order authorization", () => {
 
     const ledger = async () =>
       Promise.all([
-        bindings.DB.prepare("SELECT * FROM payment_intents ORDER BY id").all(),
-        bindings.DB.prepare("SELECT * FROM payment_charges ORDER BY id").all(),
-        bindings.DB.prepare("SELECT * FROM payment_refunds ORDER BY id").all(),
-        bindings.DB.prepare("SELECT * FROM payment_balance_transactions ORDER BY id").all(),
+        bindings.DATABASE.prepare("SELECT * FROM payment_intents ORDER BY id").all(),
+        bindings.DATABASE.prepare("SELECT * FROM payment_charges ORDER BY id").all(),
+        bindings.DATABASE.prepare("SELECT * FROM payment_refunds ORDER BY id").all(),
+        bindings.DATABASE.prepare("SELECT * FROM payment_balance_transactions ORDER BY id").all(),
       ]).then((results) => results.map((result) => result.results));
     const before = await ledger();
 
     expect((await request("buyer", "/orders/order/status", "PATCH", { status: "cancelled" })).status).toBe(200);
-    expect((await bindings.DB.prepare("SELECT id, status FROM service_invoices ORDER BY id").all()).results).toEqual([
+    expect((await bindings.DATABASE.prepare("SELECT id, status FROM service_invoices ORDER BY id").all()).results).toEqual([
       { id: "draft", status: "void" },
       { id: "open", status: "void" },
       { id: "other-open", status: "open" },

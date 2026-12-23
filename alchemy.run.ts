@@ -151,7 +151,7 @@ export const App = Cloudflare.Website.Vite(
         TURNSTILE_SECRET_KEY: captcha.secretKey,
         TURNSTILE_SITE_KEY: captcha.siteKey,
 
-        DB: yield* Database,
+        DATABASE: yield* Database,
         BUCKET: yield* Bucket,
         // Counts sign-in, sign-up, and password reset attempts per client IP. See decision 0006.
         AUTH_LIMITER: Cloudflare.RateLimit("AUTH_LIMITER", { namespaceId: 1100, simple: { limit: 10, period: 60 } }),

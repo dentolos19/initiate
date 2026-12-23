@@ -33,7 +33,7 @@ const miniflare = new Miniflare({
         },
         exports: { Messenger: { type: "durable-object", storage: "sqlite" } },
         env: {
-          DB: { type: "d1", id: "messages-access-test" },
+          DATABASE: { type: "d1", id: "messages-access-test" },
           MESSENGER: { type: "durable-object", worker: "messages-access-test", exportName: "Messenger" },
         },
       },
@@ -64,24 +64,24 @@ function request(userId: string | null, path: string, method = "GET", body?: unk
 
 beforeAll(async () => {
   bindings = await miniflare.getBindings<Env>();
-  database = createDatabase(bindings.DB);
+  database = createDatabase(bindings.DATABASE);
   const migrations = join(import.meta.dir, "../migrations");
   for (const name of readdirSync(migrations).sort()) {
     const sql = readFileSync(join(migrations, name, "migration.sql"), "utf8");
     for (const statement of sql.split("--> statement-breakpoint")) {
-      if (statement.trim()) await bindings.DB.prepare(statement).run();
+      if (statement.trim()) await bindings.DATABASE.prepare(statement).run();
     }
   }
-  await bindings.DB.prepare(
+  await bindings.DATABASE.prepare(
     "INSERT INTO users (id, firstName, type) VALUES ('alice', 'Alice', 'user'), ('bob', 'Bob', 'user'), ('provider', 'Provider', 'user'), ('stranger', 'Stranger', 'user')",
   ).run();
-  await bindings.DB.prepare("INSERT INTO organizations (id, name) VALUES ('provider-org', 'Provider')").run();
-  await bindings.DB.prepare(
+  await bindings.DATABASE.prepare("INSERT INTO organizations (id, name) VALUES ('provider-org', 'Provider')").run();
+  await bindings.DATABASE.prepare(
     "INSERT INTO auth_members (id, organizationId, userId) VALUES ('member', 'provider-org', 'provider')",
   ).run();
-  await bindings.DB.prepare("INSERT INTO communication_rooms (id) VALUES ('existing-room')").run();
-  await bindings.DB.prepare("INSERT INTO user_participants (roomId, userId) VALUES ('existing-room', 'bob')").run();
-  await bindings.DB.prepare(
+  await bindings.DATABASE.prepare("INSERT INTO communication_rooms (id) VALUES ('existing-room')").run();
+  await bindings.DATABASE.prepare("INSERT INTO user_participants (roomId, userId) VALUES ('existing-room', 'bob')").run();
+  await bindings.DATABASE.prepare(
     "INSERT INTO organization_participants (roomId, organizationId) VALUES ('existing-room', 'provider-org')",
   ).run();
 });

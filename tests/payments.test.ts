@@ -18,7 +18,7 @@ const miniflare = new Miniflare({
           mainModule: "index.js",
           modules: { "index.js": { type: "esm", contents: "export default { fetch: () => new Response('ok') }" } },
         },
-        env: { DB: { type: "d1", id: "payments-test" } },
+        env: { DATABASE: { type: "d1", id: "payments-test" } },
       },
     },
   ],
@@ -62,7 +62,7 @@ function databaseWithHooks(hooks: { beforeBatch?: () => Promise<void>; afterInte
       },
     });
   }
-  const client = new Proxy(bindings.DB, {
+  const client = new Proxy(bindings.DATABASE, {
     get(target, property) {
       if (property === "batch")
         return async (statements: D1PreparedStatement[]) => {
@@ -96,7 +96,7 @@ function request(db: AppDatabase, invoiceId: string, action: "pay" | "refund", u
 }
 
 async function addInvoice(id: string, status: string) {
-  await bindings.DB.prepare(
+  await bindings.DATABASE.prepare(
     `INSERT INTO service_invoices
     (id, orderId, userId, amount, currency, status, paymentAccountId, customerReference, reference)
     VALUES (?, 'order', 'buyer', 12500, 'sgd', ?, 'account', 'customer', ?)`,
@@ -107,13 +107,13 @@ async function addInvoice(id: string, status: string) {
 
 async function ledger(id: string) {
   const [invoice, intents, charges, refunds, transactions] = await Promise.all([
-    bindings.DB.prepare("SELECT status FROM service_invoices WHERE id = ?").bind(id).first<{ status: string }>(),
-    bindings.DB.prepare("SELECT id, status, latestChargeId FROM payment_intents WHERE invoiceId = ?").bind(id).all(),
-    bindings.DB.prepare("SELECT id, status, amount, refundedAmount FROM payment_charges WHERE invoiceId = ?")
+    bindings.DATABASE.prepare("SELECT status FROM service_invoices WHERE id = ?").bind(id).first<{ status: string }>(),
+    bindings.DATABASE.prepare("SELECT id, status, latestChargeId FROM payment_intents WHERE invoiceId = ?").bind(id).all(),
+    bindings.DATABASE.prepare("SELECT id, status, amount, refundedAmount FROM payment_charges WHERE invoiceId = ?")
       .bind(id)
       .all(),
-    bindings.DB.prepare("SELECT id, chargeId, amount FROM payment_refunds WHERE invoiceId = ?").bind(id).all(),
-    bindings.DB.prepare(
+    bindings.DATABASE.prepare("SELECT id, chargeId, amount FROM payment_refunds WHERE invoiceId = ?").bind(id).all(),
+    bindings.DATABASE.prepare(
       `SELECT type, amount, sourceId FROM payment_balance_transactions
       WHERE sourceId IN (SELECT id FROM payment_charges WHERE invoiceId = ?)
          OR sourceId IN (SELECT id FROM payment_refunds WHERE invoiceId = ?)`,
@@ -132,23 +132,23 @@ async function ledger(id: string) {
 
 beforeAll(async () => {
   bindings = await miniflare.getBindings<Env>();
-  database = createDatabase(bindings.DB);
+  database = createDatabase(bindings.DATABASE);
   const migrations = join(import.meta.dir, "../migrations");
   for (const name of readdirSync(migrations).sort()) {
     const source = readFileSync(join(migrations, name, "migration.sql"), "utf8");
     for (const statement of source.split("--> statement-breakpoint")) {
-      if (statement.trim()) await bindings.DB.prepare(statement).run();
+      if (statement.trim()) await bindings.DATABASE.prepare(statement).run();
     }
   }
-  await bindings.DB.batch([
-    bindings.DB.prepare(
+  await bindings.DATABASE.batch([
+    bindings.DATABASE.prepare(
       "INSERT INTO users (id, firstName, type) VALUES ('buyer', 'Buyer', 'user'), ('provider', 'Provider', 'user')",
     ),
-    bindings.DB.prepare("INSERT INTO organizations (id, name) VALUES ('provider-org', 'Provider')"),
-    bindings.DB.prepare(
+    bindings.DATABASE.prepare("INSERT INTO organizations (id, name) VALUES ('provider-org', 'Provider')"),
+    bindings.DATABASE.prepare(
       "INSERT INTO auth_members (id, organizationId, userId) VALUES ('member', 'provider-org', 'provider')",
     ),
-    bindings.DB.prepare(
+    bindings.DATABASE.prepare(
       "INSERT INTO service_orders (id, userId, organizationId, name, status) VALUES ('order', 'buyer', 'provider-org', 'Order', 'pending')",
     ),
   ]);
@@ -256,7 +256,7 @@ test("cancellation before the payment batch leaves no charge or balance entries"
     await addInvoice(id, "open");
     const db = databaseWithHooks({
       beforeBatch: async () => {
-        await bindings.DB.prepare("UPDATE service_invoices SET status='void' WHERE id=?").bind(id).run();
+        await bindings.DATABASE.prepare("UPDATE service_invoices SET status='void' WHERE id=?").bind(id).run();
       },
     });
     expect((await request(db, id, "pay", "buyer", outcome)).status).toBe(400);
@@ -269,7 +269,7 @@ test("cancellation before the payment batch leaves no charge or balance entries"
 
 test("a failed legacy refund rolls back the invoice and backfilled charge", async () => {
   await addInvoice("legacy-rollback", "paid");
-  await bindings.DB.prepare(
+  await bindings.DATABASE.prepare(
     `CREATE TRIGGER block_refund_balance BEFORE INSERT ON payment_balance_transactions
     WHEN NEW.type = 'refund' BEGIN SELECT RAISE(ABORT, 'blocked refund'); END`,
   ).run();
@@ -282,6 +282,6 @@ test("a failed legacy refund rolls back the invoice and backfilled charge", asyn
     expect(result.refunds).toHaveLength(0);
     expect(result.transactions).toHaveLength(0);
   } finally {
-    await bindings.DB.prepare("DROP TRIGGER block_refund_balance").run();
+    await bindings.DATABASE.prepare("DROP TRIGGER block_refund_balance").run();
   }
 });

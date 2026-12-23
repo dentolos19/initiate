@@ -18,7 +18,7 @@ const miniflare = new Miniflare({
           mainModule: "index.js",
           modules: { "index.js": { type: "esm", contents: "export default { fetch: () => new Response('ok') }" } },
         },
-        env: { DB: { type: "d1", id: "dashboard-access-test" } },
+        env: { DATABASE: { type: "d1", id: "dashboard-access-test" } },
       },
     },
   ],
@@ -44,19 +44,19 @@ function request(userId: string | null, organizationId: string | null, path: str
 
 beforeAll(async () => {
   bindings = await miniflare.getBindings<Env>();
-  database = createDatabase(bindings.DB);
+  database = createDatabase(bindings.DATABASE);
   const migrations = join(import.meta.dir, "../migrations");
   for (const name of readdirSync(migrations).sort()) {
     const sql = readFileSync(join(migrations, name, "migration.sql"), "utf8");
     for (const statement of sql.split("--> statement-breakpoint")) {
-      if (statement.trim()) await bindings.DB.prepare(statement).run();
+      if (statement.trim()) await bindings.DATABASE.prepare(statement).run();
     }
   }
-  await bindings.DB.prepare(
+  await bindings.DATABASE.prepare(
     "INSERT INTO users (id, firstName, type) VALUES ('member', 'Member', 'user'), ('stranger', 'Stranger', 'user'), ('admin', 'Admin', 'admin')",
   ).run();
-  await bindings.DB.prepare("INSERT INTO organizations (id, name) VALUES ('org', 'Organization')").run();
-  await bindings.DB.prepare(
+  await bindings.DATABASE.prepare("INSERT INTO organizations (id, name) VALUES ('org', 'Organization')").run();
+  await bindings.DATABASE.prepare(
     "INSERT INTO auth_members (id, organizationId, userId) VALUES ('membership', 'org', 'member')",
   ).run();
 });

@@ -6,7 +6,7 @@ import { resolveOrganizationAccess } from "#/lib/server/lib/organization-access.
 
 export function createSessionMiddleware() {
   return createMiddleware<{ Bindings: Env }>(async (c, next) => {
-    const session = await createAuth(c.env.DB).api.getSession({
+    const session = await createAuth(c.env.DATABASE).api.getSession({
       headers: c.req.raw.headers,
     });
     const requestedOrganizationId = c.req.header("X-Organization-ID");
@@ -17,7 +17,7 @@ export function createSessionMiddleware() {
       session?.session.activeOrganizationId ?? null,
       async (userId, organizationId) =>
         Boolean(
-          await createDatabase(c.env.DB).query.authMember.findFirst({
+          await createDatabase(c.env.DATABASE).query.authMember.findFirst({
             where: { userId, organizationId },
             columns: { id: true },
           }),

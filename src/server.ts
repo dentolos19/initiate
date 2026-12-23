@@ -15,7 +15,7 @@ const start = createServerEntry({
 export default {
   ...start,
   async queue(batch: MessageBatch<NotificationMessage>, env: Env) {
-    const database = createDatabase(env.DB);
+    const database = createDatabase(env.DATABASE);
 
     for (const message of batch.messages) {
       try {

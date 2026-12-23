@@ -20,7 +20,7 @@ export class Messenger extends DurableObject<Env> {
 
   constructor(state: DurableObjectState, environment: Env) {
     super(state, environment);
-    this.database = createDatabase(environment.DB);
+    this.database = createDatabase(environment.DATABASE);
 
     this.ctx.blockConcurrencyWhile(async () => {
       for (const socket of this.ctx.getWebSockets()) {

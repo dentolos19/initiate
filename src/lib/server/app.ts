@@ -70,7 +70,7 @@ app.onError((error, c) => {
 
 // Setup App Integrations
 app.use(async (c, next) => {
-  const database = createDatabase(c.env.DB);
+  const database = createDatabase(c.env.DATABASE);
   const bucket = createBucketClient(c);
   const notification = createNotificationClient(c, database);
 
