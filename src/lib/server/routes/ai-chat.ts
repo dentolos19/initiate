@@ -12,11 +12,13 @@ import { type Context, Hono } from "hono";
 import { z } from "zod";
 
 import { HttpError, logError } from "#/lib/http.server.js";
+import { sumByCurrency } from "#/lib/money.js";
 import { generationOptions } from "#/lib/server/integrations/ai.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
 import { database } from "#/lib/server/integrations/database.js";
 import { createCommunityPost, getOrganization, searchGrants, searchServices } from "#/lib/server/lib/utils.js";
 import { createLimitMiddleware } from "#/lib/server/middlewares.js";
+import { getOrderTitle } from "#/lib/utils.js";
 
 const aiChat = new Hono();
 
@@ -246,7 +248,10 @@ aiChat.post("/chat", createLimitMiddleware("AI_LIMIT"), async (c) => {
               }),
             ]);
 
-            const totalRevenueCents = paidInvoices.reduce((sum, invoice) => sum + (invoice.amount || 0), 0);
+            const revenueByCurrency = sumByCurrency(paidInvoices).map(({ amount, currency }) => ({
+              amount: amount / 100,
+              currency,
+            }));
             const totalOrders = orders.length;
             const pendingOrders = orders.filter((o) => o.status === "pending").length;
             const confirmedOrders = orders.filter((o) => o.status === "confirmed").length;
@@ -255,9 +260,8 @@ aiChat.post("/chat", createLimitMiddleware("AI_LIMIT"), async (c) => {
             return {
               organizationName: organization.name,
               period,
-              totalRevenue: totalRevenueCents / 100,
+              revenueByCurrency,
               totalOrders,
-              avgOrderValue: totalOrders > 0 ? totalRevenueCents / totalOrders / 100 : 0,
               pendingOrders,
               confirmedOrders,
               completedOrders,
@@ -367,7 +371,7 @@ aiChat.post("/chat", createLimitMiddleware("AI_LIMIT"), async (c) => {
             });
             return orders.map((o) => ({
               id: o.id,
-              serviceName: o.service?.name,
+              serviceName: getOrderTitle(o),
               organizationName: o.organization?.name,
               status: o.status,
               createdAt: o.createdAt,

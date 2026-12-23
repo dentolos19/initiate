@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
+import { getByteRange } from "#/lib/assets.server";
 import { formatCard, isValidCard, isValidExpiry } from "#/lib/card";
 import { sumByCurrency } from "#/lib/money";
-import { formatFunding, formatSums, toDateTimeInput, toMinorUnits, toWebUrl } from "#/lib/utils";
+import { formatFunding, formatSums, getOrderTitle, toDateTimeInput, toMinorUnits, toWebUrl } from "#/lib/utils";
 
 describe("amounts", () => {
   test("turns a typed amount into whole cents", () => {
@@ -67,4 +68,19 @@ test("checks a test card before it is used", () => {
   expect(isValidExpiry("12 / 26", now)).toBe(true);
   expect(isValidExpiry("11 / 26", now)).toBe(false);
   expect(isValidExpiry("13 / 27", now)).toBe(false);
+});
+
+test("reads a byte range that lists the keys it did not use", () => {
+  expect(getByteRange({ offset: 2, length: 3, suffix: undefined } as R2Range, 10)).toEqual({ length: 3, offset: 2 });
+  expect(getByteRange({ offset: 5, suffix: undefined } as R2Range, 10)).toEqual({ length: 5, offset: 5 });
+  expect(getByteRange({ suffix: 3 }, 10)).toEqual({ length: 3, offset: 7 });
+  expect(getByteRange({ suffix: 30 }, 10)).toEqual({ length: 10, offset: 0 });
+});
+
+test("titles an order by its service, then its own name, then what was proposed", () => {
+  const description = "Faster address step";
+  expect(getOrderTitle({ description, name: "Order", service: { name: "Support Chat" } })).toBe("Support Chat");
+  expect(getOrderTitle({ description, name: "Checkout review", service: null })).toBe("Checkout review");
+  expect(getOrderTitle({ description, name: "Order" })).toBe(description);
+  expect(getOrderTitle({})).toBe("Order");
 });

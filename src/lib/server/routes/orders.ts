@@ -10,6 +10,7 @@ import ServiceConfirmedMail from "#/lib/server/components/service-confirmed-mail
 import { getAuth } from "#/lib/server/integrations/auth.js";
 import { database } from "#/lib/server/integrations/database.js";
 import { canChangeOrderStatus, getOrderAccess } from "#/lib/server/lib/order-access.js";
+import { getOrderTitle } from "#/lib/utils.js";
 
 const orders = new Hono();
 
@@ -160,7 +161,7 @@ orders.patch("/:id/status", async (c) => {
   }
 
   // An order made from a proposal has no service, so it goes by its own name and organization.
-  const orderName = order.service?.name ?? order.name;
+  const orderName = getOrderTitle(order);
   const provider = order.organization ?? order.service?.organization;
 
   if (order.status === "confirmed") {

@@ -27,7 +27,10 @@ let bindings: Env;
 let database: AppDatabase;
 const app = new Hono<{ Bindings: Env }>();
 app.use("*", async (context, next) => {
-  context.set("auth", { userId: context.req.header("X-Test-User") ?? null, orgId: null });
+  context.set("auth", {
+    userId: context.req.header("X-Test-User") ?? null,
+    orgId: context.req.header("X-Test-Org") ?? null,
+  });
   await next();
 });
 app.route("/payments", payments);
@@ -286,4 +289,30 @@ test("a failed legacy refund rolls back the invoice and backfilled charge", asyn
   } finally {
     await bindings.DATABASE.prepare("DROP TRIGGER block_refund_balance").run();
   }
+});
+
+test("account summary keeps different currencies apart", async () => {
+  await bindings.DATABASE.batch([
+    bindings.DATABASE.prepare(
+      `INSERT INTO service_invoices
+      (id, orderId, userId, amount, currency, status, paymentAccountId, customerReference, reference)
+      VALUES ('acct-sgd', 'order', 'buyer', 10000, 'sgd', 'paid', 'account', 'customer', 'ref-acct-sgd')`,
+    ),
+    bindings.DATABASE.prepare(
+      `INSERT INTO service_invoices
+      (id, orderId, userId, amount, currency, status, paymentAccountId, customerReference, reference)
+      VALUES ('acct-usd', 'order', 'buyer', 5000, 'usd', 'paid', 'account', 'customer', 'ref-acct-usd')`,
+    ),
+  ]);
+  const response = await runWithDatabase(database, undefined, () =>
+    app.request(
+      "/payments/account",
+      { headers: { "X-Test-User": "provider", "X-Test-Org": "provider-org" } },
+      bindings,
+    ),
+  );
+  expect(response.status).toBe(200);
+  const summary = (await response.json()) as { balances: { available: { amount: number; currency: string }[] } };
+  expect(summary.balances.available.find((item) => item.currency === "usd")).toEqual({ amount: 5000, currency: "usd" });
+  expect(summary.balances.available.find((item) => item.currency === "sgd")?.amount).toBeGreaterThanOrEqual(10000);
 });

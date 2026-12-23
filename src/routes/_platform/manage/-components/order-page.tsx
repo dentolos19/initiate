@@ -14,7 +14,7 @@ import { useStateUrl } from "#/lib/hooks";
 import { useRequest } from "#/lib/hooks/use-request";
 import Link, { useParams } from "#/lib/navigation";
 import { usePrompt } from "#/lib/providers/prompt";
-import { formatDate } from "#/lib/utils";
+import { formatDate, getOrderTitle } from "#/lib/utils";
 import OrderOverview from "#/routes/_platform/manage/-components/order-overview";
 
 type Side = "buyer" | "seller";
@@ -123,7 +123,7 @@ export default function OrderPage({
       <PageHeader>
         <PageHeading>
           <div className={"flex flex-wrap items-center gap-x-3 gap-y-1"}>
-            <PageTitle className={"wrap-anywhere"}>{order.service?.name ?? order.name}</PageTitle>
+            <PageTitle className={"wrap-anywhere"}>{getOrderTitle(order)}</PageTitle>
             <StatusBadge kind={"order"} status={order.status} />
           </div>
           <PageDescription>Placed on {formatDate(order.createdAt)}</PageDescription>

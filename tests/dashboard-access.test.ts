@@ -138,4 +138,15 @@ describe("dashboard access", () => {
     expect(chart.series[0].amounts.at(-1)).toBe(240000);
     expect(chart.series[1].amounts.at(-21)).toBe(5000);
   });
+
+  test("uses the description when an older proposal order has the default name", async () => {
+    await bindings.DATABASE.prepare(
+      `INSERT INTO service_orders (id, userId, organizationId, name, description, status, createdAt) VALUES ('legacy-prop', 'stranger', 'org', 'Order', 'Checkout speed fix', 'proposed', ${Date.now()})`,
+    ).run();
+    const recent = (await (await request("member", "org", "/dashboard/transactions/recent")).json()) as {
+      id: string;
+      service: string;
+    }[];
+    expect(recent.find((item) => item.id === "legacy-prop")?.service).toBe("Checkout speed fix");
+  });
 });

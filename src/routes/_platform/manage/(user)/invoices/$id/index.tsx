@@ -15,7 +15,7 @@ import useBackend from "#/lib/backend/client";
 import { formatCard, formatExpiry, isValidCard, isValidExpiry } from "#/lib/card";
 import { useRequest } from "#/lib/hooks/use-request";
 import Link, { useParams } from "#/lib/navigation";
-import { formatAmount, formatDate } from "#/lib/utils";
+import { formatAmount, formatDate, getOrderTitle } from "#/lib/utils";
 
 export const Route = createFileRoute("/_platform/manage/(user)/invoices/$id/")({ component: Page });
 
@@ -108,7 +108,7 @@ function Page() {
             <PageTitle>Invoice {invoice.reference}</PageTitle>
             <StatusBadge kind={"invoice"} status={invoice.status} />
           </div>
-          <PageDescription>{invoice.order?.service?.name ?? invoice.order?.name ?? "Order"}</PageDescription>
+          <PageDescription>{getOrderTitle(invoice.order ?? {})}</PageDescription>
         </PageHeading>
         <div className={"sm:text-right"}>
           <p className={"text-sm text-muted-foreground"}>{outcome.amount}</p>
@@ -129,7 +129,7 @@ function Page() {
             )}
             <Detail label={"Order"}>
               <Link className={"hover:underline"} href={`/manage/orders/${invoice.orderId}`}>
-                {invoice.order?.service?.name ?? invoice.order?.name ?? "View Order"}
+                {invoice.order ? getOrderTitle(invoice.order) : "View Order"}
               </Link>
             </Detail>
             {invoice.description && <Detail label={"Description"}>{invoice.description}</Detail>}

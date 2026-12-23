@@ -10,6 +10,7 @@ import {
   paymentIntent,
   paymentRefund,
 } from "#/lib/database/schema.js";
+import { sumByCurrency } from "#/lib/money.js";
 import { database } from "#/lib/server/integrations/database.js";
 import { createPaymentReference, ensurePaymentAccount } from "#/lib/server/lib/payments.js";
 import { checkMembership, getOrganization, getUser } from "#/lib/server/lib/utils.js";
@@ -21,14 +22,16 @@ async function getAccountSummary(organizationId: string, paymentAccountId: strin
     where: { order: { organizationId } },
     columns: { amount: true, currency: true, status: true },
   });
+  const sum = (status: string) => sumByCurrency(invoices.filter((invoice) => invoice.status === status));
 
   return {
     id: paymentAccountId,
     status: "ready" as const,
-    currency: invoices[0]?.currency ?? "sgd",
-    availableBalance: invoices.reduce((sum, invoice) => sum + (invoice.status === "paid" ? invoice.amount : 0), 0),
-    pendingBalance: invoices.reduce((sum, invoice) => sum + (invoice.status === "open" ? invoice.amount : 0), 0),
-    refundedAmount: invoices.reduce((sum, invoice) => sum + (invoice.status === "refunded" ? invoice.amount : 0), 0),
+    balances: {
+      available: sum("paid"),
+      pending: sum("open"),
+      refunded: sum("refunded"),
+    },
     paidInvoices: invoices.filter((invoice) => invoice.status === "paid").length,
     openInvoices: invoices.filter((invoice) => invoice.status === "open").length,
   };

@@ -14,7 +14,15 @@ export const organizationTypeSchema = z.enum(["startup", "business"]);
 export const serviceTypeSchema = z.enum(["api", "mcp", "saas", "other"]);
 export const serviceStatusSchema = z.enum(["draft", "unlisted", "published"]);
 export const servicePlanStatusSchema = z.enum(["draft", "active", "inactive", "archived"]);
-export const orderStatusSchema = z.enum(["draft", "pending", "confirmed", "completed", "cancelled"]);
+export const orderStatusSchema = z.enum([
+  "draft",
+  "pending",
+  "proposed",
+  "confirmed",
+  "completed",
+  "cancelled",
+  "rejected",
+]);
 
 export type UserType = z.infer<typeof userTypeSchema>;
 export type ServiceType = z.infer<typeof serviceTypeSchema>;

@@ -25,7 +25,7 @@ import { useStateUrl } from "#/lib/hooks";
 import { useRequest } from "#/lib/hooks/use-request";
 import Link, { useRouter } from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
-import { formatDate } from "#/lib/utils";
+import { formatDate, getOrderTitle } from "#/lib/utils";
 
 const filters = [
   { label: "All", value: "all" },
@@ -178,11 +178,12 @@ export default function OrderList({ side }: { side: "buyer" | "seller" }) {
               )}
               {orders.data?.map((order) => {
                 const peer = getPeer(order);
+                const orderTitle = getOrderTitle(order);
                 return (
                   <TableRow key={order.id}>
                     <TableCell>
                       <Link className={"font-medium hover:underline"} href={`${text.path}/${order.id}`}>
-                        {order.service?.name ?? order.name}
+                        {orderTitle}
                       </Link>
                       {order.plan && <p className={"text-muted-foreground"}>{order.plan.name}</p>}
                     </TableCell>
@@ -204,10 +205,7 @@ export default function OrderList({ side }: { side: "buyer" | "seller" }) {
                     <TableCell>
                       <div className={"flex gap-2 max-md:mt-2 md:justify-end"}>
                         <Button asChild size={"sm"} variant={"outline"}>
-                          <Link
-                            aria-label={`View Order: ${order.service?.name ?? order.name}`}
-                            href={`${text.path}/${order.id}`}
-                          >
+                          <Link aria-label={`View Order: ${orderTitle}`} href={`${text.path}/${order.id}`}>
                             View Order
                           </Link>
                         </Button>

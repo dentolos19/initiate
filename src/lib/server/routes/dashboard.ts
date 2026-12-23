@@ -3,7 +3,7 @@ import { and, eq, gte } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 
-import { serviceCountExtras } from "#/lib/database/query-fragments.js";
+import { publicOrganization, serviceCountExtras } from "#/lib/database/query-fragments.js";
 import { order } from "#/lib/database/schema.js";
 import { logError } from "#/lib/http.server.js";
 import { sumByCurrency } from "#/lib/money.js";
@@ -11,6 +11,7 @@ import { generationOptions } from "#/lib/server/integrations/ai.js";
 import { database } from "#/lib/server/integrations/database.js";
 import { checkMembership, getOrganization, getUser } from "#/lib/server/lib/utils.js";
 import { createLimitMiddleware } from "#/lib/server/middlewares.js";
+import { getOrderTitle } from "#/lib/utils.js";
 
 const dashboard = new Hono();
 
@@ -260,7 +261,7 @@ dashboard.get("/transactions/recent", async (c) => {
         id: order.id,
         date: order.createdAt.toISOString(),
         customer: order.user ? `${order.user.firstName} ${order.user.lastName ?? ""}`.trim() : "Unknown",
-        service: order.service?.name ?? order.name,
+        service: getOrderTitle(order),
         plan: order.plan?.name || "Custom",
         amount: sumByCurrency(order.invoices.filter((invoice) => invoice.status !== "void")),
         status: order.status,
@@ -290,16 +291,16 @@ dashboard.get("/insights", createLimitMiddleware("AI_LIMIT"), async (c) => {
 
   try {
     //  comprehensive dashboard data for AI analysis
-    const [metrics, services, recentOrders, monthlyTrends] = await Promise.all([
+    const [metrics, services, recentOrders, monthlyRevenue] = await Promise.all([
       // basic metrics
       (async () => {
         const paidInvoices = await database.query.orderInvoice.findMany({
           where: { ...whereClause, status: "paid" },
           columns: { amount: true, currency: true, paidAt: true },
         });
-        const totalRevenue = paidInvoices.reduce((sum, invoice) => sum + invoice.amount, 0);
+        const totalRevenue = sumByCurrency(paidInvoices);
         const totalTransactions = await database.$count(order, eq(order.organizationId, organization.id));
-        return { totalRevenue: totalRevenue / 100, totalTransactions };
+        return { totalRevenue, totalTransactions };
       })(),
 
       // service performance
@@ -309,7 +310,7 @@ dashboard.get("/insights", createLimitMiddleware("AI_LIMIT"), async (c) => {
         with: {
           orders: {
             with: {
-              invoices: { where: { status: "paid" }, columns: { amount: true } },
+              invoices: { where: { status: "paid" }, columns: { amount: true, currency: true } },
             },
           },
         },
@@ -335,58 +336,56 @@ dashboard.get("/insights", createLimitMiddleware("AI_LIMIT"), async (c) => {
             status: "paid",
             paidAt: { gte: lastMonth },
           },
-          columns: { amount: true, paidAt: true },
+          columns: { amount: true, currency: true, paidAt: true },
         });
 
-        return lastMonthInvoices.reduce((sum, invoice) => sum + invoice.amount, 0) / 100;
+        return sumByCurrency(lastMonthInvoices);
       })(),
     ]);
 
-    // data for analysis
-    // Consolidate all fetched metrics and derived analytics into a single object
-    // - totalRevenue: overall paid invoice revenue
-    // - totalTransactions: count of all service orders
-    // - avgOrderValue: average revenue per order
-    // - monthlyRevenue: revenue from the past 30 days
-    // - servicesCount: number of services analyzed
-    // - topServices: top 5 services by revenue, each with name, order count, and revenue
-    // - recentActivity: details of the 10 most recent orders (service name, status, date)
-    // - businessStage: automatically classified as "startup", "early", "growth", or "established"
+    const formatMajor = (sums: { amount: number; currency: string }[]) =>
+      sums.map(({ amount, currency }) => ({ amount: amount / 100, currency }));
+    const largestRevenueMajor = Math.max(0, ...metrics.totalRevenue.map((sum) => sum.amount / 100));
+
+    // data for analysis — keep currencies apart so different currencies are never summed together
     const dashboardData = {
-      totalRevenue: metrics.totalRevenue,
+      totalRevenueByCurrency: formatMajor(metrics.totalRevenue),
       totalTransactions: metrics.totalTransactions,
-      avgOrderValue: metrics.totalTransactions > 0 ? metrics.totalRevenue / metrics.totalTransactions : 0,
-      monthlyRevenue: monthlyTrends,
+      monthlyRevenueByCurrency: formatMajor(monthlyRevenue),
       servicesCount: services.length,
       topServices: services
-        .map((service) => ({
-          name: service.name,
-          orders: service.ordersCount,
-          revenue:
-            service.orders.reduce(
-              (sum, order) => sum + order.invoices.reduce((orderSum, invoice) => orderSum + invoice.amount, 0),
-              0,
-            ) / 100,
-        }))
-        .sort((a, b) => b.revenue - a.revenue)
+        .map((service) => {
+          const revenue = sumByCurrency(service.orders.flatMap((order) => order.invoices));
+          return {
+            name: service.name,
+            orders: service.ordersCount,
+            revenueByCurrency: formatMajor(revenue),
+          };
+        })
+        .sort(
+          (a, b) =>
+            Math.max(0, ...b.revenueByCurrency.map((item) => item.amount)) -
+              Math.max(0, ...a.revenueByCurrency.map((item) => item.amount)) || b.orders - a.orders,
+        )
         .slice(0, 5),
       recentActivity: recentOrders.slice(0, 10).map((order) => ({
-        service: order.service?.name ?? order.name,
+        service: getOrderTitle(order),
         status: order.status,
         date: order.createdAt.toISOString().split("T")[0],
       })),
       businessStage:
-        metrics.totalRevenue === 0
+        largestRevenueMajor === 0
           ? "startup"
-          : metrics.totalRevenue < 1000
+          : largestRevenueMajor < 1000
             ? "early"
-            : metrics.totalRevenue < 10000
+            : largestRevenueMajor < 10000
               ? "growth"
               : "established",
     };
 
     //  insights
     const orgs = await database.query.organization.findFirst({
+      ...publicOrganization,
       where: { id: organization.id },
     });
 
@@ -401,6 +400,7 @@ dashboard.get("/insights", createLimitMiddleware("AI_LIMIT"), async (c) => {
 
     **Context:**
     - Business Stage: ${dashboardData.businessStage} (startup = $0 revenue, early = <$1k, growth = <$10k, established = $10k+)
+    - Never add amounts in different currencies together.
     - Time Period: Last 30 days of operation
     - Current Date: ${new Date().toISOString().split("T")[0]}
 
@@ -442,7 +442,7 @@ dashboard.get("/insights", createLimitMiddleware("AI_LIMIT"), async (c) => {
     return c.json({
       insights: result.text,
       dataAnalyzed: {
-        totalRevenue: dashboardData.totalRevenue,
+        revenueByCurrency: formatMajor(metrics.totalRevenue),
         totalTransactions: dashboardData.totalTransactions,
         servicesAnalyzed: dashboardData.servicesCount,
         businessStage: dashboardData.businessStage,

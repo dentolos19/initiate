@@ -13,7 +13,7 @@ import {
 } from "#/components/ui/table";
 import { OrderInvoice } from "#/lib/backend/connectors/orders";
 import Link from "#/lib/navigation";
-import { formatAmount, formatDate } from "#/lib/utils";
+import { formatAmount, formatDate, getOrderTitle } from "#/lib/utils";
 
 /** Invoices a buyer received. Set `showOrder` where they come from more than one order. */
 export default function InvoiceTable({
@@ -75,7 +75,7 @@ export default function InvoiceTable({
               {showOrder && (
                 <TableCell data-label={"Order"}>
                   <div className={"min-w-0"}>
-                    <p>{invoice.order?.service?.name ?? invoice.order?.name ?? "Not available"}</p>
+                    <p>{invoice.order ? getOrderTitle(invoice.order) : "Not available"}</p>
                     {seller && <p className={"text-muted-foreground"}>{seller}</p>}
                   </div>
                 </TableCell>

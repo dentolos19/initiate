@@ -55,6 +55,20 @@ export function toWebUrl(address: string | null | undefined) {
   return url?.protocol === "https:" || url?.protocol === "http:" ? url.href : undefined;
 }
 
+/**
+ * What an order is called. An order made from a proposal has no service, and older ones kept the column's default name,
+ * with the proposal's title in the description.
+ */
+export function getOrderTitle(order: {
+  description?: string | null;
+  name?: string | null;
+  service?: { name: string } | null;
+}) {
+  if (order.service?.name) return order.service.name;
+  if ((!order.name || order.name === "Order") && order.description) return order.description;
+  return order.name || "Order";
+}
+
 export function formatPrice(price: Price) {
   const { currency, type } = price;
 

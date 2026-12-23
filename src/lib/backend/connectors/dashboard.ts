@@ -40,7 +40,8 @@ export type DashboardTransaction = z.infer<typeof dashboardTransactionSchema>;
 export const dashboardInsightsSchema = z.object({
   insights: z.string(),
   dataAnalyzed: z.object({
-    totalRevenue: z.number(),
+    // In whole units of the currency, not cents.
+    revenueByCurrency: z.object({ amount: z.number(), currency: z.string() }).array(),
     totalTransactions: z.number(),
     servicesAnalyzed: z.number(),
     businessStage: z.string(),

@@ -148,9 +148,10 @@ export default function AdvisorProvider(props: LayoutProps) {
         <PopoverTrigger asChild>
           <button
             aria-label="Open Advisor"
+            title="Open Advisor"
             type="button"
             className={cn(
-              "fixed right-4 bottom-[calc(1rem+var(--concept-notice-height))] z-50 cursor-pointer rounded-lg border bg-secondary p-3 transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              "fixed right-4 bottom-[calc(1rem+var(--concept-notice-height))] z-50 cursor-pointer rounded-lg border bg-background p-3 shadow-md transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
               buttonVisible || "hidden",
             )}
             onClick={() => setPopoverOpen(true)}
