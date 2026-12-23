@@ -14,32 +14,10 @@ import {
 
 export default function mapConnectors(primitives: BackendPrimitives) {
   return {
-    queryOrganizations: async (query?: string, page: number = 1, limit: number = 10): Promise<Organization[]> => {
-      const params = new URLSearchParams({
-        page: page.toString(),
-        limit: limit.toString(),
-      });
-      if (query) {
-        params.append("query", query);
-      }
-      const response = await primitives.get(`/organization?${params}`);
-      return organizationSchema.array().parse(response);
-    },
-
     searchOrganizations: async (query: string, page: number = 1, limit: number = 10): Promise<Organization[]> => {
       const response = await primitives.get(
         `/organization/search?${new URLSearchParams({
           query: query,
-          page: page.toString(),
-          limit: limit.toString(),
-        })}`,
-      );
-      return organizationSchema.array().parse(response);
-    },
-
-    popularOrganizations: async (page: number = 1, limit: number = 10): Promise<Organization[]> => {
-      const response = await primitives.get(
-        `/organization/popular?${new URLSearchParams({
           page: page.toString(),
           limit: limit.toString(),
         })}`,

@@ -1,9 +1,8 @@
 import { z } from "zod";
 
-import { Order, OrderInvoice, orderInvoiceSchema, orderSchema } from "#/lib/backend/connectors/orders";
+import { OrderInvoice, orderInvoiceSchema } from "#/lib/backend/connectors/orders";
 import { BackendPrimitives } from "#/lib/backend/primitives";
 import {
-  OrderStatus,
   Service,
   ServicePlan,
   servicePlanSchema,
@@ -14,18 +13,6 @@ import {
 
 export default function mapConnectors(primitives: BackendPrimitives) {
   return {
-    queryServices: async (query?: string, page: number = 1, limit: number = 10): Promise<Service[]> => {
-      const params = new URLSearchParams({
-        page: page.toString(),
-        limit: limit.toString(),
-      });
-      if (query) {
-        params.append("query", query);
-      }
-      const response = await primitives.get(`/service?${params}`);
-      return serviceSchema.array().parse(response);
-    },
-
     searchServices: async (query: string, page: number = 1, limit: number = 10): Promise<Service[]> => {
       const response = await primitives.get(
         `/service/search?${new URLSearchParams({
@@ -94,18 +81,6 @@ export default function mapConnectors(primitives: BackendPrimitives) {
 
     deleteService: async (id: string): Promise<void> => {
       await primitives.delete(`/service/${id}`);
-    },
-
-    getServiceOrders: async (id: string, filter?: OrderStatus): Promise<Order[]> => {
-      const params = new URLSearchParams();
-      if (filter) params.append("filter", filter);
-      const response = await primitives.get(`/service/${id}/orders?${params}`);
-      return orderSchema.array().parse(response);
-    },
-
-    getSimilarServices: async (id: string): Promise<Service[]> => {
-      const response = await primitives.get(`/service/${id}/similar`);
-      return serviceSchema.array().parse(response);
     },
 
     likeService: async (id: string): Promise<void> => {

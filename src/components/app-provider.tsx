@@ -5,7 +5,6 @@ import AdvisorProvider from "#/lib/providers/advisor";
 import { PromptProvider } from "#/lib/providers/prompt";
 import SessionProvider from "#/lib/providers/session";
 import ThemeProvider from "#/lib/providers/theme";
-import TourProvider from "#/lib/providers/tour";
 
 export default function AppProvider(props: { children?: ReactNode }) {
   return (
@@ -13,9 +12,7 @@ export default function AppProvider(props: { children?: ReactNode }) {
       <SessionProvider>
         <TooltipProvider>
           <PromptProvider>
-            <AdvisorProvider>
-              <TourProvider>{props.children}</TourProvider>
-            </AdvisorProvider>
+            <AdvisorProvider>{props.children}</AdvisorProvider>
           </PromptProvider>
         </TooltipProvider>
       </SessionProvider>

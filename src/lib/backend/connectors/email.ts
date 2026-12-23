@@ -28,16 +28,5 @@ export default function mapConnectors(primitives: BackendPrimitives) {
       const response = await primitives.patch("/preferences", preferences);
       return emailPreferencesSchema.parse(response);
     },
-
-    // Email Testing
-    sendTestNewsletter: async (): Promise<{ message: string }> => {
-      const response = await primitives.post("/api/test-newsletter");
-      return z.object({ message: z.string() }).parse(response);
-    },
-
-    sendTestEmail: async (): Promise<{ message: string }> => {
-      const response = await primitives.post("/api/test-email");
-      return z.object({ message: z.string() }).parse(response);
-    },
   };
 }

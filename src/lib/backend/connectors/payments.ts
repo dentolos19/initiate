@@ -1,11 +1,6 @@
 import { OrderInvoice, orderInvoiceSchema } from "#/lib/backend/connectors/orders";
 import { BackendPrimitives } from "#/lib/backend/primitives";
-import {
-  PaymentAccount,
-  paymentAccountSchema,
-  PaymentResult,
-  paymentResultSchema,
-} from "#/lib/backend/schema/payments";
+import { PaymentResult, paymentResultSchema } from "#/lib/backend/schema/payments";
 
 type InvoicePaymentResult = PaymentResult & { invoice: OrderInvoice };
 
@@ -16,11 +11,6 @@ export default function mapConnectors(primitives: BackendPrimitives) {
     getInvoice: async (invoiceId: string): Promise<OrderInvoice> => {
       const response = await primitives.get(`/payments/invoices/${invoiceId}`);
       return orderInvoiceSchema.parse(response);
-    },
-
-    getAccount: async (): Promise<PaymentAccount> => {
-      const response = await primitives.get("/payments/account");
-      return paymentAccountSchema.parse(response);
     },
 
     payInvoice: async (invoiceId: string, outcome: "approved" | "declined"): Promise<InvoicePaymentResult> => {

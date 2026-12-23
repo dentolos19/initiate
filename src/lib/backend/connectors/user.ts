@@ -20,18 +20,6 @@ import {
 
 export default function mapConnectors(primitives: BackendPrimitives) {
   return {
-    queryUsers: async (query?: string, page: number = 1, limit: number = 10): Promise<User[]> => {
-      const params = new URLSearchParams({
-        page: page.toString(),
-        limit: limit.toString(),
-      });
-      if (query) {
-        params.append("query", query);
-      }
-      const response = await primitives.get(`/user?${params}`);
-      return userSchema.array().parse(response);
-    },
-
     searchUsers: async (query: string, page: number = 1, limit: number = 10): Promise<User[]> => {
       const response = await primitives.get(
         `/user/search?${new URLSearchParams({
@@ -156,34 +144,6 @@ export default function mapConnectors(primitives: BackendPrimitives) {
         })}`,
       );
       return communityProposalSchema.array().parse(response);
-    },
-
-    getUserFollowers: async (
-      id: "current" | string = "current",
-      page: number = 1,
-      limit: number = 10,
-    ): Promise<User[]> => {
-      const response = await primitives.get(
-        `/user/${id}/followers?${new URLSearchParams({
-          page: page.toString(),
-          limit: limit.toString(),
-        })}`,
-      );
-      return userSchema.array().parse(response);
-    },
-
-    getUserFollowings: async (
-      id: "current" | string = "current",
-      page: number = 1,
-      limit: number = 10,
-    ): Promise<User[]> => {
-      const response = await primitives.get(
-        `/user/${id}/followings?${new URLSearchParams({
-          page: page.toString(),
-          limit: limit.toString(),
-        })}`,
-      );
-      return userSchema.array().parse(response);
     },
 
     followUser: async (id: string): Promise<User> => {

@@ -3,7 +3,7 @@ import { createMiddleware } from "hono/factory";
 
 import { HttpError, logError } from "#/lib/http.server.js";
 import { withinLimit } from "#/lib/rate-limit.server.js";
-import { createAuth, getAuth } from "#/lib/server/integrations/auth.js";
+import { createAuth } from "#/lib/server/integrations/auth.js";
 import { createDatabase } from "#/lib/server/integrations/database.js";
 import { resolveOrganizationAccess } from "#/lib/server/lib/organization-access.js";
 import { getCallerKey } from "#/lib/server/lib/utils.js";
@@ -36,29 +36,6 @@ export function createSessionMiddleware() {
       orgId: organization.organizationId,
     });
 
-    await next();
-  });
-}
-
-export function createAuthMiddleware(allowedPaths?: string[]) {
-  return createMiddleware(async (c, next) => {
-    // Check if the request path is in the allowed paths
-    const isAllowed = allowedPaths?.some((allowedPath) => c.req.path.endsWith(allowedPath));
-
-    if (isAllowed) {
-      // Allow requests to the allowed paths
-      return next();
-    }
-
-    // Get authentication information
-    const auth = getAuth(c);
-
-    if (!auth?.userId) {
-      // Block unauthenticated requests
-      return c.json({ message: "Unauthorized." }, 401);
-    }
-
-    // Allow authenticated requests
     await next();
   });
 }

@@ -134,11 +134,6 @@ export default function mapConnectors(primitives: BackendPrimitives) {
       return orderMilestoneSchema.array().parse(response);
     },
 
-    getOrderMilestone: async (orderId: string, milestoneId: string): Promise<OrderMilestone> => {
-      const response = await primitives.get(`/orders/${orderId}/milestones/${milestoneId}`);
-      return orderMilestoneSchema.parse(response);
-    },
-
     createOrderMilestone: async (orderId: string, data: Record<string, unknown>): Promise<OrderMilestone> => {
       const response = await primitives.post(`/orders/${orderId}/milestones`, data);
       return orderMilestoneSchema.parse(response);

@@ -34,14 +34,6 @@ export const dashboardTransactionSchema = z.object({
   status: z.string(),
 });
 
-export const dashboardAdminStatsSchema = z.object({
-  users: z.number(),
-  organizations: z.number(),
-  services: z.number(),
-  orders: z.number(),
-  platformRevenue: z.string(),
-});
-
 export type DashboardMetrics = z.infer<typeof dashboardMetricsSchema>;
 export type DashboardChartData = z.infer<typeof dashboardChartDataSchema>;
 export type DashboardService = z.infer<typeof dashboardServiceSchema>;
@@ -67,11 +59,6 @@ export default function mapConnectors_dashboard(primitives: BackendPrimitives) {
 
     getRevenueChart: async (): Promise<DashboardChartData[]> => {
       const response = await primitives.get("/dashboard/charts/revenue");
-      return z.array(dashboardChartDataSchema).parse(response);
-    },
-
-    getSignupsChart: async (): Promise<DashboardChartData[]> => {
-      const response = await primitives.get("/dashboard/charts/signups");
       return z.array(dashboardChartDataSchema).parse(response);
     },
 

@@ -14,10 +14,8 @@ export const servicePlanStatusSchema = z.enum(["draft", "active", "inactive", "a
 export const orderStatusSchema = z.enum(["draft", "pending", "confirmed", "completed", "cancelled"]);
 
 export type UserType = z.infer<typeof userTypeSchema>;
-export type OrganizationType = z.infer<typeof organizationTypeSchema>;
 export type ServiceType = z.infer<typeof serviceTypeSchema>;
 export type ServiceStatus = z.infer<typeof serviceStatusSchema>;
-export type ServicePlanStatus = z.infer<typeof servicePlanStatusSchema>;
 export type OrderStatus = z.infer<typeof orderStatusSchema>;
 
 const stringArraySchema = z

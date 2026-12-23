@@ -38,24 +38,8 @@ export const messageRoomSchema = z.object({
   organizations: z.array(z.object({ organization: organizationSchema })).nullish(),
 });
 
-export const userParticipant = z.object({
-  userId: z.string(),
-
-  // Relationships
-  room: messageRoomSchema,
-});
-
-export const organizationParticipant = z.object({
-  organizationId: z.string(),
-
-  // Relationships
-  room: messageRoomSchema,
-});
-
 export type Message = z.infer<typeof messageSchema>;
 export type MessageRoom = z.infer<typeof messageRoomSchema>;
-export type UserParticipant = z.infer<typeof userParticipant>;
-export type OrganizationParticipant = z.infer<typeof organizationParticipant>;
 
 export default function mapConnectors(primitives: BackendPrimitives) {
   return {
@@ -89,18 +73,6 @@ export default function mapConnectors(primitives: BackendPrimitives) {
       return messageRoomSchema.array().parse(response);
     },
 
-    // Get room participations for the current user
-    getUserParticipations: async (): Promise<UserParticipant[]> => {
-      const response = await primitives.get("/messages/participations?context=user");
-      return userParticipant.array().parse(response);
-    },
-
-    // Get organization participations for the current organization
-    getOrganizationParticipations: async (): Promise<OrganizationParticipant[]> => {
-      const response = await primitives.get("/messages/participations?context=organization");
-      return organizationParticipant.array().parse(response);
-    },
-
     getRoom: async (roomId: string): Promise<MessageRoom> => {
       const response = await primitives.get(`/messages/rooms/${roomId}`);
       return messageRoomSchema.parse(response);
@@ -110,15 +82,6 @@ export default function mapConnectors(primitives: BackendPrimitives) {
       const url = new URL(`${BACKEND_URL}/messages/rooms/${encodeURIComponent(roomId)}/connect`, window.location.href);
       url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
       return new WebSocket(url);
-    },
-
-    updateMessage: async (messageId: string, data: Record<string, unknown>) => {
-      const response = await primitives.put(`/messages/${messageId}`, data);
-      return messageSchema.parse(response);
-    },
-
-    deleteMessage: async (messageId: string) => {
-      await primitives.delete(`/messages/${messageId}`);
     },
 
     // AI chat summary
