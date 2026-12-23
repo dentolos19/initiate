@@ -76,7 +76,7 @@ realtimekit.post("/rooms", async (c) => {
   if (!call) {
     meeting = await realtimeKitRequest<Meeting>("/meetings", {
       method: "POST",
-      body: JSON.stringify({ title: `Initiate call ${messageRoomId}` }),
+      body: JSON.stringify({ title: enableVideo ? "Video Call" : "Voice Call" }),
     });
     [call] = await database
       .insert(callTable)
@@ -110,7 +110,7 @@ realtimekit.post("/rooms", async (c) => {
     meetingId: meeting.id,
     authToken: participant.token,
     room: {
-      name: meeting.title ?? `Call ${messageRoomId}`,
+      name: meeting.title ?? "Call",
       enableVideo,
     },
   });
