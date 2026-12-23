@@ -1,12 +1,8 @@
-import { type ClassValue, clsx } from "clsx";
 import { toast } from "sonner";
-import { twMerge } from "tailwind-merge";
 
 import { Price } from "#/lib/backend/schema/prices";
 
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
-}
+export { cn } from "cn";
 
 export function getLabel(store: { label: string; value: unknown }[], value: unknown, defaultValue?: string) {
   const item = store.find((item) => item.value === value);

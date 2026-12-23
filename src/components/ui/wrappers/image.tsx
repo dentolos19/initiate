@@ -1,7 +1,7 @@
-import clsx from "clsx";
 import { type ImgHTMLAttributes, useEffect, useState } from "react";
 
 import { AvatarImage } from "#/components/ui/avatar";
+import { cn } from "#/lib/utils";
 
 type ImageWrapperProps = Omit<ImgHTMLAttributes<HTMLImageElement>, "src" | "alt"> & {
   src?: string | null;
@@ -28,7 +28,7 @@ export default function ImageWrapper(props: ImageWrapperProps) {
   return (
     <img
       {...imageProps}
-      className={clsx("block object-cover", props.className)}
+      className={cn("block object-cover", props.className)}
       src={source || "/assets/placeholder.webp"}
       alt={props.alt ?? "Image"}
       width={fill ? undefined : props.width}

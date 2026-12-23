@@ -1,5 +1,3 @@
-import "dotenv/config";
-
 export const ENVIRONMENT = process.env.NODE_ENV === "production" ? "production" : "development";
 export const PLATFORM_URL = ENVIRONMENT === "production" ? "https://initiate.dennise.me" : "http://localhost:3000";
 
