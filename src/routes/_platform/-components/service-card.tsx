@@ -19,7 +19,7 @@ export default function ServiceCard(props: ComponentProps<"div"> & { data: Servi
       href={`/services/${service.id}`}
     >
       <div className={"relative aspect-[4/3] border-b"}>
-        <ImageWrapper className={"size-full"} src={service.imageUrl} alt={service.name} />
+        <ImageWrapper className={"size-full"} src={service.imageUrl ?? service.bannerUrl} alt={service.name} />
         {service.similarity > 0 && !props.hideSimilarityScore && (
           <Badge className={"absolute top-2 right-2 bg-background"} variant={"outline"}>
             {(service.similarity * 100).toFixed(0)}% match

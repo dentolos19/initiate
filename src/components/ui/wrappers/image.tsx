@@ -44,7 +44,10 @@ export default function ImageWrapper(props: ImageWrapperProps) {
           props.className,
         )}
       >
-        <span aria-hidden={"true"} className={"text-[34cqmin] leading-none font-semibold tracking-tight"}>
+        <span
+          aria-hidden={"true"}
+          className={"text-[clamp(1rem,26cqmin,2.75rem)] leading-none font-semibold tracking-tight"}
+        >
           {getInitials(alt)}
         </span>
       </span>

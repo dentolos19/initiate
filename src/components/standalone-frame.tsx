@@ -9,9 +9,11 @@ export default function StandaloneFrame({ children }: { children: ReactNode }) {
   return (
     <div className={"grid min-h-full lg:grid-cols-2"}>
       <div className={"relative hidden flex-col justify-between overflow-hidden border-r bg-muted/40 p-10 lg:flex"}>
-        <ThemeParticles className={"absolute inset-0"} />
-        <HomeLink />
-        <div className={"relative max-w-lg"}>
+        <ThemeParticles className={"pointer-events-none absolute inset-0 opacity-40"} />
+        <div className={"relative z-10"}>
+          <HomeLink />
+        </div>
+        <div className={"relative z-10 max-w-lg"}>
           <p className={"text-3xl leading-tight font-semibold tracking-tight text-balance xl:text-4xl"}>
             Find the right digital service, and work with the people who build it.
           </p>

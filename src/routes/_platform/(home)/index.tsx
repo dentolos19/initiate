@@ -28,6 +28,7 @@ function Page() {
   const session = useSession();
   const { showAdvisorPopover } = useAdvisor();
 
+  const [attempt, setAttempt] = useState<number>(0);
   const [failed, setFailed] = useState<boolean>(false);
   const [latestServices, setLatestServices] = useState<Service[]>();
   const [popularServices, setPopularServices] = useState<Service[]>();
@@ -41,6 +42,7 @@ function Page() {
 
   useEffect(() => {
     let active = true;
+    setFailed(false);
     Promise.all([backend.service.popularServices(), backend.service.latestServices()])
       .then(([popular, latest]) => {
         if (!active) return;
@@ -63,7 +65,7 @@ function Page() {
     return () => {
       active = false;
     };
-  }, [backend.community, backend.service]);
+  }, [attempt, backend.community, backend.service]);
 
   return (
     <PageShell>
@@ -106,7 +108,7 @@ function Page() {
                   "h-13 w-full rounded-lg border border-input bg-background pr-4 pl-12 text-base transition-[border-color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
                 }
                 name={"query"}
-                placeholder={"I want to answer customers faster…"}
+                placeholder={"Answer customers faster…"}
                 type={"search"}
               />
             </div>
@@ -190,7 +192,11 @@ function Page() {
       </div>
 
       {failed ? (
-        <Empty title={"Services could not load"} description={"Check your connection, then refresh the page."} />
+        <Empty title={"Services could not load"} description={"Check your connection, then try again."}>
+          <Button variant={"outline"} onClick={() => setAttempt((current) => current + 1)}>
+            Try Again
+          </Button>
+        </Empty>
       ) : (
         <>
           <ServiceShelf href={"/market/popular"} services={popularServices} title={"Popular Services"} />

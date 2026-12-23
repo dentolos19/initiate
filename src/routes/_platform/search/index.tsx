@@ -31,6 +31,7 @@ function Page() {
   const query = searchParams.get("query")?.trim() ?? "";
   const tab = tabs.find((tab) => tab === searchParams.get("tab")) ?? "services";
 
+  const [attempt, setAttempt] = useState(0);
   const [results, setResults] = useState<{ [Key in keyof Results]?: Results[Key] | "error" }>({});
   const [suggestion, setSuggestion] = useState<Service>();
 
@@ -62,7 +63,7 @@ function Page() {
     return () => {
       active = false;
     };
-  }, [backend.organization, backend.service, backend.user, query]);
+  }, [attempt, backend.organization, backend.service, backend.user, query]);
 
   useEffect(() => {
     setSuggestion(undefined);
@@ -153,6 +154,7 @@ function Page() {
             <ResultList
               empty={"No services match your search"}
               items={results.services}
+              onRetry={() => setAttempt((value) => value + 1)}
               render={(services) => <ServiceGrid services={services} />}
             />
           </TabsContent>
@@ -160,6 +162,7 @@ function Page() {
             <ResultList
               empty={"No organizations match your search"}
               items={results.organizations}
+              onRetry={() => setAttempt((value) => value + 1)}
               render={(organizations) => (
                 <div className={"grid gap-3 sm:grid-cols-2 xl:grid-cols-3"}>
                   {organizations.map((organization) => (
@@ -173,6 +176,7 @@ function Page() {
             <ResultList
               empty={"No people match your search"}
               items={results.users}
+              onRetry={() => setAttempt((value) => value + 1)}
               render={(users) => (
                 <div className={"grid gap-3 sm:grid-cols-2 xl:grid-cols-3"}>
                   {users.map((user) => (
@@ -188,10 +192,21 @@ function Page() {
   );
 }
 
-function ResultList<T>(props: { empty: string; items?: T[] | "error"; render: (items: T[]) => ReactNode }) {
+function ResultList<T>(props: {
+  empty: string;
+  items?: T[] | "error";
+  onRetry: () => void;
+  render: (items: T[]) => ReactNode;
+}) {
   if (!props.items) return <ServiceGridSkeleton />;
   if (props.items === "error") {
-    return <Empty title={"This search did not work"} description={"Wait a moment, then try again."} />;
+    return (
+      <Empty title={"This search did not work"} description={"Wait a moment, then try again."}>
+        <Button variant={"outline"} onClick={props.onRetry}>
+          Try Again
+        </Button>
+      </Empty>
+    );
   }
   if (props.items.length === 0) {
     return (

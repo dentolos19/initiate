@@ -127,7 +127,7 @@ export default function AppNavigation({ className, ...props }: ComponentProps<"h
           defaultValue={query}
           enterKeyHint={"search"}
           name={"query"}
-          placeholder={"Search services and people"}
+          placeholder={"Search…"}
           type={"search"}
         />
       </form>

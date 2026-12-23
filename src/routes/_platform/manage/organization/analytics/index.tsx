@@ -146,7 +146,7 @@ function Page() {
           </Button>
         </Empty>
       ) : (
-        <div className={"grid border-b xl:grid-cols-2 xl:divide-x"}>
+        <div className={"grid border-b 2xl:grid-cols-2 2xl:divide-x"}>
           <section className={"min-w-0"}>
             <h2 className={"px-4 pt-6 pb-2 font-semibold sm:px-6"}>Services by Revenue</h2>
             <Table stacked>
@@ -185,7 +185,7 @@ function Page() {
               </TableBody>
             </Table>
           </section>
-          <section className={"min-w-0 max-xl:border-t"}>
+          <section className={"min-w-0 max-2xl:border-t"}>
             <h2 className={"px-4 pt-6 pb-2 font-semibold sm:px-6"}>Recent Orders</h2>
             <Table stacked>
               <TableHeader>
@@ -218,7 +218,7 @@ function Page() {
                       {formatDate(order.date)}
                     </TableCell>
                     <TableCell className={"tabular-nums md:text-right"} data-label={"Invoiced"}>
-                      {formatSums(order.amount)}
+                      {order.amount.length ? formatSums(order.amount) : <span aria-label={"No invoice"}>–</span>}
                     </TableCell>
                   </TableRow>
                 ))}
