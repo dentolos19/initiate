@@ -47,3 +47,38 @@ export const userCountExtras = {
   followingsCount: (row: typeof user) =>
     sql<number>`(select count(*) from ${userFollow} where ${userFollow.userId} = ${row.id})`.mapWith(Number),
 };
+
+/** The user columns anyone may read. The email, prompt, settings, and account type stay with the user. */
+export const publicUser = {
+  columns: {
+    id: true,
+    firstName: true,
+    lastName: true,
+    description: true,
+    tagline: true,
+    location: true,
+    bannerUrl: true,
+    imageUrl: true,
+    createdAt: true,
+    updatedAt: true,
+  },
+} as const;
+
+/** The organization columns anyone may read, without the payment account and auth metadata. */
+export const publicOrganization = {
+  columns: {
+    id: true,
+    name: true,
+    slug: true,
+    type: true,
+    description: true,
+    tagline: true,
+    tags: true,
+    location: true,
+    verified: true,
+    bannerUrl: true,
+    imageUrl: true,
+    createdAt: true,
+    updatedAt: true,
+  },
+} as const;

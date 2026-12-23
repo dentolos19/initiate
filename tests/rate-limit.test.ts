@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { limitAuthRequest } from "#/lib/auth/rate-limit";
+import { limitAuthRequest } from "#/lib/rate-limit.server";
 
 function request(path: string, init: { ip?: string; method?: string } = {}) {
   const { ip = "203.0.113.7", method = "POST" } = init;
@@ -23,7 +23,13 @@ function limiter(success: boolean) {
 
 describe("limitAuthRequest", () => {
   test("returns 429 for a limited IP on credential endpoints", async () => {
-    for (const path of ["/sign-in/email", "/sign-up/email", "/request-password-reset", "/reset-password"]) {
+    for (const path of [
+      "/sign-in/email",
+      "/sign-up/email",
+      "/request-password-reset",
+      "/reset-password",
+      "/change-password",
+    ]) {
       const counter = limiter(false);
       const response = await limitAuthRequest(request(path), counter);
       expect(response?.status).toBe(429);

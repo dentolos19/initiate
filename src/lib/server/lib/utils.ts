@@ -1,38 +1,48 @@
+import { or, sql } from "drizzle-orm";
+import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { Context } from "hono";
 
 import {
   communityPostCountExtras,
   organizationCountExtras,
+  publicOrganization,
+  publicUser,
   serviceCountExtras,
   userCountExtras,
 } from "#/lib/database/query-fragments.js";
 import { communityPost } from "#/lib/database/schema.js";
+import { logError } from "#/lib/http.server.js";
+import { withinLimit } from "#/lib/rate-limit.server.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
 import { database, insertEmbedding, searchEmbeddings } from "#/lib/server/integrations/database.js";
 
-export function slugify(text: string) {
-  if (!text) return "";
-  return text
-    .toString()
-    .toLowerCase()
-    .trim()
-    .replace(/\s+/g, "_")
-    .replace(/[^\w-]+/g, "")
-    .replace(/--+/g, "_");
+const MAX_PAGE_SIZE = 100;
+const MAX_QUERY_LENGTH = 200;
+
+function clamp(value: number, minimum: number, maximum: number) {
+  return Math.min(Math.max(Math.trunc(value) || minimum, minimum), maximum);
 }
 
-export function safeParseInt(value: string | undefined, fallback: number = 1) {
-  const parsed = parseInt(value ?? "", 10);
-  return isNaN(parsed) ? fallback : parsed;
+/** Reads `page` and `limit` within bounds, so a caller can never ask for a whole table at once. */
+export function getPagination(context: Context) {
+  return {
+    page: clamp(Number(context.req.query("page") ?? 1), 1, 1000),
+    limit: clamp(Number(context.req.query("limit") ?? 10), 1, MAX_PAGE_SIZE),
+  };
+}
+
+/** Identifies a caller for rate limits: signed-in users by account, and guests by IP. */
+export function getCallerKey(context: Context) {
+  return getAuth(context).userId ?? context.req.header("cf-connecting-ip") ?? "unknown";
+}
+
+// D1 rejects `LIKE` patterns over 50 bytes, and `LIKE` treats `%` and `_` in the query as wildcards.
+function contains(columns: SQLiteColumn[], query: string) {
+  return or(...columns.map((column) => sql`instr(lower(${column}), lower(${query})) > 0`));
 }
 
 export function forceSerializable<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj));
-}
-
-export function getOriginUrl(context: Context) {
-  const origin = new URL(context.req.url).origin;
-  return origin;
 }
 
 export async function getUser(context: Context) {
@@ -64,9 +74,25 @@ export async function checkMembership(userId: string, organizationId: string) {
   return Boolean(membership);
 }
 
-export async function searchServices(context: Context, query: string, page: number = 1, limit: number = 10) {
+/** Finds records close in meaning to the query, or nothing when the caller is over the limit or the lookup fails. */
+async function searchSemantically(context: Context, tableName: string, query: string) {
+  if (!(await withinLimit(context.env?.SEARCH_LIMIT, getCallerKey(context)))) return [];
+  try {
+    const { generateEmbedding } = await import("#/lib/server/lib/embeddings.js");
+    const embedding = await generateEmbedding(query);
+    // D1 binds at most 100 values per query, so this leaves room for the other conditions.
+    const similarities = await searchEmbeddings(tableName, embedding.vector, 1, 50);
+    return similarities.filter((item) => item.similarity >= 0.55);
+  } catch (error) {
+    logError("semantic_search_failed", error, { tableName });
+    return [];
+  }
+}
+
+export async function searchServices(context: Context, rawQuery: string, page: number = 1, limit: number = 10) {
   const auth = getAuth(context);
-  const offset = Math.max(0, page - 1) * limit;
+  const query = rawQuery.trim().slice(0, MAX_QUERY_LENGTH);
+  const offset = (page - 1) * limit;
   const candidateLimit = Math.min(offset + limit, 100);
   const normalizedQuery = query.trim().toLowerCase();
 
@@ -74,11 +100,7 @@ export async function searchServices(context: Context, query: string, page: numb
     limit: candidateLimit,
     where: {
       status: "published",
-      OR: [
-        { name: { like: `%${query}%` } },
-        { description: { like: `%${query}%` } },
-        { tagline: { like: `%${query}%` } },
-      ],
+      RAW: (service) => contains([service.name, service.description, service.tagline], query)!,
     },
     extras: serviceCountExtras,
     with: {
@@ -106,79 +128,66 @@ export async function searchServices(context: Context, query: string, page: numb
     })
     .map((service) => mapService(service));
 
-  try {
-    const { generateEmbedding } = await import("#/lib/server/lib/embeddings.js");
-    const embedding = await generateEmbedding(query);
-    const similarities = (await searchEmbeddings("service", embedding.vector, 1, 100)).filter(
-      (item) => item.similarity >= 0.55,
-    );
-    const services = await database.query.service.findMany({
-      where: { id: { in: similarities.map((item) => item.id) }, status: "published" },
-      extras: serviceCountExtras,
-      with: {
-        organization: { columns: { verified: true } },
-        likes: auth?.userId ? { where: { userId: auth.userId } } : false,
-        plans: { where: { default: true }, limit: 1 },
-      },
-    });
+  const similarities = await searchSemantically(context, "service", query);
+  if (!similarities.length) return textResults.slice(offset, offset + limit);
 
-    const textIds = new Set(textResults.map((service) => service.id));
-    const semanticResults = similarities.flatMap((item) => {
-      const service = services.find((service) => service.id === item.id);
-      if (!service || textIds.has(service.id)) return [];
-      return [mapService(service, item.similarity)];
-    });
+  const services = await database.query.service.findMany({
+    where: { id: { in: similarities.map((item) => item.id) }, status: "published" },
+    extras: serviceCountExtras,
+    with: {
+      organization: { columns: { verified: true } },
+      likes: auth?.userId ? { where: { userId: auth.userId } } : false,
+      plans: { where: { default: true }, limit: 1 },
+    },
+  });
 
-    return [...textResults, ...semanticResults].slice(offset, offset + limit);
-  } catch (error) {
-    console.warn("Semantic service search is unavailable; using text search.", error);
-    return textResults.slice(offset, offset + limit);
-  }
+  const textIds = new Set(textResults.map((service) => service.id));
+  const semanticResults = similarities.flatMap((item) => {
+    const service = services.find((service) => service.id === item.id);
+    if (!service || textIds.has(service.id)) return [];
+    return [mapService(service, item.similarity)];
+  });
+
+  return [...textResults, ...semanticResults].slice(offset, offset + limit);
 }
 
-export async function searchOrganizations(context: Context, query: string, page: number = 1, limit: number = 10) {
-  try {
-    // Simple text search
-    const offset = (page - 1) * limit;
-
-    const organizations = await database.query.organization.findMany({
-      where: {
-        OR: [{ name: { like: `%${query}%` } }, { description: { like: `%${query}%` } }],
-      },
-      limit: limit,
-      offset,
-      orderBy: { createdAt: "desc" },
-      extras: organizationCountExtras,
-    });
-
-    // Add likes count to match expected format
-    return organizations.map((org) => ({
-      ...org,
-      likes: org.likesCount,
-      isLiked: false, // Default for unauthenticated users
-    }));
-  } catch (error) {
-    console.error("Error in searchOrganizations:", error);
-    return []; // Return empty array on error to prevent crashes
-  }
-}
-
-export async function searchUsers(context: Context, query: string, page: number = 1, limit: number = 10) {
+export async function searchOrganizations(context: Context, rawQuery: string, page: number = 1, limit: number = 10) {
   const auth = getAuth(context);
-  const offset = Math.max(0, page - 1) * limit;
+  const query = rawQuery.trim().slice(0, MAX_QUERY_LENGTH);
+
+  const organizations = await database.query.organization.findMany({
+    ...publicOrganization,
+    where: {
+      RAW: (organization) => contains([organization.name, organization.description], query)!,
+    },
+    limit,
+    offset: (page - 1) * limit,
+    orderBy: { createdAt: "desc" },
+    extras: organizationCountExtras,
+    with: {
+      likes: auth?.userId ? { where: { userId: auth.userId } } : false,
+    },
+  });
+
+  return organizations.map((organization) => ({
+    ...organization,
+    likes: organization.likesCount,
+    isLiked: (organization.likes?.length ?? 0) > 0,
+  }));
+}
+
+export async function searchUsers(context: Context, rawQuery: string, page: number = 1, limit: number = 10) {
+  const auth = getAuth(context);
+  const query = rawQuery.trim().slice(0, MAX_QUERY_LENGTH);
+  const offset = (page - 1) * limit;
   const candidateLimit = Math.min(offset + limit, 100);
   const normalizedQuery = query.trim().toLowerCase();
 
   const textUsers = await database.query.user.findMany({
+    ...publicUser,
     limit: candidateLimit,
     where: {
-      OR: [
-        { firstName: { like: `%${query}%` } },
-        { lastName: { like: `%${query}%` } },
-        { email: { like: `%${query}%` } },
-        { description: { like: `%${query}%` } },
-        { tagline: { like: `%${query}%` } },
-      ],
+      RAW: (user) => contains([user.firstName, user.lastName, user.description, user.tagline], query)!,
     },
     extras: userCountExtras,
     with: {
@@ -202,93 +211,39 @@ export async function searchUsers(context: Context, query: string, page: number 
     })
     .map((user) => mapUser(user));
 
-  try {
-    const { generateEmbedding } = await import("#/lib/server/lib/embeddings.js");
-    const embedding = await generateEmbedding(query);
-    const similarities = (await searchEmbeddings("user", embedding.vector, 1, 100)).filter(
-      (item) => item.similarity >= 0.55,
-    );
-    const users = await database.query.user.findMany({
-      where: { id: { in: similarities.map((item) => item.id) } },
-      extras: userCountExtras,
-      with: {
-        followers: auth?.userId ? { where: { userId: auth.userId } } : false,
-      },
-    });
+  const similarities = await searchSemantically(context, "user", query);
+  if (!similarities.length) return textResults.slice(offset, offset + limit);
 
-    const textIds = new Set(textResults.map((user) => user.id));
-    const semanticResults = similarities.flatMap((item) => {
-      const user = users.find((user) => user.id === item.id);
-      if (!user || textIds.has(user.id)) return [];
-      return [mapUser(user, item.similarity)];
-    });
-
-    return [...textResults, ...semanticResults].slice(offset, offset + limit);
-  } catch (error) {
-    console.warn("Semantic user search is unavailable; using text search.", error);
-    return textResults.slice(offset, offset + limit);
-  }
-}
-
-export async function searchGrants(context: Context, query: string, page: number = 1, limit: number = 10) {
-  // Simple text search over ResourceGrant name and description. Pagination via page/limit.
-  const offset = (page - 1) * limit;
-
-  const grants = await database.query.resourceGrant.findMany({
-    where: {
-      OR: [
-        { name: { like: `%${query}%` } },
-        { description: { like: `%${query}%` } },
-        { provider: { like: `%${query}%` } },
-      ],
+  const users = await database.query.user.findMany({
+    ...publicUser,
+    where: { id: { in: similarities.map((item) => item.id) } },
+    extras: userCountExtras,
+    with: {
+      followers: auth?.userId ? { where: { userId: auth.userId } } : false,
     },
-    orderBy: { createdAt: "desc" },
-    limit: limit,
-    offset,
   });
 
-  return grants;
-}
-
-export async function searchGrantsWithEmbeddings(
-  context: Context,
-  query: string,
-  page: number = 1,
-  limit: number = 10,
-) {
-  const org = await getOrganization(context);
-  if (!org) return [];
-
-  // pass in org details for context
-  const enhancedQuery = org
-    ? [query, org.type, org.location, ...(org.tags ?? []), org.description].filter(Boolean).join(" ")
-    : query;
-
-  const { generateEmbedding } = await import("#/lib/server/lib/embeddings.js");
-  const embedding = await generateEmbedding(enhancedQuery);
-
-  const similarities = await searchEmbeddings("resourceGrant", embedding.vector, page, limit);
-  const grants = await database.query.resourceGrant.findMany({
-    where: {
-      id: { in: similarities.map((item) => item.id) },
-      ...(org.location && {
-        OR: [{ location: { like: `%${org.location}%` } }, { location: { isNull: true } }],
-      }),
-    },
-    orderBy: { createdAt: "desc" },
+  const textIds = new Set(textResults.map((user) => user.id));
+  const semanticResults = similarities.flatMap((item) => {
+    const user = users.find((user) => user.id === item.id);
+    if (!user || textIds.has(user.id)) return [];
+    return [mapUser(user, item.similarity)];
   });
 
-  return similarities
-    .map((item) => {
-      const grant = grants.find((grant) => grant.id === item.id);
-      if (!grant) return null;
+  return [...textResults, ...semanticResults].slice(offset, offset + limit);
+}
 
-      return {
-        ...grant,
-        similarity: item.similarity,
-      };
-    })
-    .filter((item) => item !== null);
+export async function searchGrants(rawQuery: string, page: number = 1, limit: number = 10) {
+  const query = rawQuery.trim().slice(0, MAX_QUERY_LENGTH);
+
+  return database.query.resourceGrant.findMany({
+    where: {
+      RAW: (grant) => contains([grant.name, grant.description, grant.provider], query)!,
+    },
+    orderBy: { createdAt: "desc" },
+    limit,
+    offset: (page - 1) * limit,
+  });
 }
 
 export async function createCommunityPost(
@@ -350,8 +305,8 @@ export async function createCommunityPost(
       where: { id: createdPost.id },
       extras: communityPostCountExtras,
       with: {
-        user: true,
-        organization: true,
+        user: publicUser,
+        organization: publicOrganization,
       },
     });
 
@@ -377,11 +332,10 @@ export async function createCommunityPost(
       },
     };
   } catch (error) {
-    console.error("Error creating community post:", error);
+    logError("post_creation_failed", error, { userId: auth.userId });
     return {
       success: false,
       message: "Failed to create post. Please try again.",
-      error: error instanceof Error ? error.message : "Unknown error",
     };
   }
 }

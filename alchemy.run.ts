@@ -14,10 +14,10 @@ import * as Redacted from "effect/Redacted";
 import type { Messenger } from "./src/lib/server/integrations/cloudflare/messenger.ts";
 
 const workerName = "initiate";
-const appName = "Initiate";
 const productionStage = "production";
 const infisicalProject = "initiate";
 const domain = { name: "initiate.dennise.me", aliases: ["initiate.global"] };
+const title = "Initiate";
 
 /**
  * Derives every resource name from `workerName`: the app Worker is `initiate-app`, the index `initiate-search`, and
@@ -31,17 +31,17 @@ const names = Effect.gen(function* () {
   return (resource?: string) => `${workerName}${resource ? `-${resource}` : ""}${suffix}`;
 });
 
+const secret = (key: string) => Config.Redacted(key);
+
+// Local development runs without Cloudflare credentials for the app; calls fail until they are set.
+const optional = (key: string) => Config.Redacted(key).pipe(Config.withDefault(Redacted.make("")));
+
 // Production data and the Worker (which holds Durable Object data) can never be replaced or deleted by a plan; only a
 // reviewed change that drops this policy allows it. Other stages stay destroyable.
 const protectProduction = Alchemy.RemovalPolicy.protect(Effect.map(Stack, ({ stage }) => stage === productionStage));
 
 // Cloudflare's documented always-pass Turnstile keys, for local development and non-production stages.
 const turnstileTestKeys = { secretKey: "1x0000000000000000000000000000000AA", siteKey: "1x00000000000000000000AA" };
-
-const secret = (key: string) => Config.Redacted(key);
-
-// Local development runs without Cloudflare credentials for the app; calls fail until they are set.
-const optional = (key: string) => Config.Redacted(key).pipe(Config.withDefault(Redacted.make("")));
 
 export const Database = Effect.gen(function* () {
   const name = yield* names;
@@ -62,8 +62,8 @@ export const SearchIndex = Effect.gen(function* () {
     dimensions: 768,
     metric: "cosine",
   }).pipe(protectProduction);
-  // A filter on `aggregated` (see `queryEmbedding`) only works with a metadata index, and vectors upserted before the
-  // index exists are not indexed. It is the only filtered field; namespaces are always filterable.
+  // No search filters on `aggregated` today. The index stays because it is deployed, and vectors upserted before a
+  // metadata index exists are not in it.
   yield* Cloudflare.Vectorize.MetadataIndex("AggregatedMetadataIndex", {
     indexName: index.indexName,
     propertyName: "aggregated",
@@ -109,7 +109,7 @@ export const App = Cloudflare.Website.Vite(
     const production = stage === productionStage;
     const development = process.env.ALCHEMY_DEV === "true";
     // The name on emails and OpenRouter requests, marked outside production so they are told apart.
-    const displayName = production ? appName : `${appName} (${development ? "Development" : "Preview"})`;
+    const displayName = production ? title : `${title} (${development ? "Development" : "Preview"})`;
     return {
       // A new Worker that replaced the `initiate` Worker deployed before Alchemy. Keep this name unused by any other
       // live Worker, since deploying with `--adopt` would take it over. See decision 0002.
@@ -151,10 +151,15 @@ export const App = Cloudflare.Website.Vite(
         TURNSTILE_SECRET_KEY: captcha.secretKey,
         TURNSTILE_SITE_KEY: captcha.siteKey,
 
-        DATABASE: yield* Database,
-        BUCKET: yield* Bucket,
         // Counts sign-in, sign-up, and password reset attempts per client IP. See decision 0006.
         AUTH_LIMITER: Cloudflare.RateLimit("AUTH_LIMITER", { namespaceId: 1100, simple: { limit: 10, period: 60 } }),
+        // These cap what one signed-in user, or one guest IP, can spend: AI answers, searches (each embeds the query),
+        // and uploads to the bucket.
+        AI_LIMIT: Cloudflare.RateLimit("AI_LIMIT", { namespaceId: 1101, simple: { limit: 20, period: 60 } }),
+        SEARCH_LIMIT: Cloudflare.RateLimit("SEARCH_LIMIT", { namespaceId: 1102, simple: { limit: 60, period: 60 } }),
+        UPLOAD_LIMIT: Cloudflare.RateLimit("UPLOAD_LIMIT", { namespaceId: 1103, simple: { limit: 30, period: 60 } }),
+        DATABASE: yield* Database,
+        BUCKET: yield* Bucket,
         VECTORIZE: yield* SearchIndex,
         EMAIL: yield* Cloudflare.Email.SendEmail("Email"),
         NOTIFICATIONS: queues.notifications,
@@ -166,7 +171,7 @@ export const App = Cloudflare.Website.Vite(
       },
     };
   }),
-);
+).pipe(protectProduction);
 
 export type AppEnv = Cloudflare.InferEnv<typeof App>;
 
@@ -198,7 +203,7 @@ export default Alchemy.Stack(
           ),
   },
   Effect.gen(function* () {
-    const app = yield* App.pipe(protectProduction);
+    const app = yield* App;
     const queues = yield* Queues;
     yield* Cloudflare.Queues.Consumer("NotificationsConsumer", {
       queueId: queues.notifications.queueId,
