@@ -71,8 +71,12 @@ export function CallInterface({ callType, realtimeKitRoom, onCallEnd }: CallInte
 
   if (!meeting) {
     return (
-      <div className="grid min-h-[60vh] place-items-center">
-        <Loader2 className="size-7 animate-spin text-primary motion-reduce:animate-none" />
+      <div className="flex h-full flex-col items-center justify-center gap-4 p-4 text-center">
+        <Loader2 aria-hidden="true" className="size-6 animate-spin text-muted-foreground motion-reduce:animate-none" />
+        <p role="status">Connecting to the call…</p>
+        <Button variant="outline" onClick={endCall}>
+          Cancel
+        </Button>
       </div>
     );
   }

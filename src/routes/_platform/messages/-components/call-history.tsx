@@ -1,209 +1,147 @@
-import { ClockIcon, PhoneCallIcon, VideoIcon } from "lucide-react";
+import { PhoneIcon, VideoIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 
-import LoadingSpinner from "#/components/loading-spinner";
+import { Button } from "#/components/ui/button";
+import Empty from "#/components/ui/empty";
+import { Skeleton } from "#/components/ui/skeleton";
 import useBackend from "#/lib/backend/client";
 import type { MessageRoom } from "#/lib/backend/connectors/messages";
 import { RealtimeKitCallHistory } from "#/lib/backend/connectors/realtimekit";
+import Link from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
 import { cn } from "#/lib/utils";
+import { formatShortDate, getFullName } from "#/routes/_platform/messages/-components/rooms";
+
+type Call = RealtimeKitCallHistory["calls"][number];
 
 export default function CallHistory() {
   const backend = useBackend();
   const session = useSession();
-  const [callHistory, setCallHistory] = useState<RealtimeKitCallHistory | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [messageRooms, setMessageRooms] = useState<Map<string, MessageRoom>>(new Map());
+
+  const [attempt, setAttempt] = useState(0);
+  const [calls, setCalls] = useState<Call[]>();
+  const [failed, setFailed] = useState(false);
+  const [rooms, setRooms] = useState<Map<string, MessageRoom>>(new Map());
 
   useEffect(() => {
-    backend.realtimekit
-      .getCallHistory()
-      .then(async (history) => {
-        setCallHistory(history);
+    let active = true;
+    setFailed(false);
 
-        // Extract the application room IDs stored alongside RealtimeKit meeting IDs.
-        const messageRoomIds = new Set(
-          history.calls.map((call) => call.messageRoomId).filter((roomId): roomId is string => Boolean(roomId)),
-        );
+    const load = async () => {
+      const history = await backend.realtimekit.getCallHistory();
+      const roomIds = [...new Set(history.calls.flatMap((call) => call.messageRoomId ?? []))];
+      const results = await Promise.allSettled(roomIds.map((id) => backend.messages.getRoom(id)));
+      if (!active) return;
+      setRooms(
+        new Map(
+          results.flatMap((result) =>
+            result.status === "fulfilled" ? [[result.value.id, result.value] as const] : [],
+          ),
+        ),
+      );
+      setCalls(history.calls);
+    };
 
-        // Fetch message room data for each unique room ID
-        const roomDataMap = new Map<string, MessageRoom>();
-        const roomPromises = Array.from(messageRoomIds).map(async (roomId) => {
-          try {
-            const room = await backend.messages.getRoom(roomId);
-            roomDataMap.set(roomId, room);
-          } catch (error) {
-            console.error(`Failed to fetch room ${roomId}:`, error);
-          }
-        });
+    load().catch((error) => {
+      console.error("Failed to load call history:", error);
+      if (active) setFailed(true);
+    });
 
-        await Promise.all(roomPromises);
-        setMessageRooms(roomDataMap);
-      })
-      .catch((error) => {
-        console.error("Failed to load call history:", error);
-        toast.error("Failed to load call history");
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, [backend.messages, backend.realtimekit]);
+    return () => {
+      active = false;
+    };
+  }, [attempt, backend.messages, backend.realtimekit]);
 
-  function formatCallTime(dateString: string) {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffInDays = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24));
+  function getPeerName(call: Call) {
+    const room = call.messageRoomId ? rooms.get(call.messageRoomId) : undefined;
+    const user = room?.users?.find((participant) => participant.user.id !== session.user?.id)?.user;
+    if (user) return getFullName(user);
 
-    if (diffInDays === 0) {
-      return date.toLocaleTimeString("en-US", {
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-    } else if (diffInDays === 1) {
-      return "Yesterday";
-    } else if (diffInDays < 7) {
-      return date.toLocaleDateString("en-US", { weekday: "long" });
-    } else {
-      return date.toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-      });
-    }
+    const organization = room?.organizations?.find(
+      (participant) => participant.organization.id !== session.organization?.id,
+    )?.organization;
+    if (organization) return organization.name;
+
+    if (call.initiatorId !== session.user?.id) return getFullName(call.initiator);
+    const other = call.participants.find((participant) => participant.userId !== session.user?.id)?.user;
+    return getFullName(other ?? call.initiator);
   }
 
-  function getOtherParticipants(call: RealtimeKitCallHistory["calls"][0]) {
-    return call.participants.filter((p) => p.userId !== session.user?.id).map((p) => p.user);
-  }
-
-  function getMainParticipant(call: RealtimeKitCallHistory["calls"][0]) {
-    const messageRoomId = call.messageRoomId;
-    if (!messageRoomId) return getOtherParticipants(call)[0] ?? call.initiator;
-    const messageRoom = messageRooms.get(messageRoomId);
-
-    if (messageRoom) {
-      // Find the other participant in the message room (not the current user)
-      const otherUser = messageRoom.users?.find((userRoom) => userRoom.user.id !== session.user?.id)?.user;
-
-      const otherOrganization = messageRoom.organizations?.find(
-        (orgRoom) => orgRoom.organization.id !== session.organization?.id,
-      )?.organization;
-
-      if (otherUser) {
-        return {
-          firstName: otherUser.firstName,
-          lastName: otherUser.lastName || "",
-          imageUrl: otherUser.imageUrl,
-        };
-      } else if (otherOrganization) {
-        return {
-          firstName: otherOrganization.name,
-          lastName: "",
-          imageUrl: null,
-        };
-      }
-    }
-
-    // Fallback to the original logic if message room data is not available
-    const isInitiator = call.initiatorId === session.user?.id;
-
-    if (isInitiator) {
-      // If I initiated the call, show the first other participant
-      const otherParticipants = getOtherParticipants(call);
-      return otherParticipants[0] || call.initiator; // Fallback to initiator if no others
-    } else {
-      // If someone else initiated, show the initiator
-      return call.initiator;
-    }
-  }
-
-  if (loading) {
+  if (failed) {
     return (
-      <div className="flex items-center justify-center p-8">
-        <LoadingSpinner />
+      <Empty title={"We couldn't load your calls."}>
+        <Button variant={"outline"} onClick={() => setAttempt((value) => value + 1)}>
+          Try Again
+        </Button>
+      </Empty>
+    );
+  }
+
+  if (!calls) {
+    return (
+      <div aria-label={"Loading Calls"} role={"status"}>
+        {Array.from({ length: 3 }, (_, index) => (
+          <div key={index} className={"flex items-center gap-3 border-b px-4 py-3"}>
+            <Skeleton className={"size-10 rounded-full"} />
+            <Skeleton className={"h-4 w-1/2"} />
+          </div>
+        ))}
       </div>
     );
   }
 
-  if (!callHistory || callHistory.calls.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center p-8 text-center">
-        <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
-          <ClockIcon className="h-8 w-8 text-muted-foreground" />
-        </div>
-        <h3 className="text-lg font-semibold">No call history</h3>
-        <p className="text-sm text-muted-foreground">Your voice and video call history will appear here</p>
-      </div>
-    );
+  if (calls.length === 0) {
+    return <Empty description={"Start one from a conversation."} title={"No Calls Yet"} />;
   }
 
   return (
-    <div className="flex flex-col p-3">
-      <div className="mb-2 px-1 py-2">
-        <h2 className="text-sm font-semibold">Call History</h2>
-      </div>
-
-      <div className="space-y-1">
-        {callHistory.calls.map((call) => {
-          const isInitiator = call.initiatorId === session.user?.id;
-          const mainParticipant = getMainParticipant(call);
-          const isMissed = call.type === "MISSED";
-
-          return (
-            <div
-              key={call.id}
-              className="flex items-center space-x-3 rounded-lg px-3 py-2 transition-colors hover:bg-muted/50"
+    <ul>
+      {calls.map((call) => {
+        const outgoing = call.initiatorId === session.user?.id;
+        const missed = call.type === "MISSED";
+        const Icon = call.callType === "VIDEO" ? VideoIcon : PhoneIcon;
+        const kind = call.callType === "VIDEO" ? "video call" : "voice call";
+        const row = (
+          <>
+            <span
+              className={cn(
+                "grid size-10 shrink-0 place-items-center rounded-full",
+                missed ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground",
+              )}
             >
-              {/* Call Type Icon */}
-              <div
-                className={cn(
-                  "rounded-full p-2",
-                  isMissed ? "bg-red-100 dark:bg-red-900/30" : "bg-green-100 dark:bg-green-900/30",
-                )}
+              <Icon aria-hidden={"true"} className={"size-4"} />
+            </span>
+            <span className={"min-w-0 flex-1"}>
+              <span className={"flex items-baseline justify-between gap-2"}>
+                <span className={"truncate text-sm font-medium"}>{getPeerName(call)}</span>
+                <time className={"shrink-0 text-xs text-muted-foreground"} dateTime={call.startedAt}>
+                  {formatShortDate(call.startedAt)}
+                </time>
+              </span>
+              <span className={cn("mt-0.5 block text-sm", missed ? "text-destructive" : "text-muted-foreground")}>
+                {missed ? (outgoing ? "Unanswered" : "Missed") : outgoing ? "Outgoing" : "Incoming"} {kind}
+              </span>
+            </span>
+          </>
+        );
+
+        return (
+          <li key={call.id} className={"border-b"}>
+            {call.messageRoomId && rooms.has(call.messageRoomId) ? (
+              <Link
+                className={
+                  "flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset"
+                }
+                href={`/messages/${call.messageRoomId}?context=calls`}
               >
-                {call.callType === "VIDEO" ? (
-                  <VideoIcon
-                    className={cn(
-                      "h-4 w-4",
-                      isMissed ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400",
-                    )}
-                  />
-                ) : (
-                  <PhoneCallIcon
-                    className={cn(
-                      "h-4 w-4",
-                      isMissed ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400",
-                    )}
-                  />
-                )}
-              </div>
-
-              {/* Call Info */}
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-medium">
-                  {mainParticipant.firstName} {mainParticipant.lastName || ""}
-                </div>
-                <div className="flex items-center space-x-1">
-                  <span className={cn("text-xs", isMissed ? "text-red-500" : "text-muted-foreground")}>
-                    {isMissed
-                      ? isInitiator
-                        ? "Outgoing missed"
-                        : "Incoming missed"
-                      : isInitiator
-                        ? "Outgoing"
-                        : "Incoming"}
-                  </span>
-                </div>
-              </div>
-
-              {/* Time */}
-              <div className="text-right">
-                <div className="text-xs text-muted-foreground">{formatCallTime(call.startedAt)}</div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
+                {row}
+              </Link>
+            ) : (
+              <div className={"flex items-center gap-3 px-4 py-3"}>{row}</div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }

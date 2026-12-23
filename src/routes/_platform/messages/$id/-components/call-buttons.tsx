@@ -25,11 +25,10 @@ export function CallButtons({ roomId, onCallStart, disabled = false }: CallButto
     callPromise
       .then(function (realtimeKitRoom) {
         onCallStart(callType, realtimeKitRoom);
-        toast.success(`${callType === "voice" ? "Voice" : "Video"} call started`);
       })
       .catch(function (error) {
         console.error("Failed to start call:", error);
-        toast.error("Failed to start call");
+        toast.error("We couldn't start the call. Try again.");
       })
       .finally(function () {
         setIsConnecting(false);
@@ -37,16 +36,16 @@ export function CallButtons({ roomId, onCallStart, disabled = false }: CallButto
   }
 
   return (
-    <div className={"flex gap-2"}>
+    <div className={"flex gap-0.5"}>
       <Button
         aria-label="Start Voice Call"
         variant={"ghost"}
         size={"icon"}
         disabled={disabled || isConnecting}
         onClick={() => handleStartCall("voice")}
-        title={"Start voice call"}
+        title={"Start Voice Call"}
       >
-        <PhoneIcon className={"h-4 w-4"} />
+        <PhoneIcon />
       </Button>
       <Button
         aria-label="Start Video Call"
@@ -54,9 +53,9 @@ export function CallButtons({ roomId, onCallStart, disabled = false }: CallButto
         size={"icon"}
         disabled={disabled || isConnecting}
         onClick={() => handleStartCall("video")}
-        title={"Start video call"}
+        title={"Start Video Call"}
       >
-        <VideoIcon className={"h-4 w-4"} />
+        <VideoIcon />
       </Button>
     </div>
   );

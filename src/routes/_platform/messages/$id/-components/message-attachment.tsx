@@ -1,175 +1,120 @@
-import { AlertCircle, Archive, Download, File, FileSpreadsheet, FileText, Presentation, X } from "lucide-react";
+import {
+  ArchiveIcon,
+  DownloadIcon,
+  FileIcon,
+  FileSpreadsheetIcon,
+  FileTextIcon,
+  ImageIcon,
+  ImageOffIcon,
+  MicIcon,
+  PresentationIcon,
+  VideoIcon,
+} from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "#/components/ui/button";
-import Image from "#/components/ui/wrappers/image";
-import { Attachment } from "#/lib/backend/connectors/messages";
-import Link from "#/lib/navigation";
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "#/components/ui/dialog";
+import type { Attachment } from "#/lib/backend/connectors/messages";
 
-interface MessageAttachmentProps {
-  attachment: Attachment;
-}
-
-const fileIcons: Record<string, typeof File> = {
-  archive: Archive,
-  document: FileText,
-  pdf: FileText,
-  presentation: Presentation,
-  spreadsheet: FileSpreadsheet,
-  text: FileText,
+const icons: Record<string, typeof FileIcon> = {
+  archive: ArchiveIcon,
+  audio: MicIcon,
+  document: FileTextIcon,
+  image: ImageIcon,
+  pdf: FileTextIcon,
+  presentation: PresentationIcon,
+  spreadsheet: FileSpreadsheetIcon,
+  text: FileTextIcon,
+  video: VideoIcon,
 };
 
-export function MessageAttachment({ attachment }: MessageAttachmentProps) {
+function formatSize(bytes: number) {
+  return bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`;
+}
+
+/** Names a file on one line. */
+export function AttachmentChip({ attachment }: { attachment: Attachment }) {
+  const Icon = icons[attachment.fileType ?? ""] ?? FileIcon;
+
+  return (
+    <span className={"flex min-w-0 items-center gap-2 px-3 py-2 text-sm"}>
+      <Icon aria-hidden={"true"} className={"size-4 shrink-0 text-muted-foreground"} />
+      <span className={"truncate"}>{attachment.name}</span>
+      {attachment.size !== undefined && (
+        <span className={"shrink-0 text-xs text-muted-foreground"}>{formatSize(attachment.size)}</span>
+      )}
+    </span>
+  );
+}
+
+export function MessageAttachment({ attachment }: { attachment: Attachment }) {
   const { fileType, id, name, type } = attachment;
-  const [showLightbox, setShowLightbox] = useState(false);
-  const [imageError, setImageError] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const url = `/assets/${id}`;
 
-  const handleDownload = () => {
-    const link = document.createElement("a");
-    link.href = "/assets/" + id;
-    link.download = name;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
-  // Image - just the image, no background
-  if (fileType === "image") {
-    if (imageError) {
-      return (
-        <div className="flex items-center gap-2 text-destructive">
-          <AlertCircle className="h-4 w-4" aria-hidden="true" />
-          <span className="text-sm">Failed to load image: {name}</span>
-          <Button aria-label={`Download ${name}`} variant="ghost" size="sm" onClick={handleDownload}>
-            <Download className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </div>
-      );
-    }
-
+  if (fileType === "image" && !failed) {
     return (
-      <>
-        <button
-          type="button"
-          aria-label={`Preview ${name}`}
-          className="group relative block"
-          onClick={() => setShowLightbox(true)}
+      <Dialog>
+        <DialogTrigger
+          aria-label={`Open ${name}`}
+          className={
+            "overflow-hidden rounded-lg border bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+          }
         >
-          <Image
-            src={`/assets/${id}`}
+          <img
             alt={name}
-            width={300}
-            height={200}
-            className="rounded-lg object-cover transition-opacity group-hover:opacity-90"
-            unoptimized
-            onError={() => {
-              setImageError(true);
-            }}
+            className={"max-h-72 min-h-16 max-w-full min-w-16 object-contain sm:max-w-80"}
+            loading={"lazy"}
+            src={url}
+            onError={() => setFailed(true)}
           />
-        </button>
-
-        {/* Lightbox */}
-        {showLightbox && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm"
-            onClick={() => setShowLightbox(false)}
-          >
-            <div className="relative max-h-[90vh] max-w-[90vw]" onClick={(e) => e.stopPropagation()}>
-              <Button
-                aria-label="Close Image Preview"
-                variant="ghost"
-                size="icon"
-                className="absolute top-2 right-2 z-10 bg-black/50 text-white hover:bg-black/70"
-                onClick={() => setShowLightbox(false)}
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </Button>
-              <Image
-                src={`/assets/${id}`}
-                alt={name}
-                width={1200}
-                height={800}
-                className="max-h-full max-w-full rounded-lg object-contain"
-                unoptimized
-              />
-            </div>
-          </div>
-        )}
-      </>
+        </DialogTrigger>
+        <DialogContent aria-describedby={undefined} className={"w-fit max-w-[95vw] gap-3 p-4 sm:max-w-[90vw]"}>
+          <DialogTitle className={"truncate pr-10 text-sm"}>{name}</DialogTitle>
+          <img alt={name} className={"max-h-[75dvh] max-w-full rounded-md object-contain"} src={url} />
+        </DialogContent>
+      </Dialog>
     );
   }
 
-  // Video - just the video player, no background
   if (fileType === "video") {
     return (
-      <video
-        aria-label={name}
-        controls
-        className="max-w-md rounded-lg"
-        preload="metadata"
-        onError={() => console.warn(`Video failed to load: ${name}`)}
-      >
-        <source src={`/assets/${id}`} type={type} />
-        Your browser does not support the video tag.
+      <video aria-label={name} className={"max-h-80 max-w-full rounded-lg"} controls preload={"metadata"}>
+        <source src={url} type={type} />
       </video>
     );
   }
 
-  // Audio - rounded audio player (50% border radius)
   if (fileType === "audio") {
     return (
-      <audio
-        aria-label={name}
-        controls
-        className="w-80"
-        style={{ borderRadius: "50px" }}
-        preload="metadata"
-        onError={() => console.warn(`Audio failed to load: ${name}`)}
-      >
-        <source src={`/assets/${id}`} type={type} />
-        Your browser does not support the audio tag.
+      <audio aria-label={name} className={"w-72 max-w-full"} controls preload={"metadata"}>
+        <source src={url} type={type} />
       </audio>
     );
   }
 
-  // For all other files - minimal display
-  const getFileTypeColor = (fileType: string) => {
-    switch (fileType) {
-      case "pdf":
-        return "text-red-500";
-      case "document":
-        return "text-blue-500";
-      case "spreadsheet":
-        return "text-green-500";
-      case "presentation":
-        return "text-orange-500";
-      case "archive":
-        return "text-purple-500";
-      case "text":
-        return "text-gray-500";
-      default:
-        return "text-muted-foreground";
-    }
-  };
-
-  const FileIcon = fileIcons[fileType ?? ""] ?? File;
-
   return (
-    <div className="flex items-center gap-3">
-      <FileIcon className={`h-8 w-8 ${getFileTypeColor(fileType || "file")}`} />
-      <span className="text-sm font-medium">{name}</span>
-      <div className="flex gap-1">
-        {fileType === "pdf" && (
-          <Button variant="ghost" size="sm" asChild>
-            <Link href={`/assets/${id}`} target="_blank">
-              View
-            </Link>
-          </Button>
-        )}
-        <Button aria-label={`Download ${name}`} variant="ghost" size="sm" onClick={handleDownload}>
-          <Download className="h-4 w-4" aria-hidden="true" />
+    <div className={"flex max-w-full items-center rounded-lg border bg-background"}>
+      {failed ? (
+        <span className={"flex min-w-0 items-center gap-2 px-3 py-2 text-sm"}>
+          <ImageOffIcon aria-hidden={"true"} className={"size-4 shrink-0 text-muted-foreground"} />
+          <span className={"truncate"}>{name}</span>
+        </span>
+      ) : (
+        <AttachmentChip attachment={attachment} />
+      )}
+      {fileType === "pdf" && (
+        <Button asChild size={"sm"} variant={"ghost"}>
+          <a href={url} rel={"noreferrer"} target={"_blank"}>
+            View
+          </a>
         </Button>
-      </div>
+      )}
+      <Button asChild size={"icon"} variant={"ghost"}>
+        <a aria-label={`Download ${name}`} download={name} href={url}>
+          <DownloadIcon />
+        </a>
+      </Button>
     </div>
   );
 }

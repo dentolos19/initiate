@@ -8,8 +8,7 @@ import { useAdvisor } from "#/lib/providers/advisor";
 import { cn } from "#/lib/utils";
 import CallHistory from "#/routes/_platform/messages/-components/call-history";
 import { MessagesContext } from "#/routes/_platform/messages/-components/messages-context";
-import OrganizationRooms from "#/routes/_platform/messages/-components/organization-rooms";
-import UserRooms from "#/routes/_platform/messages/-components/user-rooms";
+import RoomList from "#/routes/_platform/messages/-components/room-list";
 
 export const Route = createFileRoute("/_platform/messages")({
   beforeLoad: async ({ location }) => {
@@ -27,7 +26,7 @@ function Layout() {
   const { showAdvisorButton, hideAdvisorButton } = useAdvisor();
 
   const context = searchParams.get("context") || "personal";
-  const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [roomsVersion, setRoomsVersion] = useState(0);
 
   function switchContext(context: "personal" | "organization" | "calls") {
     const params = new URLSearchParams(searchParams.toString());
@@ -36,7 +35,7 @@ function Layout() {
   }
 
   const refreshRooms = useCallback(() => {
-    setRefreshTrigger((prev) => prev + 1);
+    setRoomsVersion((prev) => prev + 1);
   }, []);
 
   useEffect(() => {
@@ -46,43 +45,36 @@ function Layout() {
     };
   }, [hideAdvisorButton, showAdvisorButton]);
 
+  // An open conversation brings its own page heading.
+  const Heading = params.id ? "h2" : "h1";
+
   return (
     <MessagesContext.Provider value={{ refreshRooms }}>
       <div className={"absolute inset-0 flex h-screen pt-16"}>
-        <aside
-          className={cn(
-            "flex w-full flex-col overflow-hidden border-r bg-sidebar md:w-80",
-            params.id && "max-md:hidden",
-          )}
-        >
-          <div className={"flex-1 overflow-hidden"}>
-            <Tabs
-              className={"h-full gap-0"}
-              value={context}
-              onValueChange={(value) => switchContext(value as "personal" | "organization" | "calls")}
-            >
-              <TabsList className={"grid w-full grid-cols-3 rounded-none border-b bg-transparent"}>
-                <TabsTrigger value={"personal"} className="flex items-center gap-2">
-                  Personal
-                </TabsTrigger>
-                <TabsTrigger value={"organization"} className="flex items-center gap-2">
-                  Organization
-                </TabsTrigger>
-                <TabsTrigger value={"calls"} className="flex items-center gap-2">
-                  Call History
-                </TabsTrigger>
+        <aside className={cn("flex w-full flex-col overflow-hidden border-r md:w-80", params.id && "max-md:hidden")}>
+          <Tabs
+            className={"min-h-0 flex-1 gap-0"}
+            value={context}
+            onValueChange={(value) => switchContext(value as "personal" | "organization" | "calls")}
+          >
+            <div className={"border-b pt-4"}>
+              <Heading className={"px-4 text-lg font-semibold tracking-tight"}>Messages</Heading>
+              <TabsList className={"mt-1 border-b-0 px-4 sm:px-4"} variant={"line"}>
+                <TabsTrigger value={"personal"}>Personal</TabsTrigger>
+                <TabsTrigger value={"organization"}>Organization</TabsTrigger>
+                <TabsTrigger value={"calls"}>Calls</TabsTrigger>
               </TabsList>
-              <TabsContent value={"personal"} className={"mt-0 flex-1 overflow-y-auto"}>
-                <UserRooms key={`user-${refreshTrigger}`} />
-              </TabsContent>
-              <TabsContent value={"organization"} className={"mt-0 flex-1 overflow-y-auto"}>
-                <OrganizationRooms key={`org-${refreshTrigger}`} />
-              </TabsContent>
-              <TabsContent value={"calls"} className={"mt-0 flex-1 overflow-y-auto"}>
-                <CallHistory />
-              </TabsContent>
-            </Tabs>
-          </div>
+            </div>
+            <TabsContent value={"personal"} className={"min-h-0 overflow-y-auto"}>
+              <RoomList context={"personal"} version={roomsVersion} />
+            </TabsContent>
+            <TabsContent value={"organization"} className={"min-h-0 overflow-y-auto"}>
+              <RoomList context={"organization"} version={roomsVersion} />
+            </TabsContent>
+            <TabsContent value={"calls"} className={"min-h-0 overflow-y-auto"}>
+              <CallHistory />
+            </TabsContent>
+          </Tabs>
         </aside>
         <div
           className={cn("flex min-w-0 flex-1 flex-col overflow-hidden bg-background", !params.id && "max-md:hidden")}

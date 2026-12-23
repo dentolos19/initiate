@@ -1,688 +1,326 @@
 import { createFileRoute } from "@tanstack/react-router";
-import EmojiPicker, { Theme } from "emoji-picker-react";
-import { ArrowLeftIcon, Edit, FileText, Mic, MicOff, MoreVertical, SendIcon, SmilePlus, Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ArrowLeftIcon, SparklesIcon, XIcon } from "lucide-react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import { toast } from "sonner";
 import z from "zod";
 
-import LoadingSpinner from "#/components/loading-spinner";
+import { Avatar, AvatarFallback } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
-import { Input } from "#/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover";
+import Empty from "#/components/ui/empty";
+import { Skeleton } from "#/components/ui/skeleton";
+import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/lib/backend/client";
-import { Attachment, Message, messageSchema } from "#/lib/backend/connectors/messages";
+import { Attachment, Message, MessageRoom, messageSchema } from "#/lib/backend/connectors/messages";
 import { RealtimeKitRoom } from "#/lib/backend/connectors/realtimekit";
 import Link, { useParams, useSearchParams } from "#/lib/navigation";
 import { usePrompt } from "#/lib/providers/prompt";
 import { useSession } from "#/lib/providers/session";
-import { useTheme } from "#/lib/providers/theme";
-import { cn } from "#/lib/utils";
-import { CallButtons } from "#/routes/_platform/messages/$id/-components/call-buttons";
-import { CallInterface } from "#/routes/_platform/messages/$id/-components/call-interface";
 import { useMessagesContext } from "#/routes/_platform/messages/-components/messages-context";
+import { formatDay, getFullName, getRoomPeer } from "#/routes/_platform/messages/-components/rooms";
 
-import { MessageAttachment } from "./-components/message-attachment";
-import { MessageUpload } from "./-components/message-upload";
+import { CallButtons } from "./-components/call-buttons";
+import { CallInterface } from "./-components/call-interface";
+import { MessageComposer } from "./-components/message-composer";
+import { MessageItem } from "./-components/message-item";
 
-const messageWrapperSchema = z.object({
-  id: z.string().optional(),
-  action: z.string().default("send"),
-  content: z.string().optional(),
-  attachments: z
-    .array(
-      z.object({
-        id: z.string(),
-        url: z.string(),
-        name: z.string(),
-        type: z.string(),
-        size: z.number().optional(),
-      }),
-    )
-    .optional(),
+const eventSchema = z.object({
+  action: z.enum(["delete", "edit", "send"]),
   data: messageSchema.optional(),
+  id: z.string().optional(),
 });
 
 export const Route = createFileRoute("/_platform/messages/$id/")({ component: Page });
 
 function Page() {
+  const { id } = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
+  // A new room starts from nothing, so an unsent message or an open call never moves to another conversation.
+  return (
+    <Conversation
+      key={id}
+      context={searchParams.get("act") === "organization" ? "organization" : "personal"}
+      roomId={id}
+    />
+  );
+}
+
+function Conversation({ context, roomId }: { context: "organization" | "personal"; roomId: string }) {
   const backend = useBackend();
   const session = useSession();
   const { confirm } = usePrompt();
-  const params = useParams();
-  const { resolvedTheme } = useTheme();
-  const searchParams = useSearchParams();
   const { refreshRooms } = useMessagesContext();
 
-  const id = params.id as string;
-  const act = searchParams.get("act") || null;
+  const list = useRef<HTMLDivElement>(null);
+  const hasScrolled = useRef(false);
 
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-
-  const [loading, setLoading] = useState<boolean>(true);
-  const [connecting, setConnecting] = useState<boolean>(true);
+  const [attempt, setAttempt] = useState(0);
+  const [call, setCall] = useState<{ room: RealtimeKitRoom; type: "voice" | "video" }>();
+  const [editing, setEditing] = useState<Message>();
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [room, setRoom] = useState<MessageRoom>();
   const [socket, setSocket] = useState<WebSocket>();
+  const [status, setStatus] = useState<"closed" | "connecting" | "failed" | "open">("connecting");
+  const [summarizing, setSummarizing] = useState(false);
+  const [summary, setSummary] = useState<string>();
 
-  const [chatName, setChatName] = useState<string>("Unknown Chat");
-  const [chatMessages, setChatMessages] = useState<Message[]>([]);
-  const [chatInput, setChatInput] = useState<string>("");
-  const [attachments, setAttachments] = useState<Attachment[]>([]);
-
-  const [isRecording, setIsRecording] = useState(false);
-  const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(null);
-  const [recordingDuration, setRecordingDuration] = useState(0);
-
-  const [hoveredMessageId, setHoveredMessageId] = useState<string | null>(null);
-  const [showMenuForMessage, setShowMenuForMessage] = useState<string | null>(null);
-  const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
-
-  const [isInCall, setIsInCall] = useState(false);
-  const [callType, setCallType] = useState<"voice" | "video">("voice");
-  const [realtimeKitRoom, setRealtimeKitRoom] = useState<RealtimeKitRoom | null>(null);
-
-  const [isSummarizing, setIsSummarizing] = useState(false);
-  const [summary, setSummary] = useState<string | null>(null);
-
-  function handleAttachment(attachment: Attachment) {
-    setAttachments((prev) => [...prev, attachment]);
-  }
-
-  function removeAttachment(attachmentId: string) {
-    setAttachments((prev) => prev.filter((att) => att.id !== attachmentId));
-  }
-
-  function handleStartCall(newCallType: "voice" | "video", newRealtimeKitRoom: RealtimeKitRoom) {
-    setCallType(newCallType);
-    setRealtimeKitRoom(newRealtimeKitRoom);
-    setIsInCall(true);
-  }
-
-  function handleEndCall() {
-    setIsInCall(false);
-    setRealtimeKitRoom(null);
-  }
-
-  const startRecording = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
-      const chunks: Blob[] = [];
-
-      recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) {
-          chunks.push(e.data);
-        }
-      };
-
-      recorder.onstop = async () => {
-        const audioBlob = new Blob(chunks, { type: "audio/webm" });
-        const audioFile = new File([audioBlob], `voice-message-${Date.now()}.webm`, {
-          type: "audio/webm",
-        });
-
-        try {
-          const asset = await backend.assets.uploadFile(audioFile, id);
-          const attachment: Attachment = {
-            id: asset.id,
-            name: asset.name,
-            type: asset.type,
-            fileType: "audio",
-            size: asset.size,
-          };
-          handleAttachment(attachment);
-          toast.success("Voice message recorded successfully");
-        } catch (error) {
-          console.error("Error uploading voice message:", error);
-          toast.error("Failed to upload voice message");
-        }
-
-        // Clean up
-        stream.getTracks().forEach((track) => track.stop());
-        setMediaRecorder(null);
-        setRecordingDuration(0);
-      };
-
-      recorder.start();
-      setMediaRecorder(recorder);
-      setIsRecording(true);
-
-      // Start duration timer
-      const startTime = Date.now();
-      const timer = setInterval(() => {
-        setRecordingDuration(Date.now() - startTime);
-      }, 100);
-
-      // Store original onstop and add timer cleanup
-      const originalOnStop = recorder.onstop;
-      recorder.onstop = (event) => {
-        clearInterval(timer);
-        if (originalOnStop) originalOnStop.call(recorder, event);
-      };
-    } catch (error) {
-      console.error("Error starting recording:", error);
-      toast.error("Failed to start recording. Please check microphone permissions.");
-    }
-  };
-
-  const stopRecording = () => {
-    if (mediaRecorder && mediaRecorder.state === "recording") {
-      mediaRecorder.stop();
-      setIsRecording(false);
-    }
-  };
-
-  const handleMicClick = () => {
-    if (isRecording) {
-      stopRecording();
-    } else {
-      startRecording();
-    }
-  };
-
-  const handleSummarize = async () => {
-    setIsSummarizing(true);
-    try {
-      const result = await backend.messages.getSummary(id);
-      setSummary(result.summary);
-      toast.success("Chat summary generated successfully");
-    } catch (error) {
-      console.error("Error generating summary:", error);
-      toast.error("Failed to generate chat summary");
-    } finally {
-      setIsSummarizing(false);
-    }
-  };
-
-  function handleSubmit() {
-    const content = chatInput.trim();
-
-    if (!content && attachments.length === 0) return;
-
-    if (socket && socket.readyState === WebSocket.OPEN) {
-      if (selectedMessageId) {
-        // Edit existing message
-        const data = JSON.stringify({
-          id: selectedMessageId,
-          action: "edit",
-          content,
-          attachments,
-        });
-        socket.send(data);
-        setSelectedMessageId(null);
-      } else {
-        // Send new message
-        const data = JSON.stringify({
-          action: "send",
-          content,
-          attachments,
-        });
-        socket.send(data);
-      }
-      setChatInput("");
-      setAttachments([]);
-    } else {
-      toast.error("You are not connected to this conversation. Refresh the page to try again.");
-    }
-  }
+  const userId = session.user?.id;
 
   useEffect(() => {
     let active = true;
-    let roomSocket: WebSocket | undefined;
-    setLoading(true);
-    setConnecting(true);
+    let connection: WebSocket | undefined;
+    setStatus("connecting");
+
+    const handleEvent = (event: MessageEvent<string>) => {
+      const payload: unknown = JSON.parse(event.data);
+      const failure = z.object({ error: z.string() }).safeParse(payload);
+      if (failure.success) {
+        toast.error(failure.data.error);
+        return;
+      }
+
+      const parsed = eventSchema.safeParse(payload);
+      if (!parsed.success) {
+        console.error("Received an invalid message.", parsed.error);
+        return;
+      }
+
+      const { action, data, id } = parsed.data;
+      setMessages((current) => {
+        if (action === "delete") return current.filter((message) => message.id !== id);
+        if (!data) return current;
+        if (action === "edit") return current.map((message) => (message.id === data.id ? data : message));
+        return current.some((message) => message.id === data.id) ? current : [...current, data];
+      });
+      refreshRooms();
+    };
+
     backend.messages
-      .getRoom(id)
-      .then((room) => {
+      .getRoom(roomId)
+      .then((found) => {
         if (!active) return;
-        if (act === "organization") {
-          const otherUser = room.users?.[0]?.user;
-          if (otherUser) {
-            setChatName([otherUser.firstName, otherUser.lastName].filter(Boolean).join(" ") || "Unknown User");
-          } else {
-            setChatName("Unknown User");
-          }
-        } else {
-          const userParticipants = room.users?.filter((user) => user.user.id !== session.user?.id);
-          const otherUser = userParticipants?.[0]?.user;
-          if (otherUser) {
-            setChatName([otherUser.firstName, otherUser.lastName].filter(Boolean).join(" ") || "Unknown User");
-          } else {
-            const otherOrganization = room.organizations?.[0].organization;
-            if (otherOrganization) {
-              setChatName(otherOrganization.name || "Unknown Organization");
-            }
-          }
-        }
+        setRoom(found);
+        setMessages(found.messages ?? []);
 
-        setChatMessages(room.messages || []);
-      })
-      .then(() => {
-        if (!active) return;
-        const socket = backend.messages.connectRoom(id);
-        roomSocket = socket;
-        setSocket(socket);
-
-        socket.addEventListener("open", () => {
-          if (!active) return;
-          setConnecting(false);
-        });
-
-        socket.addEventListener("close", () => {
-          if (!active) return;
-          setConnecting(false);
-          setSocket(undefined);
-        });
-
-        socket.addEventListener("error", (error) => {
-          if (!active) return;
-          console.error("An error had occurred during socket connection.", error);
-          toast.error("The connection to this conversation failed.");
-          setConnecting(false);
-        });
-
-        socket.addEventListener("message", (event) => {
-          if (!active) return;
-          const data = JSON.parse(event.data);
-
-          const { success: errorParsed, data: errorData } = z.object({ error: z.string() }).safeParse(data);
-
-          if (errorParsed) {
-            toast.error(errorData.error);
-            return;
-          }
-
-          const { success: messageParsed, data: messageData } = messageWrapperSchema.safeParse(data);
-
-          if (!messageParsed) {
-            console.error("Message parsing failed:", messageWrapperSchema.safeParse(data).error);
-            toast.error("Received an invalid message format.");
-            return;
-          }
-
-          if (messageData.action === "send" && messageData.data) {
-            setChatMessages((previous) => {
-              const messageExists = previous.some((msg) => msg.id === messageData.data!.id);
-              if (messageExists) return previous;
-              return [...previous, messageData.data!];
-            });
-
-            // Notify the layout to refresh room list
-            refreshRooms();
-          } else if (messageData.action === "edit" && messageData.data) {
-            setChatMessages((previous) => {
-              return previous.map((msg) => {
-                if (msg.id === messageData.data!.id) {
-                  return {
-                    ...msg,
-                    content: messageData.data!.content,
-                    attachments: messageData.data!.attachments || [],
-                    updatedAt: new Date().toISOString(),
-                  };
-                }
-                return msg;
-              });
-            });
-
-            // Notify the layout to refresh room list for edited messages too
-            refreshRooms();
-          } else if (messageData.action === "delete") {
-            setChatMessages((previous) => {
-              return previous.filter((msg) => msg.id !== messageData.id);
-            });
-
-            // Notify the layout to refresh room list
-            refreshRooms();
-          } else {
-            toast.error("No action.");
-          }
-        });
+        connection = backend.messages.connectRoom(roomId);
+        connection.addEventListener("open", () => active && setStatus("open"));
+        connection.addEventListener("close", () => active && setStatus("closed"));
+        connection.addEventListener("message", (event) => active && handleEvent(event));
+        setSocket(connection);
       })
       .catch((error: unknown) => {
-        if (!active) return;
         console.error("Failed to load the conversation:", error);
-        toast.error("Failed to load the conversation.");
-        setConnecting(false);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+        if (active) setStatus("failed");
       });
 
     return () => {
       active = false;
-      roomSocket?.close();
+      connection?.close();
       setSocket(undefined);
     };
-  }, [id, act, session.user?.id, backend.messages, refreshRooms]);
+  }, [attempt, backend.messages, refreshRooms, roomId]);
 
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [chatMessages]);
+  // Opens at the newest message at once, then slides to each new one.
+  const lastId = messages.at(-1)?.id;
+  const inCall = Boolean(call);
+  useLayoutEffect(() => {
+    if (!lastId || !list.current) return;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    list.current.scrollTo({
+      behavior: hasScrolled.current && !reduceMotion ? "smooth" : "instant",
+      top: list.current.scrollHeight,
+    });
+    hasScrolled.current = true;
+  }, [inCall, lastId]);
 
-  const handleEditMessage = (messageId: string, currentContent: string | null | undefined) => {
-    setChatInput(currentContent || "");
-    setSelectedMessageId(messageId);
-    setShowMenuForMessage(null);
+  const retry = () => setAttempt((value) => value + 1);
+
+  const send = (payload: object) => {
+    if (socket?.readyState !== WebSocket.OPEN) {
+      toast.error("You're not connected. Reconnect, then try again.");
+      return false;
+    }
+    socket.send(JSON.stringify(payload));
+    return true;
   };
 
-  const handleDeleteMessage = async (messageId: string) => {
-    setShowMenuForMessage(null);
-    if (!(await confirm("It disappears for everyone in this conversation.", "Delete Message?", "Delete"))) return;
-    if (socket && socket.readyState === WebSocket.OPEN) {
-      const data = JSON.stringify({
-        id: messageId,
-        action: "delete",
-      });
-      socket.send(data);
+  const handleSend = (content: string, attachments: Attachment[]) => {
+    if (!editing) return send({ action: "send", attachments, content });
+    const sent = send({ action: "edit", attachments: editing.attachments, content, id: editing.id });
+    if (sent) setEditing(undefined);
+    return sent;
+  };
+
+  const handleDelete = async (message: Message) => {
+    if (await confirm("It disappears for everyone in this conversation.", "Delete Message?", "Delete")) {
+      send({ action: "delete", id: message.id });
     }
   };
 
-  // Find the content of the message being edited
-  const editingOriginal = selectedMessageId ? chatMessages.find((msg) => msg.id === selectedMessageId)?.content : "";
+  const handleSummarize = async () => {
+    setSummarizing(true);
+    try {
+      setSummary((await backend.messages.getSummary(roomId)).summary);
+    } catch (error) {
+      console.error("Failed to summarize the conversation.", error);
+      toast.error("We couldn't summarize this conversation. Try again.");
+    } finally {
+      setSummarizing(false);
+    }
+  };
 
-  if (loading || connecting) {
+  if (!room) {
+    if (status === "failed") {
+      return (
+        <Empty
+          className={"m-auto"}
+          description={"It may have been removed, or you may not be part of it."}
+          page
+          title={"We couldn't open this conversation."}
+        >
+          <Button onClick={retry}>Try Again</Button>
+          <Button asChild variant={"outline"}>
+            <Link href={"/messages"}>All Messages</Link>
+          </Button>
+        </Empty>
+      );
+    }
     return (
-      <div className={"my-20"}>
-        <LoadingSpinner />
+      <div aria-label={"Loading Conversation"} className={"flex h-full flex-col"} role={"status"}>
+        <div className={"flex h-16 shrink-0 items-center gap-3 border-b px-4"}>
+          <Skeleton className={"size-9 rounded-full"} />
+          <Skeleton className={"h-4 w-32"} />
+        </div>
+        <div className={"flex flex-1 flex-col justify-end gap-4 p-4"}>
+          <Skeleton className={"h-10 w-3/5"} />
+          <Skeleton className={"h-10 w-2/5 self-end"} />
+          <Skeleton className={"h-16 w-1/2"} />
+        </div>
       </div>
     );
   }
 
+  if (call) {
+    return (
+      <CallInterface
+        callType={call.type}
+        realtimeKitRoom={call.room}
+        roomId={roomId}
+        onCallEnd={() => setCall(undefined)}
+      />
+    );
+  }
+
+  const peer = getRoomPeer(room, context, userId);
+  const hasOrganization = Boolean(room.organizations?.length);
+
   return (
     <div className={"flex size-full flex-col"}>
-      {/* Header - Hidden during calls */}
-      {!isInCall && (
-        <header className={"flex h-16 items-center justify-between border-b bg-secondary px-4"}>
-          <div className="flex min-w-0 items-center gap-2">
-            <Button asChild className="size-10 md:hidden" size="icon" variant="ghost">
-              <Link aria-label="Back to Messages" href="/messages">
-                <ArrowLeftIcon />
-              </Link>
-            </Button>
-            <h1 className="truncate font-bold">{chatName}</h1>
-          </div>
-          <CallButtons roomId={id} onCallStart={handleStartCall} disabled={connecting || !socket} />
-        </header>
+      <header className={"flex h-16 shrink-0 items-center gap-1 border-b px-2 sm:px-4"}>
+        <Button asChild className={"md:hidden"} size={"icon"} variant={"ghost"}>
+          <Link
+            aria-label={"Back to Messages"}
+            href={context === "organization" ? "/messages?context=organization" : "/messages"}
+          >
+            <ArrowLeftIcon />
+          </Link>
+        </Button>
+        <Avatar className={"size-9 max-sm:hidden"}>
+          <ImageWrapper avatar src={peer.imageUrl} />
+          <AvatarFallback>{peer.name.charAt(0).toUpperCase()}</AvatarFallback>
+        </Avatar>
+        <h1 className={"min-w-0 flex-1 truncate px-2 font-semibold"}>{peer.name}</h1>
+        <Button
+          aria-label={"Summarize Conversation"}
+          disabled={summarizing || messages.length === 0}
+          size={"icon"}
+          title={"Summarize Conversation"}
+          variant={"ghost"}
+          onClick={handleSummarize}
+        >
+          <SparklesIcon className={summarizing ? "animate-pulse motion-reduce:animate-none" : undefined} />
+        </Button>
+        <CallButtons
+          disabled={status !== "open"}
+          roomId={roomId}
+          onCallStart={(type, callRoom) => setCall({ room: callRoom, type })}
+        />
+      </header>
+
+      {(status === "closed" || status === "failed") && (
+        <div
+          className={"flex shrink-0 items-center justify-between gap-3 border-b bg-muted px-4 py-2 text-sm"}
+          role={"alert"}
+        >
+          You're disconnected. New messages won't appear.
+          <Button size={"sm"} variant={"outline"} onClick={retry}>
+            Reconnect
+          </Button>
+        </div>
       )}
 
-      {/* Call Interface or Messages */}
-      {isInCall && realtimeKitRoom ? (
-        <div className={"flex-1"}>
-          <CallInterface roomId={id} callType={callType} realtimeKitRoom={realtimeKitRoom} onCallEnd={handleEndCall} />
-        </div>
-      ) : (
-        <>
-          {/* Messages */}
-          <div className={"flex min-h-0 flex-1 flex-col space-y-2 overflow-y-auto px-4 py-3"}>
-            {chatMessages.map((msg) => {
-              const fromMe = msg.userId === session.user?.id;
-              const isActive = showMenuForMessage === msg.id;
-              const hasContent = msg.content && msg.content.trim();
-              const hasAttachments = msg.attachments && msg.attachments.length > 0;
+      {summary && (
+        <section
+          aria-labelledby={"summary-title"}
+          className={"max-h-[40%] shrink-0 overflow-y-auto border-b bg-muted/50"}
+        >
+          <div className={"flex items-center justify-between py-1 pr-2 pl-4"}>
+            <h2 id={"summary-title"} className={"text-sm font-semibold"}>
+              Summary by AI
+            </h2>
+            <Button aria-label={"Close Summary"} size={"icon"} variant={"ghost"} onClick={() => setSummary(undefined)}>
+              <XIcon />
+            </Button>
+          </div>
+          <div className={"prose prose-sm max-w-3xl px-4 pb-4 dark:prose-invert"}>
+            <Markdown>{summary}</Markdown>
+          </div>
+        </section>
+      )}
+
+      <div ref={list} className={"min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-4"}>
+        {messages.length === 0 ? (
+          <Empty description={`Say what you need, and ${peer.name} can reply here.`} title={"No Messages Yet"} />
+        ) : (
+          <ol className={"flex flex-col gap-3"}>
+            {messages.map((message, index) => {
+              const previous = messages[index - 1];
+              const day = formatDay(message.createdAt);
+              const isNewDay = !previous || formatDay(previous.createdAt) !== day;
+              const mine = message.userId === userId;
+              // Colleagues reply for the same organization, so their messages belong on this side.
+              const isColleague = context === "organization" && !mine && message.userId !== peer.id;
+              const isNewAuthor = isNewDay || previous.userId !== message.userId;
 
               return (
-                <div
-                  key={msg.id}
-                  className={`relative flex w-full flex-col space-y-2 ${fromMe ? "items-end" : "items-start"} ${isActive ? "z-50" : ""}`}
-                  onMouseEnter={() => fromMe && setHoveredMessageId(msg.id)}
-                  onMouseLeave={() => {
-                    setHoveredMessageId(null);
-                    if (isActive) return;
-                  }}
-                >
-                  {/* Text content bubble */}
-                  {hasContent && (
-                    <div
-                      className={[
-                        "relative w-max max-w-[min(500px,85%)] rounded-lg p-3 break-words whitespace-normal",
-                        fromMe ? "bg-primary text-primary-foreground" : "bg-muted",
-                      ].join(" ")}
-                    >
-                      <div>{msg.content}</div>
-
-                      {/* Show timestamp only if there are no attachments */}
-                      {!hasAttachments && (
-                        <span
-                          className={cn("text-xs", fromMe ? "text-primary-foreground/90" : "text-muted-foreground")}
-                        >
-                          {new Date(msg.createdAt).toLocaleTimeString("en-GB", {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </span>
-                      )}
-
-                      {/* Show menu button only if this is the only component (no attachments) */}
-                      {fromMe && !hasAttachments && (hoveredMessageId === msg.id || isActive) && (
-                        <div className="absolute top-1/2 -left-10.5 -translate-y-1/2 transform">
-                          <Button
-                            aria-expanded={isActive}
-                            aria-label="Message Options"
-                            variant="ghost"
-                            size="sm"
-                            className="h-8 w-8 p-0 hover:bg-muted"
-                            onClick={() => setShowMenuForMessage(isActive ? null : msg.id)}
-                          >
-                            <MoreVertical className="h-4 w-4" />
-                          </Button>
-
-                          {isActive && (
-                            <div className="absolute top-full right-0 z-50 mt-1 w-40 rounded-md border border-border bg-background shadow-lg">
-                              <div className="py-1">
-                                <button
-                                  className="flex w-full items-center px-3 py-2 text-sm transition-colors hover:bg-muted"
-                                  onClick={() => handleEditMessage(msg.id, msg.content)}
-                                >
-                                  <Edit className="mr-2 h-4 w-4" /> Edit
-                                </button>
-                                <button
-                                  className="flex w-full items-center px-3 py-2 text-sm text-destructive transition-colors hover:bg-muted"
-                                  onClick={() => handleDeleteMessage(msg.id)}
-                                >
-                                  <Trash2 className="mr-2 h-4 w-4" /> Delete
-                                </button>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Attachments */}
-                  {hasAttachments && (
-                    <div className={`space-y-2 ${fromMe ? "items-end" : "items-start"} relative flex flex-col`}>
-                      {msg.attachments!.map((attachment) => (
-                        <MessageAttachment key={attachment.id} attachment={attachment} />
-                      ))}
-
-                      {/* Show timestamp on attachments */}
-                      <span className="text-xs text-muted-foreground">
-                        {new Date(msg.createdAt).toLocaleTimeString("en-GB", {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </span>
-
-                      {/* Show menu button for all messages with attachments */}
-                      {fromMe && (hoveredMessageId === msg.id || isActive) && (
-                        <div className="absolute top-1/2 -left-10.5 -translate-y-1/2 transform">
-                          <Button
-                            aria-expanded={isActive}
-                            aria-label="Message Options"
-                            variant="ghost"
-                            size="sm"
-                            className="h-8 w-8 p-0 hover:bg-muted"
-                            onClick={() => setShowMenuForMessage(isActive ? null : msg.id)}
-                          >
-                            <MoreVertical className="h-4 w-4" />
-                          </Button>
-
-                          {isActive && (
-                            <div className="absolute top-full right-0 z-50 mt-1 w-40 rounded-md border border-border bg-background shadow-lg">
-                              <div className="py-1">
-                                {/* Show edit option only if there's text content */}
-                                {hasContent && (
-                                  <button
-                                    className="flex w-full items-center px-3 py-2 text-sm transition-colors hover:bg-muted"
-                                    onClick={() => handleEditMessage(msg.id, msg.content)}
-                                  >
-                                    <Edit className="mr-2 h-4 w-4" /> Edit
-                                  </button>
-                                )}
-                                <button
-                                  className="flex w-full items-center px-3 py-2 text-sm text-destructive transition-colors hover:bg-muted"
-                                  onClick={() => handleDeleteMessage(msg.id)}
-                                >
-                                  <Trash2 className="mr-2 h-4 w-4" /> Delete
-                                </button>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
+                <Fragment key={message.id}>
+                  {isNewDay && <li className={"py-2 text-center text-xs font-medium text-muted-foreground"}>{day}</li>}
+                  <MessageItem
+                    author={
+                      hasOrganization && !mine && isNewAuthor && message.user && message.userId !== peer.id
+                        ? getFullName(message.user)
+                        : undefined
+                    }
+                    message={message}
+                    mine={mine}
+                    side={mine || isColleague ? "right" : "left"}
+                    onDelete={() => handleDelete(message)}
+                    onEdit={() => setEditing(message)}
+                  />
+                </Fragment>
               );
             })}
+          </ol>
+        )}
+      </div>
 
-            {/* Scroll target */}
-            <div ref={messagesEndRef} />
-          </div>
-
-          {/* Message Input */}
-          <footer className={"flex flex-col space-y-1 border-t px-4"}>
-            {selectedMessageId && (
-              <div className="flex items-center space-x-2 px-3 py-2">
-                <h3 className="text-sm font-semibold">Editing message:</h3>
-                <span className="flex-1 truncate text-sm text-muted-foreground">{editingOriginal}</span>
-                <Button
-                  aria-label="Cancel Editing"
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => {
-                    setSelectedMessageId(null);
-                    setChatInput("");
-                  }}
-                >
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-            )}
-
-            {/* Attachment Preview */}
-            {attachments.length > 0 && (
-              <div className="flex flex-wrap gap-2 rounded-lg bg-muted/50 p-3">
-                {attachments.map((attachment) => (
-                  <div key={attachment.id} className="relative">
-                    <MessageAttachment attachment={attachment} />
-                    <Button
-                      aria-label={`Remove ${attachment.name}`}
-                      variant="destructive"
-                      size="sm"
-                      className="absolute -top-2 -right-2 h-6 w-6 rounded-full p-0"
-                      onClick={() => removeAttachment(attachment.id)}
-                    >
-                      <X className="h-3 w-3" />
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                handleSubmit();
-              }}
-              className={"flex items-center gap-2 py-3 max-sm:flex-wrap"}
-            >
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button aria-label="Add Emoji" type="button" variant="ghost" size="icon">
-                    <SmilePlus />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-full">
-                  <EmojiPicker
-                    onEmojiClick={(emoji) => setChatInput((prev) => prev + emoji.emoji)}
-                    theme={resolvedTheme === "dark" ? Theme.DARK : Theme.LIGHT}
-                  />
-                </PopoverContent>
-              </Popover>
-
-              <MessageUpload roomId={id} onUpload={handleAttachment} variant="image" />
-              <MessageUpload roomId={id} onUpload={handleAttachment} variant="file" />
-
-              <Button
-                aria-label="Summarize Chat"
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={handleSummarize}
-                disabled={isSummarizing || chatMessages.length === 0}
-                title="Summarize Chat"
-              >
-                <FileText className={isSummarizing ? "animate-spin motion-reduce:animate-none" : ""} />
-              </Button>
-
-              <Input
-                aria-label="Message"
-                name="message"
-                value={chatInput}
-                onChange={(e) => setChatInput(e.target.value)}
-                placeholder="Send a message…"
-                className="flex-1 max-sm:order-first max-sm:basis-full"
-              />
-
-              {isRecording && (
-                <div className="flex items-center gap-2 text-red-500">
-                  <div className="h-2 w-2 animate-pulse rounded-full bg-red-500 motion-reduce:animate-none" />
-                  <span className="font-mono text-sm">{Math.floor(recordingDuration / 1000)}s</span>
-                </div>
-              )}
-
-              <Button
-                aria-label={isRecording ? "Stop Recording" : "Start Recording"}
-                type="button"
-                variant={isRecording ? "destructive" : "ghost"}
-                size="icon"
-                onClick={handleMicClick}
-                className={isRecording ? "animate-pulse motion-reduce:animate-none" : ""}
-              >
-                {isRecording ? <MicOff /> : <Mic />}
-              </Button>
-
-              <Button
-                aria-label="Send Message"
-                type="submit"
-                size="icon"
-                disabled={!chatInput.trim() && attachments.length === 0}
-              >
-                <SendIcon />
-              </Button>
-            </form>
-
-            {/* Summary Display */}
-            {summary && (
-              <div className="m-2 rounded-lg border bg-muted/50 p-4">
-                <div className="mb-2 flex items-center justify-between">
-                  <h3 className="flex items-center gap-2 text-sm font-semibold">
-                    <FileText className="h-4 w-4" />
-                    Chat Summary
-                  </h3>
-                  <Button aria-label="Close Summary" variant="ghost" size="sm" onClick={() => setSummary(null)}>
-                    <X className="h-4 w-4" />
-                  </Button>
-                </div>
-                <div className="text-sm">
-                  <Markdown>{summary}</Markdown>
-                </div>
-              </div>
-            )}
-          </footer>
-        </>
-      )}
+      <MessageComposer
+        disabled={status !== "open"}
+        editing={editing}
+        roomId={roomId}
+        onCancelEdit={() => setEditing(undefined)}
+        onSend={handleSend}
+      />
     </div>
   );
 }
