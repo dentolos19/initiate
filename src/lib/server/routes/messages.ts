@@ -19,6 +19,12 @@ const roomRelations = {
   users: { with: { user: publicUser } },
 } as const;
 
+/** Puts the conversation with the newest message first, and those without messages last. */
+function sortRooms<T extends { messages: { createdAt: Date }[] }>(rooms: T[]) {
+  const getTime = (room: T) => room.messages[0]?.createdAt.getTime() ?? 0;
+  return rooms.toSorted((left, right) => getTime(right) - getTime(left));
+}
+
 async function createMessageRoom(userIds: string[], organizationId?: string) {
   const roomId = crypto.randomUUID();
   const createRoom = database.insert(messageRoom).values({ id: roomId });
@@ -198,7 +204,7 @@ messages.get("/rooms", async (c) => {
       },
     });
 
-    return c.json(rooms);
+    return c.json(sortRooms(rooms));
   } else {
     const rooms = await database.query.messageRoom.findMany({
       where: {
@@ -218,7 +224,7 @@ messages.get("/rooms", async (c) => {
       },
     });
 
-    return c.json(rooms);
+    return c.json(sortRooms(rooms));
   }
 });
 

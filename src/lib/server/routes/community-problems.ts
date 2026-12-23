@@ -270,6 +270,7 @@ communityProblems.patch("/proposals/:proposalId/status", async (c) => {
     await database.insert(order).values({
       userId: proposal.post.userId,
       organizationId: proposal.organizationId,
+      name: proposal.title,
       description: proposal.title,
       instructions: `${proposal.content}\n\nOriginal problem: ${proposal.post.title}`,
       status: "draft",

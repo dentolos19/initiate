@@ -234,12 +234,12 @@ aiChat.post("/chat", createLimitMiddleware("AI_LIMIT"), async (c) => {
 
             const [orders, paidInvoices] = await Promise.all([
               database.query.order.findMany({
-                where: { service: { organizationId: organization.id }, createdAt: { gte: startDate } },
+                where: { organizationId: organization.id, createdAt: { gte: startDate } },
                 columns: { status: true },
               }),
               database.query.orderInvoice.findMany({
                 where: {
-                  order: { service: { organizationId: organization.id } },
+                  order: { organizationId: organization.id },
                   status: "paid",
                   paidAt: { gte: startDate },
                 },

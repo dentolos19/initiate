@@ -89,4 +89,20 @@ describe("dashboard access", () => {
     expect((await request("member", "org", "/dashboard/charts/signups")).status).toBe(403);
     expect((await request("admin", null, "/dashboard/charts/signups")).status).toBe(200);
   });
+
+  test("counts revenue from orders that came from a proposal", async () => {
+    await bindings.DATABASE.batch(
+      [
+        "INSERT INTO service_orders (id, userId, organizationId, name, status) VALUES ('proposed', 'stranger', 'org', 'Faster Checkout', 'confirmed')",
+        `INSERT INTO service_invoices (id, orderId, paymentAccountId, customerReference, reference, amount, currency, status, paidAt) VALUES ('paid', 'proposed', 'acct', 'customer', 'reference', 240000, 'sgd', 'paid', ${Date.now()})`,
+      ].map((statement) => bindings.DATABASE.prepare(statement)),
+    );
+    expect(await (await request("member", "org", "/dashboard/metrics")).json()).toMatchObject({
+      totalRevenue: "2400.00",
+      totalTransactions: 1,
+    });
+    expect(await (await request("member", "org", "/dashboard/transactions/recent")).json()).toMatchObject([
+      { service: "Faster Checkout" },
+    ]);
+  });
 });

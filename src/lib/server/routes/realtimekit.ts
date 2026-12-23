@@ -134,7 +134,12 @@ realtimekit.post("/rooms/:meetingId/leave", async (c) => {
   const remaining = await database.query.callParticipant.findFirst({
     where: { callId: call.id, leftAt: { isNull: true } },
   });
-  if (!remaining) await database.update(callTable).set({ endedAt: new Date() }).where(eq(callTable.id, call.id));
+  if (!remaining) {
+    await database
+      .update(callTable)
+      .set({ endedAt: new Date() })
+      .where(and(eq(callTable.id, call.id), isNull(callTable.endedAt)));
+  }
 
   const participants = await realtimeKitRequest<Participant[]>(`/meetings/${meetingId}/participants`);
   const participant = participants.find((item) => item.custom_participant_id === auth.userId);

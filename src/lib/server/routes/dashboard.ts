@@ -24,7 +24,7 @@ dashboard.get("/metrics", async (c) => {
     return c.json({ message: "Organization membership required." }, 403);
   }
 
-  const whereClause = { order: { service: { organizationId: organization.id } } };
+  const whereClause = { order: { organizationId: organization.id } };
 
   try {
     //  total revenue from paid invoices
@@ -92,7 +92,7 @@ dashboard.get("/charts/revenue", async (c) => {
     return c.json({ message: "Organization membership required." }, 403);
   }
 
-  const whereClause = { order: { service: { organizationId: organization.id } } };
+  const whereClause = { order: { organizationId: organization.id } };
 
   try {
     //  last 7 days of revenue
@@ -260,7 +260,7 @@ dashboard.get("/transactions/recent", async (c) => {
     return c.json({ message: "Organization membership required." }, 403);
   }
 
-  const whereClause = { service: { organizationId: organization.id } };
+  const whereClause = { organizationId: organization.id };
 
   try {
     const recentOrders = await database.query.order.findMany({
@@ -302,7 +302,7 @@ dashboard.get("/transactions/recent", async (c) => {
         id: order.id,
         date: order.createdAt.toISOString().split("T")[0],
         customer: order.user ? `${order.user.firstName} ${order.user.lastName ?? ""}`.trim() : "Unknown",
-        service: order.service?.name ?? "Unknown",
+        service: order.service?.name ?? order.name,
         plan: order.plan?.name || "Custom",
         amount: `$${(totalAmount / 100).toFixed(2)}`,
         status: order.status,
@@ -328,7 +328,7 @@ dashboard.get("/insights", createLimitMiddleware("AI_LIMIT"), async (c) => {
     return c.json({ message: "Organization membership required." }, 403);
   }
 
-  const whereClause = { order: { service: { organizationId: organization.id } } };
+  const whereClause = { order: { organizationId: organization.id } };
 
   try {
     //  comprehensive dashboard data for AI analysis
@@ -360,7 +360,7 @@ dashboard.get("/insights", createLimitMiddleware("AI_LIMIT"), async (c) => {
 
       // recent activity
       database.query.order.findMany({
-        where: { service: { organizationId: organization.id } },
+        where: { organizationId: organization.id },
         with: { service: { columns: { name: true } } },
         orderBy: { createdAt: "desc" },
         limit: 20,
@@ -413,7 +413,7 @@ dashboard.get("/insights", createLimitMiddleware("AI_LIMIT"), async (c) => {
         .sort((a, b) => b.revenue - a.revenue)
         .slice(0, 5),
       recentActivity: recentOrders.slice(0, 10).map((order) => ({
-        service: order.service?.name ?? "Unknown",
+        service: order.service?.name ?? order.name,
         status: order.status,
         date: order.createdAt.toISOString().split("T")[0],
       })),

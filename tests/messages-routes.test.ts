@@ -122,4 +122,18 @@ describe("message room access", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ userId: "provider", roomId: "existing-room" });
   });
+
+  test("lists the conversation with the newest message first", async () => {
+    await bindings.DATABASE.batch(
+      [
+        "INSERT INTO users (id, firstName) VALUES ('reader', 'Reader')",
+        "INSERT INTO communication_rooms (id) VALUES ('older'), ('empty'), ('newer')",
+        "INSERT INTO user_participants (roomId, userId) VALUES ('older', 'reader'), ('empty', 'reader'), ('newer', 'reader')",
+        `INSERT INTO communication_messages (id, userId, roomId, content, createdAt) VALUES
+          ('m-old', 'reader', 'older', 'Old', 1000), ('m-new', 'reader', 'newer', 'New', 2000)`,
+      ].map((statement) => bindings.DATABASE.prepare(statement)),
+    );
+    const rooms = (await (await request("reader", "/messages/rooms")).json()) as { id: string }[];
+    expect(rooms.map((room) => room.id)).toEqual(["newer", "older", "empty"]);
+  });
 });

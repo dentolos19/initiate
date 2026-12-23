@@ -288,6 +288,13 @@ describe("changes", () => {
     expect(await status("buyer", "/community/post/comments/comment/reply", "POST", reply)).toBe(200);
   });
 
+  test("an accepted proposal becomes an order named after it", async () => {
+    const order = await bindings.DATABASE.prepare(
+      "SELECT name, status FROM service_orders WHERE description = 'Proposal'",
+    ).first();
+    expect(order).toEqual({ name: "Proposal", status: "draft" });
+  });
+
   test("a person reviews what they do not own, once", async () => {
     const review = { title: "Great", message: "Great work.", stars: 5 };
     expect(await status("owner", "/organization/org/reviews", "POST", review)).toBe(403);
@@ -296,6 +303,25 @@ describe("changes", () => {
     expect(await status("buyer", "/service/live/reviews", "POST", review)).toBe(409);
     expect(await status("stranger", "/organization/org/reviews", "POST", review)).toBe(200);
     expect(await status("stranger", "/service/live/reviews", "POST", review)).toBe(403);
+  });
+
+  test("leaving an ended call again keeps the time it ended", async () => {
+    await bindings.DATABASE.prepare(
+      "INSERT INTO communication_calls (id, roomId, messageRoomId, initiatorId, callType, type, endedAt) VALUES ('call', 'meeting', 'room', 'buyer', 'VOICE', 'ACCEPTED', 1000)",
+    ).run();
+    // The provider is not reachable from a test, so only the records count here.
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async () => Response.json({ success: true, data: [] })) as unknown as typeof fetch;
+    try {
+      await status("stranger", "/realtimekit/rooms/meeting/leave", "POST");
+      await status("buyer", "/realtimekit/rooms/meeting/leave", "POST");
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    const endedAt = await bindings.DATABASE.prepare("SELECT endedAt FROM communication_calls WHERE id = 'call'").first(
+      "endedAt",
+    );
+    expect(endedAt).toBe(1000);
   });
 
   test("a call can only be left through a known meeting", async () => {
