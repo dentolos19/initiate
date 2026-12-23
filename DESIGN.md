@@ -118,10 +118,15 @@ Borders are one pixel and use the semantic rule color for the active theme. Avoi
 
 ### Pages
 
-- **Page Shell**: Always fills the available width and establishes the main content boundary.
+- **Page Shell**: Always fills the available width. `AppShell` renders the one `main` landmark, so pages never add their own.
 - **Page Header**: Uses a bottom border, compact title, optional description, and actions that stack on small screens.
 - **Page Content**: Uses responsive page padding and never adds a centered maximum width by default.
 - **Page Section**: Uses a bottom divider. Prefer it over a card when the content is part of the page itself.
+
+### Shared States
+
+- **Loading, Error, And Not Found**: The router falls back to [`loading.tsx`](src/components/loading.tsx), [`error.tsx`](src/components/error.tsx), and [`not-found.tsx`](src/components/not-found.tsx). They work without the app's providers, since the root route can fail before those mount.
+- **Confirmations**: Ask through `confirm` from [`usePrompt`](src/lib/providers/prompt.tsx) before a destructive action, and name the action on its button. Never use `window.confirm`.
 
 ### Buttons
 

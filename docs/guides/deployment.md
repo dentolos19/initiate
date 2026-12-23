@@ -55,11 +55,24 @@ On `production`, the D1 database, R2 bucket, Vectorize index, both queues, and t
 ## Authentication Limits
 
 - **Turnstile**: `production` declares a managed `Auth` widget for both custom domains and binds its keys as `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. Local development and other stages use Cloudflare's always-pass test keys, which work on any hostname. Sign-in and sign-up send the token in `x-captcha-response`, and Better Auth's captcha plugin verifies it. Neither key lives in Infisical.
-- **Rate Limit**: the `AUTH_LIMITER` binding allows 10 credential requests per minute per client IP (`cf-connecting-ip`) across sign-in, sign-up, and password reset, then answers 429. The binding's namespace ID is `1100`; give each new rate limit binding in the account its own ID. Without a client IP, as in `alchemy dev`, or when the limiter fails, requests pass.
+- **Rate Limit**: the `AUTH_LIMITER` binding allows 10 credential requests per minute per client IP (`cf-connecting-ip`) across sign-in, sign-up, and password reset, then answers 429. Without a client IP, as in `alchemy dev`, requests pass.
+
+## API Limits
+
+Three more bindings limit paid or heavy API routes per minute, per user, or per client IP for guests. `createLimitMiddleware` in [`src/lib/server/middlewares.ts`](../../src/lib/server/middlewares.ts) answers 429 when one runs out, except for searches, which fall back to matching text.
+
+| Binding        | Namespace ID | Requests per Minute | Used By                              |
+| -------------- | ------------ | ------------------- | ------------------------------------ |
+| `AUTH_LIMITER` | `1100`       | 10                  | Sign-in, sign-up, and password reset |
+| `AI_LIMIT`     | `1101`       | 20                  | The advisor and every other AI call  |
+| `SEARCH_LIMIT` | `1102`       | 60                  | Searches that create an embedding    |
+| `UPLOAD_LIMIT` | `1103`       | 30                  | File uploads                         |
+
+Give each new rate limit binding in the account its own namespace ID. When a limiter fails, requests pass and the Worker logs `rate_limit_failed`.
 
 ## Search Index
 
-Vectorize filters only on indexed metadata. The `AggregatedMetadataIndex` resource indexes `aggregated`, the field `queryEmbedding` filters on. Vectors written before a metadata index exists are not indexed for it, so after the first deploy that creates it, re-write every vector by running the Synchronizer workflow once: sign in as an admin and `POST /api/admin/synchronize`. It re-embeds every service, user, and organization into the index.
+Vectorize filters only on indexed metadata. The `AggregatedMetadataIndex` resource indexes `aggregated`, which no search filters on today. Vectors written before a metadata index exists are not indexed for it, so after the first deploy that creates it, re-write every vector by running the Synchronizer workflow once: sign in as an admin and `POST /api/admin/synchronize`. It re-embeds every service, user, and organization into the index.
 
 ## Data
 
