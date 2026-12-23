@@ -2,16 +2,32 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 
-import { serviceCountExtras } from "#/lib/database/query-fragments.js";
+import { publicUser, serviceCountExtras } from "#/lib/database/query-fragments.js";
 import { service as serviceTable, serviceLike } from "#/lib/database/schema.js";
+import { logError } from "#/lib/http.server.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
-import { database, insertEmbedding, searchEmbeddings, searchRecords } from "#/lib/server/integrations/database.js";
+import { database, insertEmbedding, searchEmbeddings } from "#/lib/server/integrations/database.js";
 import { aggregateEmbeddings, generateEmbeddings, indexEmbeddings } from "#/lib/server/lib/embeddings.js";
 import { createPaymentReference } from "#/lib/server/lib/payments.js";
-import { getOrganization, getUser, safeParseInt, searchServices } from "#/lib/server/lib/utils.js";
+import { findVisibleService, getServiceAccess } from "#/lib/server/lib/service-access.js";
+import { getOrganization, getPagination, getUser, searchServices } from "#/lib/server/lib/utils.js";
 
 const services = new Hono();
-const serviceTypeSchema = z.enum(["api", "mcp", "saas", "other"]);
+const serviceSchema = z.object({
+  imageUrl: z.string().max(2000).optional(),
+  bannerUrl: z.string().max(2000).optional(),
+  name: z.string().trim().min(1).max(200),
+  type: z.enum(["api", "mcp", "saas", "other"]).default("other"),
+  status: z.enum(["draft", "unlisted", "published"]).optional(),
+  description: z.string().max(100_000).optional(),
+  tagline: z.string().max(500).optional(),
+  tags: z.string().max(100).array().max(50).default([]),
+});
+const serviceUpdateSchema = serviceSchema.extend({
+  name: serviceSchema.shape.name.optional(),
+  type: serviceSchema.shape.type.unwrap().optional(),
+  tags: serviceSchema.shape.tags.unwrap().optional(),
+});
 
 async function getPopularServices(userId: string | undefined, page: number, limit: number) {
   return (
@@ -58,8 +74,7 @@ async function getPopularServices(userId: string | undefined, page: number, limi
 // Search services
 services.get("/search", async (c) => {
   const query = c.req.query("query");
-  const page = safeParseInt(c.req.query("page"), 1);
-  const limit = safeParseInt(c.req.query("limit"), 10);
+  const { page, limit } = getPagination(c);
 
   if (!query) {
     return c.json({ message: "Search query is required." }, 400);
@@ -75,8 +90,8 @@ services.get("/", async (c) => {
 
   const auth = getAuth(c);
   const query = c.req.query("query");
-  const page = safeParseInt(c.req.query("page"), 1);
-  const limit = safeParseInt(c.req.query("limit"), 10);
+  const { page, limit } = getPagination(c);
+  if (query) return c.json(await searchServices(c, query, page, limit));
 
   const services = await database.query.service.findMany({
     extras: serviceCountExtras,
@@ -84,13 +99,6 @@ services.get("/", async (c) => {
     limit: limit,
     where: {
       status: "published",
-      ...(query
-        ? {
-            id: {
-              in: (await searchRecords("service", query, 1, 100)).map((row) => row.id),
-            },
-          }
-        : {}),
     },
     with: {
       organization: {
@@ -123,8 +131,7 @@ services.get("/", async (c) => {
 // Get latest services
 services.get("/latest", async (c) => {
   const user = await getUser(c);
-  const page = safeParseInt(c.req.query("page"), 1);
-  const limit = safeParseInt(c.req.query("limit"), 10);
+  const { page, limit } = getPagination(c);
 
   const services = (
     await database.query.service.findMany({
@@ -167,8 +174,7 @@ services.get("/latest", async (c) => {
 // Get popular services
 services.get("/popular", async (c) => {
   const user = await getUser(c);
-  const page = safeParseInt(c.req.query("page"), 1);
-  const limit = safeParseInt(c.req.query("limit"), 10);
+  const { page, limit } = getPagination(c);
 
   return c.json(await getPopularServices(user?.id, page, limit));
 });
@@ -176,16 +182,20 @@ services.get("/popular", async (c) => {
 // Get relevant services
 services.get("/relevant", async (c) => {
   const user = await getUser(c);
-  const page = safeParseInt(c.req.query("page"), 1);
-  const limit = safeParseInt(c.req.query("limit"), 10);
+  const { page, limit } = getPagination(c);
 
   if (!user || !user.prompt) {
     return c.json(await getPopularServices(user?.id, page, limit));
   }
 
-  const embeddings = await generateEmbeddings(user.prompt);
-  const aggregate = await aggregateEmbeddings(embeddings);
-  const similarities = await searchEmbeddings("service", aggregate.vector, page, limit);
+  let similarities: Awaited<ReturnType<typeof searchEmbeddings>>;
+  try {
+    const aggregate = await aggregateEmbeddings(await generateEmbeddings(user.prompt));
+    similarities = await searchEmbeddings("service", aggregate.vector, page, limit);
+  } catch (error) {
+    logError("relevant_services_failed", error, { userId: user.id });
+    return c.json(await getPopularServices(user.id, page, limit));
+  }
 
   const services = await database.query.service.findMany({
     extras: serviceCountExtras,
@@ -245,18 +255,7 @@ services.post("/", async (c) => {
 
   const body = await c.req.json();
 
-  const { success, data } = z
-    .object({
-      imageUrl: z.string().optional(),
-      bannerUrl: z.string().optional(),
-      name: z.string().trim().min(1),
-      type: serviceTypeSchema.default("other"),
-      status: z.string().optional(),
-      description: z.string().optional(),
-      tagline: z.string().optional(),
-      tags: z.string().array().default([]),
-    })
-    .safeParse(body);
+  const { success, data } = serviceSchema.safeParse(body);
 
   if (!success) {
     return c.json({ message: "Invalid request body." }, 400);
@@ -296,32 +295,18 @@ services.put("/:id", async (c) => {
   const id = c.req.param("id");
   const body = await c.req.json();
 
-  const { success, data } = z
-    .object({
-      imageUrl: z.string().optional(),
-      bannerUrl: z.string().optional(),
-      name: z.string().trim().min(1).optional(),
-      type: serviceTypeSchema.optional(),
-      status: z.string().optional(),
-      description: z.string().optional(),
-      tagline: z.string().optional(),
-      tags: z.string().array().default([]),
-    })
-    .safeParse(body);
+  const { success, data } = serviceUpdateSchema.safeParse(body);
 
   if (!success) {
     return c.json({ message: "Invalid request body." }, 400);
   }
 
   const existingService = await database.query.service.findFirst({
-    extras: serviceCountExtras,
     where: {
       id: id,
     },
     columns: {
-      id: true,
       organizationId: true,
-      productReference: true,
     },
   });
 
@@ -330,7 +315,7 @@ services.put("/:id", async (c) => {
   }
 
   if (existingService.organizationId !== organization.id) {
-    return c.json({ message: "Unauthorized." }, 401);
+    return c.json({ message: "Only members of the service's organization can change it." }, 403);
   }
 
   await database.update(serviceTable).set(data).where(eq(serviceTable.id, id));
@@ -381,6 +366,7 @@ services.put("/:id", async (c) => {
 services.get("/:id", async (c) => {
   const user = await getUser(c);
   const id = c.req.param("id");
+  if (!(await findVisibleService(c, id))) return c.json({ message: "Service not found." }, 404);
 
   const service = await database.query.service.findFirst({
     extras: serviceCountExtras,
@@ -428,13 +414,11 @@ services.delete("/:id", async (c) => {
   const id = c.req.param("id");
 
   const existingService = await database.query.service.findFirst({
-    extras: serviceCountExtras,
     where: {
       id,
     },
     columns: {
       organizationId: true,
-      productReference: true,
     },
   });
 
@@ -443,7 +427,7 @@ services.delete("/:id", async (c) => {
   }
 
   if (existingService.organizationId !== organization.id) {
-    return c.json({ message: "Unauthorized." }, 401);
+    return c.json({ message: "Only members of the service's organization can change it." }, 403);
   }
 
   await database.delete(serviceTable).where(eq(serviceTable.id, id));
@@ -454,13 +438,19 @@ services.delete("/:id", async (c) => {
 // Get service's orders
 services.get("/:id/orders", async (c) => {
   const id = c.req.param("id");
+  if (!getAuth(c).userId) return c.json({ message: "Unauthorized." }, 401);
+
+  const { service, isMember } = await getServiceAccess(c, id);
+  if (!service) return c.json({ message: "Service not found." }, 404);
+  if (!isMember) return c.json({ message: "Only members of the service's organization can see its orders." }, 403);
 
   const orders = await database.query.order.findMany({
+    limit: 200,
     where: {
       serviceId: id,
     },
     with: {
-      user: true,
+      user: publicUser,
       service: true,
     },
     orderBy: {
@@ -475,17 +465,7 @@ services.get("/:id/orders", async (c) => {
 services.get("/:id/similar", async (c) => {
   const id = c.req.param("id");
 
-  const service = await database.query.service.findFirst({
-    extras: serviceCountExtras,
-    where: {
-      id,
-    },
-    columns: {
-      name: true,
-      description: true,
-      tagline: true,
-    },
-  });
+  const service = await findVisibleService(c, id);
 
   if (!service) {
     return c.json({ message: "Service not found." }, 404);
@@ -498,7 +478,8 @@ services.get("/:id/similar", async (c) => {
     const embeddings = await generateEmbeddings(service.name, service.tagline, service.description);
     const aggregate = await aggregateEmbeddings(embeddings);
     similarities = await searchEmbeddings("service", aggregate.vector);
-  } catch {
+  } catch (error) {
+    logError("similar_services_failed", error, { serviceId: id });
     const fallback = await getPopularServices(user?.id, 1, 10);
     return c.json(fallback.filter((item) => item.id !== id));
   }
@@ -557,15 +538,7 @@ services.post("/:id/like", async (c) => {
 
   const id = c.req.param("id");
 
-  const service = await database.query.service.findFirst({
-    extras: serviceCountExtras,
-    where: {
-      id,
-    },
-    columns: {
-      id: true,
-    },
-  });
+  const service = await findVisibleService(c, id);
 
   if (!service) {
     return c.json({ message: "Service not found." }, 404);
@@ -594,15 +567,7 @@ services.post("/:id/unlike", async (c) => {
 
   const id = c.req.param("id");
 
-  const service = await database.query.service.findFirst({
-    extras: serviceCountExtras,
-    where: {
-      id,
-    },
-    columns: {
-      id: true,
-    },
-  });
+  const service = await findVisibleService(c, id);
 
   if (!service) {
     return c.json({ message: "Service not found." }, 404);

@@ -2,12 +2,15 @@ import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import z from "zod";
 
+import { publicOrganization } from "#/lib/database/query-fragments.js";
 import { orderMilestone } from "#/lib/database/schema.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
 import { database } from "#/lib/server/integrations/database.js";
 import { getOrderAccess } from "#/lib/server/lib/order-access.js";
 
 const orderMilestones = new Hono();
+
+const statusSchema = z.enum(["draft", "pending", "in_progress", "completed", "cancelled"]);
 
 // Create a new milestone for an order
 orderMilestones.post("/:orderId/milestones", async (c) => {
@@ -24,9 +27,9 @@ orderMilestones.post("/:orderId/milestones", async (c) => {
 
   const { success, data } = z
     .object({
-      name: z.string(),
-      content: z.string().optional(),
-      status: z.string().default("draft"),
+      name: z.string().trim().min(1).max(300),
+      content: z.string().max(50_000).optional(),
+      status: statusSchema.default("draft"),
       dueAt: z.string().datetime().optional(),
     })
     .safeParse(body);
@@ -42,7 +45,7 @@ orderMilestones.post("/:orderId/milestones", async (c) => {
     with: {
       service: {
         with: {
-          organization: true,
+          organization: publicOrganization,
         },
       },
     },
@@ -87,7 +90,7 @@ orderMilestones.get("/:orderId/milestones", async (c) => {
     with: {
       service: {
         with: {
-          organization: true,
+          organization: publicOrganization,
         },
       },
     },
@@ -132,7 +135,7 @@ orderMilestones.get("/:orderId/milestones/:milestoneId", async (c) => {
         with: {
           service: {
             with: {
-              organization: true,
+              organization: publicOrganization,
             },
           },
         },
@@ -164,9 +167,9 @@ orderMilestones.put("/:orderId/milestones/:milestoneId", async (c) => {
 
   const { success, data } = z
     .object({
-      name: z.string(),
-      content: z.string().optional(),
-      status: z.string().optional(),
+      name: z.string().trim().min(1).max(300),
+      content: z.string().max(50_000).optional(),
+      status: statusSchema.optional(),
       dueAt: z.string().datetime().optional(),
     })
     .safeParse(body);
@@ -185,7 +188,7 @@ orderMilestones.put("/:orderId/milestones/:milestoneId", async (c) => {
         with: {
           service: {
             with: {
-              organization: true,
+              organization: publicOrganization,
             },
           },
         },
@@ -233,7 +236,7 @@ orderMilestones.patch("/:orderId/milestones/:milestoneId", async (c) => {
 
   const { success, data } = z
     .object({
-      status: z.string(),
+      status: statusSchema,
     })
     .safeParse(body);
 

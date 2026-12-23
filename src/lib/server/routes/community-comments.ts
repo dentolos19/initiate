@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import z from "zod";
 
+import { publicUser } from "#/lib/database/query-fragments.js";
 import { communityComment } from "#/lib/database/schema.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
 import { database } from "#/lib/server/integrations/database.js";
@@ -20,7 +21,7 @@ communityComments.post("/:id/comments", async (c) => {
   const body = await c.req.json();
   const { success, data } = z
     .object({
-      content: z.string().min(1),
+      content: z.string().trim().min(1).max(10_000),
     })
     .safeParse(body);
 
@@ -48,7 +49,7 @@ communityComments.post("/:id/comments", async (c) => {
     .returning({ id: communityComment.id });
   const comment = await database.query.communityComment.findFirst({
     where: { id: createdComment.id },
-    with: { user: true },
+    with: { user: publicUser },
   });
 
   return c.json(comment);
@@ -67,7 +68,7 @@ communityComments.post("/:id/comments/:commentId/reply", async (c) => {
   const body = await c.req.json();
   const { success, data } = z
     .object({
-      content: z.string().min(1),
+      content: z.string().trim().min(1).max(10_000),
     })
     .safeParse(body);
 
@@ -85,8 +86,8 @@ communityComments.post("/:id/comments/:commentId/reply", async (c) => {
   }
 
   const comment = await database.query.communityComment.findFirst({
-    where: { id: commentId },
-    columns: { id: true, postId: true },
+    where: { id: commentId, postId: post.id },
+    columns: { id: true },
   });
 
   if (!comment) {
@@ -104,7 +105,7 @@ communityComments.post("/:id/comments/:commentId/reply", async (c) => {
     .returning({ id: communityComment.id });
   const reply = await database.query.communityComment.findFirst({
     where: { id: createdReply.id },
-    with: { user: true },
+    with: { user: publicUser },
   });
 
   return c.json(reply);
@@ -114,59 +115,49 @@ communityComments.post("/:id/comments/:commentId/reply", async (c) => {
 communityComments.get("/:id/comments/thread", async (c) => {
   const postId = c.req.param("id");
 
-  try {
-    const comments = await database.query.communityComment.findMany({
-      where: {
-        postId: postId,
-      },
-      with: {
-        user: true,
-      },
-      orderBy: {
-        createdAt: "asc",
-      },
+  const comments = await database.query.communityComment.findMany({
+    where: {
+      postId: postId,
+    },
+    with: {
+      user: publicUser,
+    },
+    orderBy: {
+      createdAt: "asc",
+    },
+    limit: 1000,
+  });
+
+  type CommentThread = (typeof comments)[number] & {
+    replyingTo: (typeof comments)[number]["user"] | null;
+    replies: CommentThread[];
+  };
+  const commentsById = new Map<string, CommentThread>();
+  for (const comment of comments) {
+    commentsById.set(comment.id, {
+      ...comment,
+      replyingTo: null,
+      replies: [],
     });
-
-    type CommentThread = (typeof comments)[number] & {
-      replyingTo: (typeof comments)[number]["user"] | null;
-      replies: CommentThread[];
-    };
-    const commentsById = new Map<string, CommentThread>();
-    for (const comment of comments) {
-      commentsById.set(comment.id, {
-        ...comment,
-        replyingTo: null,
-        replies: [],
-      });
-    }
-    const parentComments: CommentThread[] = [];
-
-    for (const comment of commentsById.values()) {
-      const parent = comment.parentId ? commentsById.get(comment.parentId) : undefined;
-      if (parent) {
-        comment.replyingTo = parent.user;
-        parent.replies.push(comment);
-      } else {
-        parentComments.push(comment);
-      }
-    }
-
-    parentComments.reverse();
-
-    return c.json({
-      comments: parentComments,
-      totalCount: comments.length,
-    });
-  } catch (error) {
-    console.error("Error fetching comment threads:", error);
-    return c.json(
-      {
-        success: false,
-        error: "Failed to fetch comments",
-      },
-      500,
-    );
   }
+  const parentComments: CommentThread[] = [];
+
+  for (const comment of commentsById.values()) {
+    const parent = comment.parentId ? commentsById.get(comment.parentId) : undefined;
+    if (parent) {
+      comment.replyingTo = parent.user;
+      parent.replies.push(comment);
+    } else {
+      parentComments.push(comment);
+    }
+  }
+
+  parentComments.reverse();
+
+  return c.json({
+    comments: parentComments,
+    totalCount: comments.length,
+  });
 });
 
 // Update a comment
@@ -181,7 +172,7 @@ communityComments.put("/comments/:commentId", async (c) => {
   const body = await c.req.json();
   const { success, data } = z
     .object({
-      content: z.string().min(1),
+      content: z.string().trim().min(1).max(10_000),
     })
     .safeParse(body);
 
@@ -205,7 +196,7 @@ communityComments.put("/comments/:commentId", async (c) => {
   await database.update(communityComment).set({ content: data.content }).where(eq(communityComment.id, commentId));
   const updatedComment = await database.query.communityComment.findFirst({
     where: { id: commentId },
-    with: { user: true },
+    with: { user: publicUser },
   });
 
   return c.json(updatedComment);

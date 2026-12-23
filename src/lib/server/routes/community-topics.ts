@@ -1,47 +1,32 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 
-import { communityPostCountExtras } from "#/lib/database/query-fragments.js";
-import { communityFollow, communityLike } from "#/lib/database/schema.js";
+import { communityPostCountExtras, publicOrganization, publicUser } from "#/lib/database/query-fragments.js";
+import { communityFollow, communityLike, communityPost } from "#/lib/database/schema.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
 import { database } from "#/lib/server/integrations/database.js";
-import { safeParseInt } from "#/lib/server/lib/utils.js";
+import { getPagination } from "#/lib/server/lib/utils.js";
 
 const communityTopics = new Hono();
 
 // Get most commonly used tags (topics) used in posts
 communityTopics.get("/topics", async (c) => {
-  const postsWithTagsForNames = await database.query.communityPost.findMany({
-    where: {
-      RAW: (post) => sql`json_array_length(${post.tags}) > 0`,
-    },
-    columns: {
-      tags: true,
-    },
-  });
+  const topics = await database.all<{ tag: string }>(sql`
+    select tags.value as tag
+    from ${communityPost}, json_each(${communityPost.tags}) as tags
+    group by tags.value
+    order by count(*) desc
+    limit 10
+  `);
 
-  const tagCountsForNames = new Map<string, number>();
-
-  postsWithTagsForNames.forEach((post) => {
-    post.tags?.forEach((tag) => {
-      tagCountsForNames.set(tag, (tagCountsForNames.get(tag) || 0) + 1);
-    });
-  });
-
-  const topTagNames = Array.from(tagCountsForNames.entries())
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 10)
-    .map(([tag]) => tag);
-
-  return c.json(topTagNames);
+  return c.json(topics.map((topic) => topic.tag));
 });
 
 // Get all posts by tag
 communityTopics.get("/topic/:topic", async (c) => {
   const auth = getAuth(c);
   const topic = c.req.param("topic");
-  const page = safeParseInt(c.req.query("page"), 1);
-  const limit = safeParseInt(c.req.query("limit"), 10);
+  const { page, limit } = getPagination(c);
 
   const posts = (
     await database.query.communityPost.findMany({
@@ -53,8 +38,8 @@ communityTopics.get("/topic/:topic", async (c) => {
       orderBy: (post) => desc(sql`(select count(*) from ${communityLike} where ${communityLike.postId} = ${post.id})`),
       extras: communityPostCountExtras,
       with: {
-        user: true,
-        organization: true,
+        user: publicUser,
+        organization: publicOrganization,
         likes: auth?.userId ? { where: { userId: auth.userId } } : false,
       },
     })
@@ -75,23 +60,16 @@ communityTopics.post("/topic/:tag/follow", async (c) => {
 
   if (!auth?.userId) return c.json({ message: "Unauthorized." }, 401);
 
-  try {
-    // check if already following
-    const existingFollow = await database.query.communityFollow.findFirst({
-      where: { userId: auth.userId, tag },
-    });
+  if (tag.length > 100) return c.json({ message: "This topic is too long." }, 400);
 
-    if (existingFollow) {
-      return c.json({ message: `Already following topic: ${tag}` }, 400);
-    }
+  const [follow] = await database
+    .insert(communityFollow)
+    .values({ userId: auth.userId, tag })
+    .onConflictDoNothing()
+    .returning({ id: communityFollow.id });
+  if (!follow) return c.json({ message: `Already following topic: ${tag}` }, 400);
 
-    await database.insert(communityFollow).values({ userId: auth.userId, tag });
-
-    return c.json({ message: `Followed topic: ${tag}` });
-  } catch (error) {
-    console.error("Error following topic:", error);
-    return c.json({ message: "Failed to follow topic." }, 500);
-  }
+  return c.json({ message: `Followed topic: ${tag}` });
 });
 
 // Unfollow a topic
@@ -136,8 +114,7 @@ communityTopics.get("/me/following", async (c) => {
 // Get posts from followed topics only
 communityTopics.get("/feed/following", async (c) => {
   const auth = getAuth(c);
-  const page = safeParseInt(c.req.query("page"), 1);
-  const limit = safeParseInt(c.req.query("limit"), 10);
+  const { page, limit } = getPagination(c);
 
   if (!auth?.userId) {
     return c.json({ message: "Unauthorized." }, 401);
@@ -159,10 +136,7 @@ communityTopics.get("/feed/following", async (c) => {
     await database.query.communityPost.findMany({
       where: {
         RAW: (post) =>
-          sql`exists (select 1 from json_each(${post.tags}) where value in (${sql.join(
-            tagsList.map((tag) => sql`${tag}`),
-            sql`, `,
-          )}))`,
+          sql`exists (select 1 from json_each(${post.tags}) where value in (select value from json_each(${JSON.stringify(tagsList)})))`,
       },
       offset: (page - 1) * limit,
       limit: limit,
@@ -171,8 +145,8 @@ communityTopics.get("/feed/following", async (c) => {
       },
       extras: communityPostCountExtras,
       with: {
-        user: true,
-        organization: true,
+        user: publicUser,
+        organization: publicOrganization,
         likes: {
           where: {
             userId: auth.userId,

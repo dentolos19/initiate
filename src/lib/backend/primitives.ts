@@ -12,7 +12,6 @@ import mapConnectors_notifications from "#/lib/backend/connectors/notifications"
 import mapConnectors_orders from "#/lib/backend/connectors/orders";
 import mapConnectors_organization from "#/lib/backend/connectors/organization";
 import mapConnectors_payments from "#/lib/backend/connectors/payments";
-import mapConnectors_problemChat from "#/lib/backend/connectors/problem-chat";
 import mapConnectors_realtimekit from "#/lib/backend/connectors/realtimekit";
 import mapConnectors_resources from "#/lib/backend/connectors/resources";
 import mapConnectors_service from "#/lib/backend/connectors/service";
@@ -155,7 +154,6 @@ export function generateMappings(primitives: BackendPrimitives) {
     orders: mapConnectors_orders(primitives),
     organization: mapConnectors_organization(primitives),
     payments: mapConnectors_payments(primitives),
-    problemChat: mapConnectors_problemChat(primitives),
     resources: mapConnectors_resources(primitives),
     service: mapConnectors_service(primitives),
     user: mapConnectors_user(primitives),

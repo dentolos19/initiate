@@ -7,9 +7,18 @@ import ServiceOrderedUserMail from "#/lib/server/components/service-ordered-user
 import { database } from "#/lib/server/integrations/database.js";
 import { createPaymentReference, ensurePaymentAccount } from "#/lib/server/lib/payments.js";
 import { priceSchema } from "#/lib/server/lib/schema.js";
+import { findVisibleService } from "#/lib/server/lib/service-access.js";
 import { getOrganization, getUser } from "#/lib/server/lib/utils.js";
 
 const servicePlans = new Hono();
+
+const planDetails = {
+  name: z.string().trim().min(1).max(200),
+  description: z.string().max(5000).optional(),
+  status: z.enum(["active", "inactive"]).optional(),
+  default: z.boolean().optional(),
+};
+const forbidden = { message: "Only members of the service's organization can change its plans." };
 
 function toPriceData(name: string, data: z.infer<typeof priceSchema>) {
   if (data.type === "one_time") return { ...data, nickname: name };
@@ -43,17 +52,9 @@ servicePlans.post("/:serviceId/plans", async (c) => {
 
   const service = await database.query.service.findFirst({ where: { id: c.req.param("serviceId") } });
   if (!service) return c.json({ message: "Service not found." }, 404);
-  if (service.organizationId !== organization.id) return c.json({ message: "Unauthorized." }, 401);
+  if (service.organizationId !== organization.id) return c.json(forbidden, 403);
 
-  const parsed = z
-    .object({
-      name: z.string().min(1),
-      status: z.string().optional(),
-      description: z.string().optional(),
-      default: z.boolean().optional(),
-      data: priceSchema,
-    })
-    .safeParse(await c.req.json());
+  const parsed = z.object({ ...planDetails, data: priceSchema }).safeParse(await c.req.json());
   if (!parsed.success) return c.json({ message: "Invalid request body." }, 400);
 
   const priceData = toPriceData(parsed.data.name, parsed.data.data);
@@ -84,9 +85,10 @@ servicePlans.post("/:serviceId/plans", async (c) => {
 });
 
 servicePlans.get("/:serviceId/plans/:planId", async (c) => {
-  const plan = await database.query.servicePlan.findFirst({
-    where: { id: c.req.param("planId"), serviceId: c.req.param("serviceId") },
-  });
+  const { serviceId, planId } = c.req.param();
+  const plan =
+    (await findVisibleService(c, serviceId)) &&
+    (await database.query.servicePlan.findFirst({ where: { id: planId, serviceId } }));
   return plan ? c.json(plan) : c.json({ message: "Service plan not found." }, 404);
 });
 
@@ -99,44 +101,38 @@ servicePlans.put("/:serviceId/plans/:planId", async (c) => {
   const service = await database.query.service.findFirst({ where: { id: serviceId } });
   const existingPlan = await database.query.servicePlan.findFirst({ where: { id: planId, serviceId } });
   if (!service || !existingPlan) return c.json({ message: "Service plan not found." }, 404);
-  if (service.organizationId !== organization.id) return c.json({ message: "Unauthorized." }, 401);
+  if (service.organizationId !== organization.id) return c.json(forbidden, 403);
 
   const parsed = z
     .object({
-      name: z.string().min(1).optional(),
-      description: z.string().optional(),
-      status: z.string().optional(),
-      default: z.boolean().optional(),
+      ...planDetails,
+      name: planDetails.name.optional(),
       type: z.literal("one_time").optional(),
       currency: z.string().length(3).optional(),
-      amount: z.number().positive().optional(),
+      amount: z.number().positive().max(1_000_000).optional(),
     })
     .safeParse(await c.req.json());
   if (!parsed.success) return c.json({ message: "Invalid request body." }, 400);
 
-  const currentPrice = existingPlan.priceData as Record<string, unknown> | null;
-  const priceData = {
-    type: "one_time" as const,
-    currency: parsed.data.currency ?? existingPlan.currency,
-    nickname: parsed.data.name ?? existingPlan.name,
-    unit_amount: parsed.data.amount ? Math.round(parsed.data.amount * 100) : existingPlan.amount,
-    ...(currentPrice?.type === "one_time" ? currentPrice : {}),
-  };
-  priceData.currency = parsed.data.currency ?? existingPlan.currency;
-  priceData.nickname = parsed.data.name ?? existingPlan.name;
-  priceData.unit_amount = parsed.data.amount ? Math.round(parsed.data.amount * 100) : existingPlan.amount;
+  const { type, currency, amount, ...details } = parsed.data;
+  if (existingPlan.type !== "one_time" && (type || currency || amount)) {
+    return c.json({ message: "Only one-time prices can be changed." }, 400);
+  }
+  const price =
+    existingPlan.type === "one_time"
+      ? {
+          type: "one_time" as const,
+          currency: currency ?? existingPlan.currency,
+          nickname: details.name ?? existingPlan.name,
+          unit_amount: amount ? Math.round(amount * 100) : existingPlan.amount,
+        }
+      : null;
 
   const [plan] = await database
     .update(servicePlan)
     .set({
-      name: parsed.data.name,
-      description: parsed.data.description,
-      status: parsed.data.status,
-      default: parsed.data.default,
-      type: priceData.type,
-      currency: priceData.currency,
-      amount: priceData.unit_amount,
-      priceData,
+      ...details,
+      ...(price && { currency: price.currency, amount: price.unit_amount, priceData: price }),
     })
     .where(eq(servicePlan.id, planId))
     .returning();
@@ -158,7 +154,7 @@ servicePlans.delete("/:serviceId/plans/:planId", async (c) => {
   const { serviceId, planId } = c.req.param();
   const service = await database.query.service.findFirst({ where: { id: serviceId } });
   if (!service) return c.json({ message: "Service not found." }, 404);
-  if (service.organizationId !== organization.id) return c.json({ message: "Unauthorized." }, 401);
+  if (service.organizationId !== organization.id) return c.json(forbidden, 403);
 
   await database.delete(servicePlan).where(and(eq(servicePlan.id, planId), eq(servicePlan.serviceId, serviceId)));
   return c.json({ message: "Service plan deleted." });
@@ -169,7 +165,7 @@ servicePlans.post("/:serviceId/plans/:planId/order", async (c) => {
   const user = await getUser(c);
   if (!user) return c.json({ message: "Unauthorized." }, 401);
 
-  const parsed = z.object({ instructions: z.string().optional() }).safeParse(await c.req.json());
+  const parsed = z.object({ instructions: z.string().max(10_000).optional() }).safeParse(await c.req.json());
   if (!parsed.success) return c.json({ message: "Invalid request body." }, 400);
 
   const { serviceId, planId } = c.req.param();
@@ -177,10 +173,10 @@ servicePlans.post("/:serviceId/plans/:planId/order", async (c) => {
     where: { id: serviceId },
     with: { organization: true },
   });
-  if (!service?.organization) return c.json({ message: "Service not found." }, 404);
+  if (!service?.organization || service.status === "draft") return c.json({ message: "Service not found." }, 404);
 
   const plan = await database.query.servicePlan.findFirst({ where: { id: planId, serviceId } });
-  if (!plan?.priceData || plan.amount <= 0)
+  if (!plan?.priceData || plan.status === "inactive" || plan.amount <= 0)
     return c.json({ message: "Service plan does not have a valid price." }, 400);
 
   const paymentAccountId = await ensurePaymentAccount(service.organization.id, service.organization.paymentAccountId);
@@ -237,6 +233,7 @@ servicePlans.post("/:serviceId/plans/:planId/order", async (c) => {
 });
 
 servicePlans.get("/:serviceId/plans", async (c) => {
+  if (!(await findVisibleService(c, c.req.param("serviceId")))) return c.json({ message: "Service not found." }, 404);
   const plans = await database.query.servicePlan.findMany({
     where: { serviceId: c.req.param("serviceId") },
     orderBy: { default: "desc" },

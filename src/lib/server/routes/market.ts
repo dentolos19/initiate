@@ -3,19 +3,22 @@ import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import z from "zod";
 
-import { serviceCountExtras } from "#/lib/database/query-fragments.js";
-import { generationModel } from "#/lib/server/integrations/ai.js";
+import { publicOrganization, serviceCountExtras } from "#/lib/database/query-fragments.js";
+import { generationOptions } from "#/lib/server/integrations/ai.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
 import { database, searchEmbeddings } from "#/lib/server/integrations/database.js";
 import { generateEmbedding } from "#/lib/server/lib/embeddings.js";
-import { getUser, safeParseInt } from "#/lib/server/lib/utils.js";
+import { getPagination, getUser } from "#/lib/server/lib/utils.js";
+import { createLimitMiddleware } from "#/lib/server/middlewares.js";
 
 const market = new Hono();
 
+const MAX_COMPARED = 5;
+
 // Curate services
-market.get("/curate", async (c) => {
+market.get("/curate", createLimitMiddleware("AI_LIMIT"), async (c) => {
   const auth = getAuth(c);
-  const query = c.req.query("query");
+  const query = c.req.query("query")?.trim().slice(0, 200);
 
   if (!query) {
     return c.json({ message: "Query parameter is required" }, 400);
@@ -23,8 +26,6 @@ market.get("/curate", async (c) => {
 
   const embedding = await generateEmbedding(query);
   const serviceSimilarities = await searchEmbeddings("service", embedding.vector, 1);
-
-  console.log(serviceSimilarities);
 
   if (!serviceSimilarities || serviceSimilarities.length === 0 || serviceSimilarities[0].similarity < 0.7) {
     return c.json({ message: "No curated services available." }, 404);
@@ -47,7 +48,7 @@ market.get("/curate", async (c) => {
   }
 
   const result = await generateText({
-    model: generationModel,
+    ...generationOptions(),
     prompt: `
       Based on the user's request: "${query}", I found this service that matches what they're looking for:
 
@@ -71,7 +72,7 @@ market.get("/curate", async (c) => {
 });
 
 // Compare services
-market.get("/compare", async (c) => {
+market.get("/compare", createLimitMiddleware("AI_LIMIT"), async (c) => {
   const ids = c.req.query("ids");
 
   if (!ids) {
@@ -81,12 +82,16 @@ market.get("/compare", async (c) => {
   const services = await database.query.service.findMany({
     where: {
       id: {
-        in: ids.split(",").map((id) => id.trim()),
+        in: ids
+          .split(",")
+          .slice(0, MAX_COMPARED)
+          .map((id) => id.trim()),
       },
+      status: { ne: "draft" },
     },
     extras: serviceCountExtras,
     with: {
-      organization: true,
+      organization: publicOrganization,
       plans: true,
       reviews: {
         limit: 10,
@@ -106,7 +111,7 @@ market.get("/compare", async (c) => {
   }
 
   const result = await generateObject({
-    model: generationModel,
+    ...generationOptions(),
     schema: z.object({
       summary: z.string().describe("A brief comparison summary highlighting key differences."),
       categories: z.array(
@@ -197,8 +202,7 @@ market.get("/compare", async (c) => {
 market.get("/tag/:tag", async (c) => {
   const user = await getUser(c);
   const tag = c.req.param("tag");
-  const page = safeParseInt(c.req.query("page"), 1);
-  const limit = safeParseInt(c.req.query("limit"), 10);
+  const { page, limit } = getPagination(c);
 
   const services = (
     await database.query.service.findMany({

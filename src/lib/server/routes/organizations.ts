@@ -2,20 +2,24 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 
-import { organizationCountExtras, serviceCountExtras } from "#/lib/database/query-fragments.js";
+import {
+  organizationCountExtras,
+  publicOrganization,
+  publicUser,
+  serviceCountExtras,
+} from "#/lib/database/query-fragments.js";
 import { order, organization as organizationTable, organizationLike } from "#/lib/database/schema.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
-import { database, insertEmbedding, searchRecords } from "#/lib/server/integrations/database.js";
+import { database, insertEmbedding } from "#/lib/server/integrations/database.js";
 import { indexEmbeddings } from "#/lib/server/lib/embeddings.js";
-import { checkMembership, getOrganizationId, safeParseInt, searchOrganizations } from "#/lib/server/lib/utils.js";
+import { checkMembership, getOrganizationId, getPagination, searchOrganizations } from "#/lib/server/lib/utils.js";
 
 const organizations = new Hono();
 
 // Search organizations
 organizations.get("/search", async (c) => {
   const query = c.req.query("query");
-  const page = safeParseInt(c.req.query("page"), 1);
-  const limit = safeParseInt(c.req.query("limit"), 10);
+  const { page, limit } = getPagination(c);
 
   if (!query) {
     return c.json({ message: "Search query is required." }, 400);
@@ -27,29 +31,20 @@ organizations.get("/search", async (c) => {
 
 // Query organizations
 organizations.get("/", async (c) => {
-  const { database } = c.var.integrations;
-
   const auth = getAuth(c);
   const query = c.req.query("query");
-  const page = safeParseInt(c.req.query("page"), 1);
-  const limit = safeParseInt(c.req.query("limit"), 10);
+  const { page, limit } = getPagination(c);
+
+  if (query) return c.json(await searchOrganizations(c, query, page, limit));
 
   const organizations = await database.query.organization.findMany({
+    ...publicOrganization,
     offset: (page - 1) * limit,
     limit: limit,
     extras: organizationCountExtras,
     with: {
       likes: auth?.userId ? { where: { userId: auth.userId } } : false,
     },
-    ...(query
-      ? {
-          where: {
-            id: {
-              in: (await searchRecords("organization", query, 1, 100)).map((row) => row.id),
-            },
-          },
-        }
-      : {}),
   });
 
   return c.json(
@@ -64,11 +59,11 @@ organizations.get("/", async (c) => {
 // Get popular organizations
 organizations.get("/popular", async (c) => {
   const auth = getAuth(c);
-  const page = safeParseInt(c.req.query("page"), 1);
-  const limit = safeParseInt(c.req.query("limit"), 10);
+  const { page, limit } = getPagination(c);
 
   const organizations = (
     await database.query.organization.findMany({
+      ...publicOrganization,
       offset: (page - 1) * limit,
       limit: limit,
       orderBy: (organization) =>
@@ -114,14 +109,14 @@ organizations.put("/:id", async (c) => {
 
   const { success, data } = z
     .object({
-      bannerUrl: z.string().optional(),
-      imageUrl: z.string().optional(),
+      bannerUrl: z.string().max(2000).optional(),
+      imageUrl: z.string().max(2000).optional(),
       name: z.string().trim().min(1).max(100).optional(),
-      location: z.string().optional(),
-      tagline: z.string().optional(),
-      description: z.string().optional(),
-      type: z.string().optional(),
-      tags: z.string().array().optional(),
+      location: z.string().max(200).optional(),
+      tagline: z.string().max(500).optional(),
+      description: z.string().max(100_000).optional(),
+      type: z.enum(["startup", "business"]).optional(),
+      tags: z.string().max(100).array().max(50).optional(),
     })
     .safeParse(body);
 
@@ -131,6 +126,7 @@ organizations.put("/:id", async (c) => {
 
   await database.update(organizationTable).set(data).where(eq(organizationTable.id, id));
   const organization = await database.query.organization.findFirst({
+    ...publicOrganization,
     where: { id },
     extras: organizationCountExtras,
     with: {
@@ -163,6 +159,7 @@ organizations.get("/:id", async (c) => {
   const auth = getAuth(c);
 
   const organization = await database.query.organization.findFirst({
+    ...publicOrganization,
     where: {
       id,
     },
@@ -192,11 +189,17 @@ organizations.get("/:id/services", async (c) => {
     if (organizationId) id = organizationId;
   }
 
+  // Only members see their organization's drafts.
+  const member = auth.userId ? await checkMembership(auth.userId, id) : false;
+
   const services = (
     await database.query.service.findMany({
       where: {
         organizationId: id,
+        ...(member ? {} : { status: "published" }),
       },
+      orderBy: { createdAt: "desc" },
+      limit: 200,
       extras: serviceCountExtras,
       with: {
         organization: {
@@ -257,10 +260,11 @@ organizations.get("/:id/orders", async (c) => {
     orderBy: {
       createdAt: "desc",
     },
+    limit: 200,
     with: {
       service: true,
-      user: true,
-      organization: true,
+      user: publicUser,
+      organization: publicOrganization,
     },
   });
 
@@ -288,9 +292,6 @@ organizations.get("/:id/orders/statistics", async (c) => {
     return c.json({ message: "You are not a member of this organization." }, 403);
   }
 
-  const oneWeekAgo = new Date();
-  oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
-
   const [totalOrders, pendingConfirmation, pendingCompletion, completedOrders] = await Promise.all([
     database.$count(order, eq(order.organizationId, id)),
     database.$count(order, and(eq(order.organizationId, id), eq(order.status, "pending"))),
@@ -317,6 +318,7 @@ organizations.post("/:id/like", async (c) => {
   const id = c.req.param("id");
 
   const organization = await database.query.organization.findFirst({
+    ...publicOrganization,
     where: {
       id: id,
     },
@@ -355,6 +357,7 @@ organizations.post("/:id/unlike", async (c) => {
   const id = c.req.param("id");
 
   const organization = await database.query.organization.findFirst({
+    ...publicOrganization,
     where: {
       id: id,
     },

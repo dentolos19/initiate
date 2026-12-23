@@ -2,28 +2,57 @@ import {
   convertToModelMessages,
   createUIMessageStreamResponse,
   generateObject,
+  isStepCount,
   streamText,
   tool,
   toUIMessageStream,
+  type UIMessage,
 } from "ai";
-import { eq } from "drizzle-orm";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { z } from "zod";
 
-import { userChat } from "#/lib/database/schema.js";
-import { generationModel } from "#/lib/server/integrations/ai.js";
+import { HttpError, logError } from "#/lib/http.server.js";
+import { generationOptions } from "#/lib/server/integrations/ai.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
 import { database } from "#/lib/server/integrations/database.js";
 import { createCommunityPost, getOrganization, searchGrants, searchServices } from "#/lib/server/lib/utils.js";
+import { createLimitMiddleware } from "#/lib/server/middlewares.js";
 
 const aiChat = new Hono();
 
-aiChat.post("/chat", async (c) => {
-  const { messages } = await c.req.json();
+const MAX_CONVERSATION_LENGTH = 200_000;
+// A file part names a URL that the server would fetch, and the advisor never sends one.
+const messagesSchema = z
+  .object({
+    id: z.string(),
+    role: z.enum(["user", "assistant"]),
+    parts: z.looseObject({ type: z.string().refine((type) => type !== "file") }).array(),
+  })
+  .array()
+  .min(1)
+  .max(100)
+  .refine((messages) => JSON.stringify(messages).length <= MAX_CONVERSATION_LENGTH);
+
+async function readMessages(c: Context) {
+  const body: unknown = await c.req.json();
+  const parsed = z.object({ messages: messagesSchema }).safeParse(body);
+  if (!parsed.success) throw new HttpError(400, "This conversation is invalid or too long. Start a new one.");
+
+  try {
+    return await convertToModelMessages(parsed.data.messages as UIMessage[], { ignoreIncompleteToolCalls: true });
+  } catch {
+    throw new HttpError(400, "This conversation is invalid or too long. Start a new one.");
+  }
+}
+
+aiChat.post("/chat", createLimitMiddleware("AI_LIMIT"), async (c) => {
+  const messages = await readMessages(c);
 
   const result = streamText({
-    model: generationModel,
-    messages: await convertToModelMessages(messages),
+    ...generationOptions(120_000),
+    // The advisor needs further steps to answer with what a tool returned.
+    stopWhen: isStepCount(5),
+    messages,
     system: `
       You are an expert virtual assistant on a digital services platform that also provides access to grants and funding opportunities, and also helps users articulate their business problems.
       Your tone should always be friendly, concise, and professional—sounding knowledgeable without being overly formal.
@@ -131,18 +160,17 @@ aiChat.post("/chat", async (c) => {
         description: "Search for services on our platform.",
         inputSchema: z.object({
           query: z.string(),
-          page: z.number().optional().default(1),
-          limit: z.number().optional().default(5),
+          page: z.number().int().min(1).max(100).optional().default(1),
+          limit: z.number().int().min(1).max(10).optional().default(5),
         }),
         execute: async ({ query, page, limit }) => {
           try {
             const results = await searchServices(c, query, page, limit);
             return results || [];
           } catch (error) {
-            console.error("Error in searchServices tool:", error);
+            logError("advisor_tool_failed", error, { tool: "searchServices" });
             return {
               error: "Failed to search services",
-              details: error instanceof Error ? error.message : "Unknown error",
             };
           }
         },
@@ -151,18 +179,17 @@ aiChat.post("/chat", async (c) => {
         description: "Search for grants and funding opportunities on our platform.",
         inputSchema: z.object({
           query: z.string(),
-          page: z.number().optional().default(1),
-          limit: z.number().optional().default(5),
+          page: z.number().int().min(1).max(100).optional().default(1),
+          limit: z.number().int().min(1).max(10).optional().default(5),
         }),
         execute: async ({ query, page, limit }) => {
           try {
-            const results = await searchGrants(c, query, page, limit);
+            const results = await searchGrants(query, page, limit);
             return results || [];
           } catch (error) {
-            console.error("Error in searchGrants tool:", error);
+            logError("advisor_tool_failed", error, { tool: "searchGrants" });
             return {
               error: "Failed to search grants",
-              details: error instanceof Error ? error.message : "Unknown error",
             };
           }
         },
@@ -170,11 +197,11 @@ aiChat.post("/chat", async (c) => {
       createCommunityPost: tool({
         description: "Create or preview a community post.",
         inputSchema: z.object({
-          type: z.string(),
-          title: z.string(),
-          content: z.string(),
-          htmlContent: z.string().optional(),
-          tags: z.array(z.string()).optional().default([]),
+          type: z.enum(["general", "problem"]),
+          title: z.string().min(1).max(300),
+          content: z.string().min(1).max(100_000),
+          htmlContent: z.string().max(100_000).optional(),
+          tags: z.array(z.string().max(100)).max(20).optional().default([]),
           budget: z.number().positive().optional(),
           deadline: z.string().datetime().optional(),
           confirmPost: z.boolean(),
@@ -184,10 +211,9 @@ aiChat.post("/chat", async (c) => {
             const result = await createCommunityPost(c, args);
             return result || { error: "Failed to create community post" };
           } catch (error) {
-            console.error("Error in createCommunityPost tool:", error);
+            logError("advisor_tool_failed", error, { tool: "createCommunityPost" });
             return {
               error: "Failed to create community post",
-              details: error instanceof Error ? error.message : "Unknown error",
             };
           }
         },
@@ -209,6 +235,7 @@ aiChat.post("/chat", async (c) => {
             const [orders, paidInvoices] = await Promise.all([
               database.query.order.findMany({
                 where: { service: { organizationId: organization.id }, createdAt: { gte: startDate } },
+                columns: { status: true },
               }),
               database.query.orderInvoice.findMany({
                 where: {
@@ -236,10 +263,9 @@ aiChat.post("/chat", async (c) => {
               completedOrders,
             };
           } catch (error) {
-            console.error("Error in getMyAnalytics tool:", error);
+            logError("advisor_tool_failed", error, { tool: "getMyAnalytics" });
             return {
               error: "Failed to get analytics",
-              details: error instanceof Error ? error.message : "Unknown error",
             };
           }
         },
@@ -248,7 +274,7 @@ aiChat.post("/chat", async (c) => {
         description: "Get the user's notifications from the platform.",
         inputSchema: z.object({
           filter: z.enum(["inbox", "archived", "all"]).optional().default("inbox"),
-          limit: z.number().optional().default(5),
+          limit: z.number().int().min(1).max(10).optional().default(5),
         }),
         execute: async ({ filter = "inbox", limit = 5 }) => {
           try {
@@ -274,10 +300,9 @@ aiChat.post("/chat", async (c) => {
               createdAt: n.createdAt,
             }));
           } catch (error) {
-            console.error("Error in getNotifications tool:", error);
+            logError("advisor_tool_failed", error, { tool: "getNotifications" });
             return {
               error: "Failed to get notifications",
-              details: error instanceof Error ? error.message : "Unknown error",
             };
           }
         },
@@ -286,20 +311,18 @@ aiChat.post("/chat", async (c) => {
         description: "Check recent messages and conversations.",
         inputSchema: z.object({
           unreadOnly: z.boolean().optional().default(true),
-          limit: z.number().optional().default(5),
+          limit: z.number().int().min(1).max(10).optional().default(5),
         }),
         execute: async ({ unreadOnly = true, limit = 5 }) => {
           try {
             const auth = getAuth(c);
             if (!auth?.userId) return { error: "User must be logged in to check messages" };
 
-            const whereClause = {
-              OR: [{ userId: auth.userId }],
-              ...(unreadOnly ? { isRead: false, userId: auth.userId } : {}),
-            };
-
             const messages = await database.query.message.findMany({
-              where: whereClause,
+              where: {
+                room: { users: { userId: auth.userId } },
+                ...(unreadOnly ? { isRead: false, userId: { ne: auth.userId } } : {}),
+              },
               limit: limit,
               orderBy: { createdAt: "desc" },
               with: { user: { columns: { firstName: true, lastName: true } } },
@@ -313,10 +336,9 @@ aiChat.post("/chat", async (c) => {
               isRead: m.isRead,
             }));
           } catch (error) {
-            console.error("Error in checkMessages tool:", error);
+            logError("advisor_tool_failed", error, { tool: "checkMessages" });
             return {
               error: "Failed to check messages",
-              details: error instanceof Error ? error.message : "Unknown error",
             };
           }
         },
@@ -325,7 +347,7 @@ aiChat.post("/chat", async (c) => {
         description: "Get the user's orders with optional status filtering.",
         inputSchema: z.object({
           status: z.enum(["pending", "confirmed", "completed", "all"]).optional().default("all"),
-          limit: z.number().optional().default(5),
+          limit: z.number().int().min(1).max(10).optional().default(5),
         }),
         execute: async ({ status, limit = 5 }) => {
           try {
@@ -352,8 +374,8 @@ aiChat.post("/chat", async (c) => {
               verified: o.organization?.verified,
             }));
           } catch (error) {
-            console.error("Error in getMyOrders tool:", error);
-            return { error: "Failed to get orders", details: error instanceof Error ? error.message : "Unknown error" };
+            logError("advisor_tool_failed", error, { tool: "getMyOrders" });
+            return { error: "Failed to get orders" };
           }
         },
       }),
@@ -363,7 +385,7 @@ aiChat.post("/chat", async (c) => {
           businessProblem: z.string(),
           budget: z.string().optional(),
           industry: z.string().optional(),
-          limit: z.number().optional().default(3),
+          limit: z.number().int().min(1).max(10).optional().default(3),
         }),
         execute: async ({
           businessProblem,
@@ -423,18 +445,17 @@ aiChat.post("/chat", async (c) => {
               })),
             };
           } catch (error) {
-            console.error("Error in findServicesByNeed tool:", error);
+            logError("advisor_tool_failed", error, { tool: "findServicesByNeed" });
             return {
               error: "Failed to find services",
               suggestion: "Please try again with a different description",
-              details: error instanceof Error ? error.message : "Unknown error",
             };
           }
         },
       }),
     },
     onError: ({ error }) => {
-      console.error(error);
+      logError("advisor_failed", error);
     },
   });
 
@@ -442,15 +463,15 @@ aiChat.post("/chat", async (c) => {
 });
 
 // generate problem statement summary from chat conversation
-aiChat.post("/chat/generate-summary", async (c) => {
+aiChat.post("/chat/generate-summary", createLimitMiddleware("AI_LIMIT"), async (c) => {
   const auth = getAuth(c);
   if (!auth?.userId) return c.json({ message: "Please login." }, 401);
 
-  const { messages } = await c.req.json();
+  const messages = await readMessages(c);
 
   const result = await generateObject({
-    model: generationModel,
-    messages: await convertToModelMessages(messages),
+    ...generationOptions(),
+    messages,
     system: `
     Generate a comprehensive problem statement summary in clean HTML with headings and lists when appropriate.
     The document should be structured with the following sections if the information is available:
@@ -477,12 +498,12 @@ aiChat.post("/chat/generate-summary", async (c) => {
 });
 
 // Generate follow-up suggestions
-aiChat.post("/chat/suggest", async (c) => {
-  const { messages } = await c.req.json();
+aiChat.post("/chat/suggest", createLimitMiddleware("AI_LIMIT"), async (c) => {
+  const messages = await readMessages(c);
 
   const result = await generateObject({
-    model: generationModel,
-    messages: await convertToModelMessages(messages),
+    ...generationOptions(),
+    messages,
     system: `
     Return up to 6 short, business-relevant follow-up suggestions for the user on Initiate.
     If the current context is about articulating a business problem, include 'Skip this question' and 'Skip all questions and generate draft' options to allow the user to bypass questions.
@@ -491,90 +512,6 @@ aiChat.post("/chat/suggest", async (c) => {
   });
 
   return c.json(result.object);
-});
-
-// Get chat histories
-aiChat.get("/chat", async (c) => {
-  const auth = getAuth(c);
-
-  if (!auth?.userId) {
-    return c.json({ message: "Please login." }, 401);
-  }
-
-  const chats = await database.query.userChat.findMany({
-    where: {
-      userId: auth.userId,
-    },
-    orderBy: {
-      createdAt: "desc",
-    },
-    columns: {
-      id: true,
-      name: true,
-      updatedAt: true,
-      createdAt: true,
-    },
-  });
-
-  return c.json(chats);
-});
-
-// Get chat history
-aiChat.get("/chat/:id", async (c) => {
-  const auth = getAuth(c);
-
-  if (!auth?.userId) {
-    return c.json({ error: "Please login." }, 401);
-  }
-
-  const id = c.req.param("id");
-
-  const chat = await database.query.userChat.findFirst({
-    where: {
-      id: id,
-      userId: auth.userId,
-    },
-  });
-
-  if (!chat) {
-    return c.json({ message: "Chat not found." }, 404);
-  }
-
-  if (chat.userId !== auth.userId) {
-    return c.json({ message: "You do not own this chat history." }, 401);
-  }
-
-  return c.json(chat);
-});
-
-// Delete chat history
-aiChat.delete("/chat/:id", async (c) => {
-  const auth = getAuth(c);
-
-  if (!auth?.userId) {
-    return c.json({ message: "Please login." }, 401);
-  }
-
-  const id = c.req.param("id");
-
-  const chat = await database.query.userChat.findFirst({
-    where: {
-      id: id,
-      userId: auth.userId,
-    },
-  });
-
-  if (!chat) {
-    return c.json({ message: "Chat not found." }, 404);
-  }
-
-  if (chat.userId !== auth.userId) {
-    return c.json({ message: "You do not own this chat history." }, 401);
-  }
-
-  await database.delete(userChat).where(eq(userChat.id, id));
-
-  return c.json({ message: "Chat history deleted successfully." });
 });
 
 export default aiChat;

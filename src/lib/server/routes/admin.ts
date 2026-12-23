@@ -55,7 +55,7 @@ admin.post("/synchronize", async (c) => {
   const instance = await c.env.SYNCHRONIZER.create();
   return c.json({
     id: instance.id,
-    details: instance.status(),
+    details: await instance.status(),
   });
 });
 

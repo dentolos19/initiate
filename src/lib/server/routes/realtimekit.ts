@@ -7,6 +7,8 @@ import { REALTIMEKIT_PRESET_NAME } from "#/lib/server/environment.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
 import { database } from "#/lib/server/integrations/database.js";
 import { realtimeKitRequest } from "#/lib/server/integrations/realtimekit.js";
+import { canAccessRoom } from "#/lib/server/lib/room-access.js";
+import { checkMembership } from "#/lib/server/lib/utils.js";
 
 const realtimekit = new Hono();
 
@@ -19,9 +21,8 @@ type Participant = {
 };
 
 const createRoomSchema = z.object({
-  messageRoomId: z.string(),
+  messageRoomId: z.string().max(100),
   enableVideo: z.boolean().default(false),
-  maxParticipants: z.number().optional().default(10),
 });
 
 async function getDisplayName(userId: string) {
@@ -53,7 +54,22 @@ realtimekit.post("/rooms", async (c) => {
   const auth = getAuth(c);
   if (!auth.userId) return c.json({ message: "User needs to be logged in." }, 401);
 
-  const { messageRoomId, enableVideo } = createRoomSchema.parse(await c.req.json());
+  const { success, data } = createRoomSchema.safeParse(await c.req.json());
+  if (!success) return c.json({ message: "Invalid request body." }, 400);
+
+  const { messageRoomId, enableVideo } = data;
+  const messageRoom = await database.query.messageRoom.findFirst({
+    where: { id: messageRoomId },
+    with: {
+      users: { columns: { userId: true } },
+      organizations: { columns: { organizationId: true } },
+    },
+  });
+  if (!messageRoom) return c.json({ message: "Room not found." }, 404);
+  if (!(await canAccessRoom(messageRoom, auth.userId, checkMembership))) {
+    return c.json({ message: "You are not a participant in this room." }, 403);
+  }
+
   let call = await database.query.call.findFirst({ where: { messageRoomId, endedAt: { isNull: true } } });
   let meeting: Meeting;
 
@@ -76,14 +92,15 @@ realtimekit.post("/rooms", async (c) => {
     meeting = await realtimeKitRequest<Meeting>(`/meetings/${call.roomId}`);
   }
 
-  const existingParticipant = await database.query.callParticipant.findFirst({
-    where: { callId: call.id, userId: auth.userId },
-  });
-  if (!existingParticipant) {
-    await database.insert(callParticipant).values({ callId: call.id, userId: auth.userId });
-    if (call.initiatorId !== auth.userId && call.type === "MISSED") {
-      await database.update(callTable).set({ type: "ACCEPTED" }).where(eq(callTable.id, call.id));
-    }
+  await database
+    .insert(callParticipant)
+    .values({ callId: call.id, userId: auth.userId })
+    .onConflictDoUpdate({
+      target: [callParticipant.callId, callParticipant.userId],
+      set: { leftAt: null },
+    });
+  if (call.initiatorId !== auth.userId && call.type === "MISSED") {
+    await database.update(callTable).set({ type: "ACCEPTED" }).where(eq(callTable.id, call.id));
   }
 
   const participant = await addOrRefreshParticipant(meeting.id, auth.userId, await getDisplayName(auth.userId));
@@ -105,18 +122,19 @@ realtimekit.post("/rooms/:meetingId/leave", async (c) => {
 
   const meetingId = c.req.param("meetingId");
   const call = await database.query.call.findFirst({ where: { roomId: meetingId } });
-  if (call) {
-    await database
-      .update(callParticipant)
-      .set({ leftAt: new Date() })
-      .where(
-        and(
-          eq(callParticipant.callId, call.id),
-          eq(callParticipant.userId, auth.userId),
-          isNull(callParticipant.leftAt),
-        ),
-      );
-  }
+  if (!call) return c.json({ message: "Call not found." }, 404);
+
+  await database
+    .update(callParticipant)
+    .set({ leftAt: new Date() })
+    .where(
+      and(eq(callParticipant.callId, call.id), eq(callParticipant.userId, auth.userId), isNull(callParticipant.leftAt)),
+    );
+  // A call that never ends would be reused by the next one in the room.
+  const remaining = await database.query.callParticipant.findFirst({
+    where: { callId: call.id, leftAt: { isNull: true } },
+  });
+  if (!remaining) await database.update(callTable).set({ endedAt: new Date() }).where(eq(callTable.id, call.id));
 
   const participants = await realtimeKitRequest<Participant[]>(`/meetings/${meetingId}/participants`);
   const participant = participants.find((item) => item.custom_participant_id === auth.userId);
@@ -142,6 +160,7 @@ realtimekit.get("/calls/history", async (c) => {
       },
     },
     orderBy: { createdAt: "desc" },
+    limit: 100,
   });
 
   return c.json({ calls });

@@ -108,7 +108,9 @@ async function addInvoice(id: string, status: string) {
 async function ledger(id: string) {
   const [invoice, intents, charges, refunds, transactions] = await Promise.all([
     bindings.DATABASE.prepare("SELECT status FROM service_invoices WHERE id = ?").bind(id).first<{ status: string }>(),
-    bindings.DATABASE.prepare("SELECT id, status, latestChargeId FROM payment_intents WHERE invoiceId = ?").bind(id).all(),
+    bindings.DATABASE.prepare("SELECT id, status, latestChargeId FROM payment_intents WHERE invoiceId = ?")
+      .bind(id)
+      .all(),
     bindings.DATABASE.prepare("SELECT id, status, amount, refundedAmount FROM payment_charges WHERE invoiceId = ?")
       .bind(id)
       .all(),

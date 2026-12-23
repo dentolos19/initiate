@@ -21,6 +21,9 @@ export const callBackend = createServerFn({ method: "POST" })
     const headers = new Headers(incomingHeaders);
     headers.set("Accept", "application/json");
     if (data.organizationId) headers.set("X-Organization-ID", data.organizationId);
+    // These describe the body of the server function call, not the one built below.
+    headers.delete("Content-Length");
+    headers.delete("Content-Type");
     if (data.body !== undefined) headers.set("Content-Type", "application/json");
 
     const request = new Request(new URL(data.endpoint, "http://initiate.internal"), {

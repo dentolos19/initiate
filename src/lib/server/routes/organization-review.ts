@@ -1,10 +1,11 @@
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { z } from "zod";
 
+import { publicUser } from "#/lib/database/query-fragments.js";
 import { organizationReview } from "#/lib/database/schema.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
 import { database } from "#/lib/server/integrations/database.js";
+import { reviewSchema } from "#/lib/server/lib/schema.js";
 
 const organizationReviews = new Hono();
 
@@ -15,19 +16,22 @@ organizationReviews.post("/:organizationId/reviews", async (c) => {
   const body = await c.req.json();
 
   if (!auth?.userId) {
-    return c.json({ error: "Unauthorized" }, 401);
+    return c.json({ message: "Unauthorized." }, 401);
   }
 
-  const { success, data } = z
-    .object({
-      title: z.string(),
-      message: z.string(),
-      stars: z.number().min(1).max(5),
-    })
-    .safeParse(body);
+  const { success, data } = reviewSchema.safeParse(body);
 
   if (!success) {
-    return c.json({ message: "Invalid body format." }, 400);
+    return c.json({ message: "Invalid request body." }, 400);
+  }
+
+  const organization = await database.query.organization.findFirst({
+    where: { id: organizationId },
+    columns: { id: true },
+  });
+
+  if (!organization) {
+    return c.json({ message: "Organization not found." }, 404);
   }
 
   const [createdReview] = await database
@@ -40,7 +44,7 @@ organizationReviews.post("/:organizationId/reviews", async (c) => {
     .returning({ id: organizationReview.id });
   const review = await database.query.organizationReview.findFirst({
     where: { id: createdReview.id },
-    with: { user: true },
+    with: { user: publicUser },
   });
 
   return c.json(review);
@@ -55,8 +59,10 @@ organizationReviews.get("/:organizationId/reviews", async (c) => {
       organizationId: organizationId,
     },
     with: {
-      user: true,
+      user: publicUser,
     },
+    orderBy: { createdAt: "desc" },
+    limit: 200,
   });
 
   return c.json(reviews);
@@ -69,18 +75,12 @@ organizationReviews.put("/:organizationId/reviews/:reviewId", async (c) => {
   const reviewId = c.req.param("reviewId");
 
   if (!auth?.userId) {
-    return c.json({ error: "Unauthorized." }, 401);
+    return c.json({ message: "Unauthorized." }, 401);
   }
 
   const body = await c.req.json();
 
-  const { success, data } = z
-    .object({
-      title: z.string(),
-      message: z.string(),
-      stars: z.number().min(1).max(5),
-    })
-    .safeParse(body);
+  const { success, data } = reviewSchema.safeParse(body);
 
   if (!success) {
     return c.json({ message: "Invalid request body." }, 400);
@@ -94,7 +94,7 @@ organizationReviews.put("/:organizationId/reviews/:reviewId", async (c) => {
   });
 
   if (!review) {
-    return c.json({ error: "Review not found." }, 404);
+    return c.json({ message: "Review not found." }, 404);
   }
 
   if (review.userId !== auth.userId) {
@@ -104,7 +104,7 @@ organizationReviews.put("/:organizationId/reviews/:reviewId", async (c) => {
   await database.update(organizationReview).set(data).where(eq(organizationReview.id, reviewId));
   const updatedReview = await database.query.organizationReview.findFirst({
     where: { id: reviewId },
-    with: { user: true },
+    with: { user: publicUser },
   });
 
   return c.json(updatedReview);
@@ -117,7 +117,7 @@ organizationReviews.delete("/:organizationId/reviews/:reviewId", async (c) => {
   const reviewId = c.req.param("reviewId");
 
   if (!auth?.userId) {
-    return c.json({ error: "Unauthorized." }, 401);
+    return c.json({ message: "Unauthorized." }, 401);
   }
 
   const review = await database.query.organizationReview.findFirst({
@@ -128,7 +128,11 @@ organizationReviews.delete("/:organizationId/reviews/:reviewId", async (c) => {
   });
 
   if (!review) {
-    return c.json({ error: "Review not found." }, 404);
+    return c.json({ message: "Review not found." }, 404);
+  }
+
+  if (review.userId !== auth.userId) {
+    return c.json({ message: "You can only delete your own reviews." }, 403);
   }
 
   await database.delete(organizationReview).where(eq(organizationReview.id, reviewId));

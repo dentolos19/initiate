@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 
 import { organization as organizationTable } from "#/lib/database/schema.js";
 import { database } from "#/lib/server/integrations/database.js";
@@ -24,9 +24,17 @@ export async function ensurePaymentAccount(organizationId: string, paymentAccoun
   if (paymentAccountId) return paymentAccountId;
 
   const id = createPaymentReference("account");
-  await database
+  const [updated] = await database
     .update(organizationTable)
     .set({ paymentAccountId: id })
-    .where(eq(organizationTable.id, organizationId));
-  return id;
+    .where(and(eq(organizationTable.id, organizationId), isNull(organizationTable.paymentAccountId)))
+    .returning({ id: organizationTable.id });
+  if (updated) return id;
+
+  // Another request created the account first.
+  const organization = await database.query.organization.findFirst({
+    where: { id: organizationId },
+    columns: { paymentAccountId: true },
+  });
+  return organization?.paymentAccountId ?? id;
 }

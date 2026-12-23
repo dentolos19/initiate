@@ -39,7 +39,7 @@ app.use("*", async (context, next) => {
     database,
     bucket: createBucketClient(context),
     notification: {
-      ...createNotificationClient(context, database),
+      ...createNotificationClient(context),
       queueNotification: async (_audience: string[], data: { content?: ReactNode }) => {
         notifications.push(typeof data.content === "string" ? data.content : renderToStaticMarkup(data.content));
       },
@@ -87,7 +87,9 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   notifications.length = 0;
-  await bindings.DATABASE.prepare("UPDATE service_orders SET status = 'proposed', name = 'Order' WHERE id = 'order'").run();
+  await bindings.DATABASE.prepare(
+    "UPDATE service_orders SET status = 'proposed', name = 'Order' WHERE id = 'order'",
+  ).run();
 });
 
 afterAll(async () => miniflare.dispose());
@@ -237,7 +239,9 @@ describe("order authorization", () => {
     const before = await ledger();
 
     expect((await request("buyer", "/orders/order/status", "PATCH", { status: "cancelled" })).status).toBe(200);
-    expect((await bindings.DATABASE.prepare("SELECT id, status FROM service_invoices ORDER BY id").all()).results).toEqual([
+    expect(
+      (await bindings.DATABASE.prepare("SELECT id, status FROM service_invoices ORDER BY id").all()).results,
+    ).toEqual([
       { id: "draft", status: "void" },
       { id: "open", status: "void" },
       { id: "other-open", status: "open" },

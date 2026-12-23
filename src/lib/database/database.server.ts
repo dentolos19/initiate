@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { drizzle } from "drizzle-orm/d1";
 
 import { relations } from "#/lib/database/relations";
+import { logError } from "#/lib/http.server";
 
 type DatabaseContext = {
   database: AppDatabase;
@@ -43,7 +44,7 @@ export async function insertEmbedding(tableName: string, id: string, vector: num
   try {
     await (vectorIndex ?? requireVectorIndex()).upsert([{ id, namespace: tableName, values: vector }]);
   } catch (error) {
-    console.warn(`Could not index ${tableName} record ${id}.`, error);
+    logError("vector_index_failed", error, { id, tableName });
   }
 }
 
@@ -53,10 +54,4 @@ export async function searchEmbeddings(tableName: string, vector: number[], page
   const result = await requireVectorIndex().query(vector, { namespace: tableName, topK });
 
   return result.matches.slice(offset, offset + limit).map((item) => ({ id: item.id, similarity: item.score }));
-}
-
-export async function searchRecords(tableName: string, query: string, page = 1, limit = 10) {
-  const { generateEmbedding } = await import("#/lib/server/lib/embeddings");
-  const embedding = await generateEmbedding(query);
-  return searchEmbeddings(tableName, embedding.vector, page, limit);
 }

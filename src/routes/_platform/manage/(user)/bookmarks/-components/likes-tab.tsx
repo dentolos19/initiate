@@ -17,7 +17,7 @@ export default function LikesTab() {
   const loadServices = useCallback(() => {
     setLoading(true);
     backend.user
-      .getUserServices("current")
+      .getUserServices("current", 1, 100)
       .then((services) => {
         setServices(services);
       })

@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 
 import { asset } from "#/lib/database/schema.js";
+import { HttpError } from "#/lib/http.server.js";
 import type { AppContext } from "#/lib/server/types.js";
 
 function toHex(value: ArrayBuffer) {
@@ -14,7 +15,7 @@ function toUrl(id: string, name?: string) {
 
 export function createBucketClient(context: AppContext) {
   return {
-    uploadFile: async (file: File, unique: boolean = false) => {
+    uploadFile: async (file: File) => {
       const { database } = context.var.integrations;
 
       const fileName = file.name;
@@ -25,41 +26,29 @@ export function createBucketClient(context: AppContext) {
       const checksum = await crypto.subtle.digest("SHA-256", fileBuffer);
       const fileHash = toHex(checksum);
 
-      let fileRecord;
+      const id = crypto.randomUUID();
+      const object = await context.env.BUCKET.put(id, fileBuffer, {
+        customMetadata: {
+          hash: fileHash,
+          name: fileName,
+          type: fileType,
+        },
+        httpMetadata: { contentType: fileType },
+        sha256: checksum,
+      });
 
-      if (unique) {
-        fileRecord = await database.query.asset.findFirst({
-          where: {
-            hash: fileHash,
-          },
-        });
-      }
+      if (!object) throw new Error(`Failed to upload asset ${id} to R2.`);
 
-      if (!fileRecord) {
-        const id = crypto.randomUUID();
-        const object = await context.env.BUCKET.put(id, fileBuffer, {
-          customMetadata: {
-            hash: fileHash,
-            name: fileName,
-            type: fileType,
-          },
-          httpMetadata: { contentType: fileType },
-          sha256: checksum,
-        });
-
-        if (!object) throw new Error(`Failed to upload asset ${id} to R2.`);
-
-        [fileRecord] = await database
-          .insert(asset)
-          .values({
-            hash: fileHash,
-            id,
-            name: fileName,
-            size: fileSize,
-            type: fileType,
-          })
-          .returning();
-      }
+      const [fileRecord] = await database
+        .insert(asset)
+        .values({
+          hash: fileHash,
+          id,
+          name: fileName,
+          size: fileSize,
+          type: fileType,
+        })
+        .returning();
 
       return {
         ...fileRecord,
@@ -78,7 +67,7 @@ export function createBucketClient(context: AppContext) {
 
       if (!fileRecord) {
         const object = await context.env.BUCKET.head(id);
-        if (!object) throw new Error(`Asset ${id} was not found in R2.`);
+        if (!object) throw new HttpError(404, "Asset not found.");
 
         const fileName = object.customMetadata?.name ?? id;
         const fileType = object.httpMetadata?.contentType ?? object.customMetadata?.type ?? "application/octet-stream";

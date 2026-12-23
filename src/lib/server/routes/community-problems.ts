@@ -1,20 +1,24 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import z from "zod";
 
-import { communityPostCountExtras } from "#/lib/database/query-fragments.js";
+import { communityPostCountExtras, publicOrganization, publicUser } from "#/lib/database/query-fragments.js";
 import { communityProposal, order } from "#/lib/database/schema.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
 import { database } from "#/lib/server/integrations/database.js";
-import { checkMembership, safeParseInt } from "#/lib/server/lib/utils.js";
+import { checkMembership, getPagination } from "#/lib/server/lib/utils.js";
 
 const communityProblems = new Hono();
+
+async function canManageProposal(userId: string, proposal: { userId: string; organizationId: string | null }) {
+  if (proposal.userId === userId) return true;
+  return proposal.organizationId ? checkMembership(userId, proposal.organizationId) : false;
+}
 
 // Get problem posts
 communityProblems.get("/problems", async (c) => {
   const auth = getAuth(c);
-  const page = safeParseInt(c.req.query("page"), 1);
-  const limit = safeParseInt(c.req.query("limit"), 10);
+  const { page, limit } = getPagination(c);
 
   const posts = (
     await database.query.communityPost.findMany({
@@ -28,8 +32,8 @@ communityProblems.get("/problems", async (c) => {
       },
       extras: communityPostCountExtras,
       with: {
-        user: true,
-        organization: true,
+        user: publicUser,
+        organization: publicOrganization,
         likes: auth?.userId ? { where: { userId: auth.userId } } : false,
       },
     })
@@ -57,10 +61,10 @@ communityProblems.post("/:postId/proposals", async (c) => {
   const { success, data } = await z
     .object({
       organizationId: z.string(),
-      title: z.string(),
-      content: z.string(),
-      duration: z.number(),
-      cost: z.number(),
+      title: z.string().trim().min(1).max(300),
+      content: z.string().max(1_000_000),
+      duration: z.number().int().min(0).max(3650),
+      cost: z.number().min(0),
     })
     .safeParseAsync(body);
 
@@ -73,6 +77,12 @@ communityProblems.post("/:postId/proposals", async (c) => {
   if (!authorized) {
     return c.json({ message: "You are not a member of the organization." }, 403);
   }
+
+  const post = await database.query.communityPost.findFirst({
+    where: { id: postId, type: "problem" },
+    columns: { id: true },
+  });
+  if (!post) return c.json({ message: "Problem not found." }, 404);
 
   const [createdProposal] = await database
     .insert(communityProposal)
@@ -89,8 +99,8 @@ communityProblems.post("/:postId/proposals", async (c) => {
   const proposal = await database.query.communityProposal.findFirst({
     where: { id: createdProposal.id },
     with: {
-      user: true,
-      organization: true,
+      user: publicUser,
+      organization: publicOrganization,
     },
   });
 
@@ -106,8 +116,8 @@ communityProblems.get("/:postId/proposals", async (c) => {
       postId: postId,
     },
     with: {
-      user: true,
-      organization: true,
+      user: publicUser,
+      organization: publicOrganization,
     },
   });
 
@@ -127,10 +137,10 @@ communityProblems.put("/proposals/:proposalId", async (c) => {
 
   const { success, data } = await z
     .object({
-      title: z.string().optional(),
-      content: z.string().optional(),
-      duration: z.number().optional(),
-      cost: z.number().optional(),
+      title: z.string().trim().min(1).max(300).optional(),
+      content: z.string().max(1_000_000).optional(),
+      duration: z.number().int().min(0).max(3650).optional(),
+      cost: z.number().min(0).optional(),
     })
     .safeParseAsync(body);
 
@@ -143,6 +153,7 @@ communityProblems.put("/proposals/:proposalId", async (c) => {
       id: proposalId,
     },
     columns: {
+      userId: true,
       organizationId: true,
     },
   });
@@ -151,18 +162,16 @@ communityProblems.put("/proposals/:proposalId", async (c) => {
     return c.json({ message: "Proposal not found." }, 404);
   }
 
-  // const authorized = checkMembership(auth.userId, existingProposal.organizationId);
-
-  // if (!authorized) {
-  //   return c.json({ message: "You are not a member of the organization." }, 403);
-  // }
+  if (!(await canManageProposal(auth.userId, existingProposal))) {
+    return c.json({ message: "You are not a member of the organization." }, 403);
+  }
 
   await database.update(communityProposal).set(data).where(eq(communityProposal.id, proposalId));
   const proposal = await database.query.communityProposal.findFirst({
     where: { id: proposalId },
     with: {
-      user: true,
-      organization: true,
+      user: publicUser,
+      organization: publicOrganization,
     },
   });
 
@@ -189,11 +198,9 @@ communityProblems.delete("/proposals/:proposalId", async (c) => {
     return c.json({ message: "Proposal not found." }, 404);
   }
 
-  // const authorized = checkMembership(auth.userId, existingProposal.organizationId);
-
-  // if (!authorized) {
-  //   return c.json({ message: "You are not a member of the organization." }, 403);
-  // }
+  if (!(await canManageProposal(auth.userId, existingProposal))) {
+    return c.json({ message: "You are not a member of the organization." }, 403);
+  }
 
   await database.delete(communityProposal).where(eq(communityProposal.id, proposalId));
 
@@ -213,7 +220,7 @@ communityProblems.patch("/proposals/:proposalId/status", async (c) => {
 
   const { success, data } = await z
     .object({
-      status: z.string(),
+      status: z.enum(["accepted", "rejected"]),
     })
     .safeParseAsync(body);
 
@@ -238,12 +245,19 @@ communityProblems.patch("/proposals/:proposalId/status", async (c) => {
     return c.json({ message: "Only the problem author can accept or reject proposals." }, 403);
   }
 
-  await database.update(communityProposal).set({ status: data.status }).where(eq(communityProposal.id, proposalId));
+  // Only an undecided proposal changes, so accepting twice never creates two orders.
+  const [decided] = await database
+    .update(communityProposal)
+    .set({ status: data.status })
+    .where(and(eq(communityProposal.id, proposalId), eq(communityProposal.status, "proposal")))
+    .returning({ id: communityProposal.id });
+  if (!decided) return c.json({ message: "This proposal was already accepted or rejected." }, 409);
+
   const proposal = await database.query.communityProposal.findFirst({
     where: { id: proposalId },
     with: {
-      user: true,
-      organization: true,
+      user: publicUser,
+      organization: publicOrganization,
       post: true,
     },
   });

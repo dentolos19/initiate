@@ -75,7 +75,9 @@ beforeAll(async () => {
                       const status = changedStatus;
                       changedStatus = undefined;
                       const statements = [
-                        bindings.DATABASE.prepare("UPDATE service_invoices SET status = ? WHERE id = 'invoice'").bind(status),
+                        bindings.DATABASE.prepare("UPDATE service_invoices SET status = ? WHERE id = 'invoice'").bind(
+                          status,
+                        ),
                       ];
                       if (status === "paid") {
                         statements.push(
@@ -150,7 +152,9 @@ describe("invoice state changes", () => {
       });
       if (action.changed === "paid") {
         expect(
-          await bindings.DATABASE.prepare("SELECT amount, refundedAmount FROM payment_charges WHERE id = 'charge'").first(),
+          await bindings.DATABASE.prepare(
+            "SELECT amount, refundedAmount FROM payment_charges WHERE id = 'charge'",
+          ).first(),
         ).toEqual({
           amount: 10000,
           refundedAmount: 0,

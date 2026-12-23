@@ -18,6 +18,7 @@ export class Synchronizer extends WorkflowEntrypoint<Env, unknown> {
     for (const service of services) {
       await step.do(`Synchronize Service Embedding: ${service.id}`, async () => {
         const embeddings = await generateEmbeddings(service.name, service.tagline, service.description);
+        if (!embeddings.length) return;
         const aggregated = await aggregateEmbeddings(embeddings);
         await insertEmbedding("service", service.id, aggregated.vector, this.env.VECTORIZE);
       });
@@ -37,6 +38,7 @@ export class Synchronizer extends WorkflowEntrypoint<Env, unknown> {
           user.tagline,
           user.description,
         );
+        if (!embeddings.length) return;
         const aggregated = await aggregateEmbeddings(embeddings);
         await insertEmbedding("user", user.id, aggregated.vector, this.env.VECTORIZE);
       });
@@ -52,6 +54,7 @@ export class Synchronizer extends WorkflowEntrypoint<Env, unknown> {
     for (const organization of organizations) {
       await step.do(`Synchronize Organization Embedding: ${organization.id}`, async () => {
         const embeddings = await generateEmbeddings(organization.name, organization.tagline, organization.description);
+        if (!embeddings.length) return;
         const aggregated = await aggregateEmbeddings(embeddings);
         await insertEmbedding("organization", organization.id, aggregated.vector, this.env.VECTORIZE);
       });

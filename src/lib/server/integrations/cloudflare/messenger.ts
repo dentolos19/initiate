@@ -1,18 +1,31 @@
 import { DurableObject } from "cloudflare:workers";
 import z from "zod";
 
+import { publicUser } from "#/lib/database/query-fragments.js";
 import { message as messageTable } from "#/lib/database/schema.js";
+import { HttpError, logError } from "#/lib/http.server.js";
 import { createDatabase } from "#/lib/server/integrations/database.js";
 import { ownedMessage } from "#/lib/server/lib/owned-message.js";
 import { canAccessRoom } from "#/lib/server/lib/room-access.js";
+import { attachmentSchema } from "#/lib/server/lib/schema.js";
 import type { AppDatabase } from "#/lib/server/types.js";
 
 const messageSchema = z.object({
   id: z.string().optional(),
   action: z.enum(["send", "edit", "delete"]).default("send"),
-  content: z.string().optional(),
-  attachments: z.array(z.unknown()).default([]),
+  content: z.string().max(10_000).optional(),
+  attachments: attachmentSchema.array().max(10).default([]),
 });
+
+function parseMessage(message: string | ArrayBuffer): unknown {
+  if (typeof message !== "string") return;
+  try {
+    return JSON.parse(message);
+  } catch {
+    return;
+  }
+}
+
 const socketIdentitySchema = z.object({ userId: z.string().min(1), roomId: z.string().min(1) });
 
 export class Messenger extends DurableObject<Env> {
@@ -52,15 +65,8 @@ export class Messenger extends DurableObject<Env> {
 
   async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer) {
     try {
-      if (typeof message !== "string") {
-        throw new Error("Unable to process message, expected a string.");
-      }
-
-      const { success, data } = messageSchema.safeParse(JSON.parse(message));
-
-      if (!success) {
-        throw new Error("Invalid message format.");
-      }
+      const { success, data } = messageSchema.safeParse(parseMessage(message));
+      if (!success) throw new HttpError(400, "Invalid message format.");
       const identity = socketIdentitySchema.safeParse(socket.deserializeAttachment());
       if (!identity.success) {
         socket.close(1008, "Reconnect to authenticate.");
@@ -78,7 +84,7 @@ export class Messenger extends DurableObject<Env> {
       });
 
       if (!room) {
-        throw new Error("Room not found.");
+        throw new HttpError(404, "Room not found.");
       }
       const isMember = async (userId: string, organizationId: string) =>
         Boolean(
@@ -91,6 +97,10 @@ export class Messenger extends DurableObject<Env> {
 
       let messageData: unknown;
 
+      if (data.action !== "delete" && !data.content?.trim() && !data.attachments.length) {
+        throw new HttpError(400, "A message needs text or an attachment.");
+      }
+
       if (data.action === "send" && !data.id) {
         const [createdMessage] = await this.database
           .insert(messageTable)
@@ -98,12 +108,12 @@ export class Messenger extends DurableObject<Env> {
             roomId: room.id,
             userId: identity.data.userId,
             content: data.content ?? "",
-            attachments: data.attachments ?? [],
+            attachments: data.attachments,
           })
           .returning({ id: messageTable.id });
         messageData = await this.database.query.message.findFirst({
           where: { id: createdMessage.id },
-          with: { user: true },
+          with: { user: publicUser },
         });
       } else if (data.action === "edit" && data.id) {
         const [updatedMessage] = await this.database
@@ -111,19 +121,19 @@ export class Messenger extends DurableObject<Env> {
           .set({ content: data.content, updatedAt: new Date() })
           .where(ownedMessage(data.id, room.id, identity.data.userId))
           .returning({ id: messageTable.id });
-        if (!updatedMessage) throw new Error("Message not found.");
+        if (!updatedMessage) throw new HttpError(404, "Message not found.");
         messageData = await this.database.query.message.findFirst({
           where: { id: updatedMessage.id },
-          with: { user: true },
+          with: { user: publicUser },
         });
       } else if (data.action === "delete" && data.id) {
         const [deletedMessage] = await this.database
           .delete(messageTable)
           .where(ownedMessage(data.id, room.id, identity.data.userId))
           .returning({ id: messageTable.id });
-        if (!deletedMessage) throw new Error("Message not found.");
+        if (!deletedMessage) throw new HttpError(404, "Message not found.");
       } else {
-        // No Action
+        throw new HttpError(400, "Invalid message format.");
       }
 
       const messageRaw = JSON.stringify({
@@ -147,30 +157,19 @@ export class Messenger extends DurableObject<Env> {
         connectedSocket.send(messageRaw);
       }
     } catch (error) {
-      let errorMessageRaw: string;
-
-      if (error instanceof Error) {
-        errorMessageRaw = JSON.stringify({
-          error: error.message,
-        });
-      } else {
-        errorMessageRaw = JSON.stringify({
-          error: "An error occurred while processing the message.",
-        });
-      }
-
-      // Send error message back to the client
-      socket.send(errorMessageRaw);
+      if (!(error instanceof HttpError)) logError("message_failed", error);
+      const reason = error instanceof HttpError ? error.message : "Your message could not be processed. Try again.";
+      socket.send(JSON.stringify({ error: reason }));
     }
   }
 
   async webSocketError(socket: WebSocket, error: unknown) {
-    console.error(JSON.stringify({ message: "WebSocket error", error: String(error) }));
+    logError("socket_failed", error);
     socket.close(1011, "Internal Server Error");
   }
 
-  async webSocketClose(socket: WebSocket, code: number, reason: string, wasClean: boolean) {
-    console.log(JSON.stringify({ message: "WebSocket closed", code, reason, wasClean }));
-    socket.close(code, reason);
+  async webSocketClose(socket: WebSocket, code: number) {
+    // 1005 and 1006 only report how the peer closed, and sending them back throws.
+    socket.close(code === 1005 || code === 1006 ? 1000 : code);
   }
 }

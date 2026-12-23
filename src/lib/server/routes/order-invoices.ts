@@ -16,6 +16,13 @@ async function getInvoice(invoiceId: string) {
   });
 }
 
+/** Whether the milestone is unset or part of the order, so an invoice never points at someone else's milestone. */
+async function isOrderMilestone(orderId: string | null, milestoneId?: string | null) {
+  if (!milestoneId) return true;
+  if (!orderId) return false;
+  return Boolean(await database.query.orderMilestone.findFirst({ where: { id: milestoneId, orderId } }));
+}
+
 async function canManage(userId: string, organizationId?: string | null) {
   return organizationId ? checkMembership(userId, organizationId) : false;
 }
@@ -33,10 +40,13 @@ orderInvoices.put("/invoices/:invoiceId", async (c) => {
       milestoneId: z.string().nullable().optional(),
       currency: z.string().length(3).optional(),
       amount: z.number().int().positive().optional(),
-      description: z.string().optional(),
+      description: z.string().max(5000).optional(),
     })
     .safeParse(await c.req.json());
   if (!parsed.success) return c.json({ message: "Invalid request body." }, 400);
+  if (!(await isOrderMilestone(invoice.orderId, parsed.data.milestoneId))) {
+    return c.json({ message: "Milestone not found." }, 404);
+  }
 
   const [updatedInvoice] = await database
     .update(orderInvoice)
@@ -99,17 +109,20 @@ orderInvoices.post("/:orderId/invoices", async (c) => {
   if (!user || !order?.userId || !order.organizationId || !order.organization) {
     return c.json({ message: "Order not found." }, 404);
   }
-  if (!(await canManage(user.id, order.organizationId))) return c.json({ message: "Unauthorized." }, 401);
+  if (!(await canManage(user.id, order.organizationId))) return c.json({ message: "Order not found." }, 404);
 
   const parsed = z
     .object({
       milestoneId: z.string().nullable().optional(),
       currency: z.string().length(3).default("sgd"),
       amount: z.number().int().positive(),
-      description: z.string().optional(),
+      description: z.string().max(5000).optional(),
     })
     .safeParse(await c.req.json());
   if (!parsed.success) return c.json({ message: "Invalid request body." }, 400);
+  if (!(await isOrderMilestone(order.id, parsed.data.milestoneId))) {
+    return c.json({ message: "Milestone not found." }, 404);
+  }
 
   const paymentAccountId = await ensurePaymentAccount(order.organizationId, order.organization.paymentAccountId);
   const [invoice] = await database

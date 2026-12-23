@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 
 import { notification } from "#/lib/database/schema.js";
+import { logError } from "#/lib/http.server.js";
 import { EMAIL_FROM_ADDRESS, EMAIL_FROM_NAME } from "#/lib/server/environment.js";
 import type { AppContext, AppDatabase } from "#/lib/server/types.js";
 
@@ -14,27 +15,21 @@ export type NotificationMessage = {
   };
 };
 
-type NotificationInput = Omit<NotificationMessage["data"], "content"> & { content?: string | ReactNode };
+type NotificationInput = Omit<NotificationMessage["data"], "content"> & { content?: ReactNode };
 
 export async function deliverNotification(env: Env, database: AppDatabase, message: NotificationMessage) {
-  const directUsers = await database.query.user.findMany({
-    where: { id: { in: message.audience } },
-  });
-  const organizations = await database.query.organization.findMany({
-    where: { id: { in: message.audience } },
-    columns: { id: true },
-  });
+  const directUsers = await database.query.user.findMany({ where: { id: { in: message.audience } } });
   const memberships = await database.query.authMember.findMany({
-    where: { organizationId: { in: organizations.map((organization) => organization.id) } },
+    where: { organizationId: { in: message.audience } },
+    with: { user: true },
   });
-  const memberUsers = memberships.length
-    ? await database.query.user.findMany({ where: { id: { in: memberships.map((membership) => membership.userId) } } })
-    : [];
+  const memberUsers = memberships.flatMap((membership) => membership.user ?? []);
   const recipients = [...new Map([...directUsers, ...memberUsers].map((user) => [user.id, user])).values()];
 
-  if (recipients.length) {
+  // D1 binds at most 100 values per query, so many recipients need several inserts.
+  for (let index = 0; index < recipients.length; index += 10) {
     await database.insert(notification).values(
-      recipients.map((user) => ({
+      recipients.slice(index, index + 10).map((user) => ({
         userId: user.id,
         title: message.data.title,
         description: message.data.description,
@@ -44,48 +39,35 @@ export async function deliverNotification(env: Env, database: AppDatabase, messa
     );
   }
 
-  const emails = recipients
-    .map((user) => user.email ?? user.emails?.[0])
-    .filter((email): email is string => Boolean(email));
-
-  await Promise.all(
-    emails.map((email) =>
+  // The notifications are saved by now. Retrying for one failed email would send all the others again.
+  const addressed = recipients.flatMap((user) => {
+    const address = user.email ?? user.emails?.[0];
+    return address ? [{ address, userId: user.id }] : [];
+  });
+  const results = await Promise.allSettled(
+    addressed.map(({ address }) =>
       env.EMAIL.send({
         from: { email: EMAIL_FROM_ADDRESS, name: EMAIL_FROM_NAME },
-        to: email,
+        to: address,
         subject: message.data.title,
-        text: message.data.description ?? message.data.content ?? "",
+        text: message.data.description ?? message.data.title,
         html: message.data.content,
       }),
     ),
   );
+  for (const [index, result] of results.entries()) {
+    if (result.status === "rejected") {
+      logError("notification_email_failed", result.reason, { userId: addressed[index].userId });
+    }
+  }
 }
 
-export function createNotificationClient(context: AppContext, database: AppDatabase) {
-  const sendNotification = async (audience: string[], data: NotificationInput) => {
-    await deliverNotification(context.env, database, {
-      audience,
-      data: {
-        ...data,
-        content: typeof data.content === "string" ? data.content : renderToString(data.content),
-      },
-    });
-  };
-
-  const queueNotification = async (audience: string[], data: NotificationInput) => {
-    await context.env.NOTIFICATIONS.send({
-      audience,
-      data: {
-        ...data,
-        content: typeof data.content === "string" ? data.content : renderToString(data.content),
-      },
-    });
-  };
-
+export function createNotificationClient(context: AppContext) {
   return {
-    email: context.env.EMAIL,
-    queue: context.env.NOTIFICATIONS,
-    sendNotification,
-    queueNotification,
+    /** Queues an in-app notification and an email. React escapes the content, which often holds names users chose. */
+    async queueNotification(audience: string[], data: NotificationInput) {
+      const { content, ...details } = data;
+      await context.env.NOTIFICATIONS.send({ audience, data: { ...details, content: renderToString(content) } });
+    },
   };
 }

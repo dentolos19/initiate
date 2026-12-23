@@ -1,37 +1,11 @@
 import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { z } from "zod";
 
 import { notification as notificationTable, organizationNotification } from "#/lib/database/schema.js";
+import { HttpError } from "#/lib/http.server.js";
 import { database } from "#/lib/server/integrations/database.js";
 
 const notifications = new Hono();
-
-// Create a notification for an audience
-notifications.post("/", async (c) => {
-  const { notification } = c.var.integrations;
-
-  const body = await c.req.json();
-
-  const { success, data } = z
-    .object({
-      audience: z.string().array(),
-      data: z.object({
-        title: z.string(),
-        description: z.string().optional(),
-        content: z.string().optional(),
-      }),
-    })
-    .safeParse(body);
-
-  if (!success) {
-    return c.json({ error: "Invalid request body." }, 400);
-  }
-
-  await notification.sendNotification(data.audience, data.data);
-
-  return c.json({ message: "Notification sent." });
-});
 
 // Get notifications for the current user
 notifications.get("/", async (c) => {
@@ -42,7 +16,7 @@ notifications.get("/", async (c) => {
     const organizationId = c.var.auth?.orgId;
 
     if (!organizationId) {
-      throw new Error("You must be part of an organization.");
+      throw new HttpError(403, "You must be part of an organization.");
     }
 
     const notifications = await database.query.organizationNotification.findMany({
@@ -55,6 +29,7 @@ notifications.get("/", async (c) => {
       orderBy: {
         createdAt: "desc",
       },
+      limit: 200,
     });
 
     return c.json(notifications);
@@ -63,7 +38,7 @@ notifications.get("/", async (c) => {
   const userId = c.var.auth?.userId;
 
   if (!userId) {
-    throw new Error("You must be authenticated to view notifications.");
+    throw new HttpError(401, "You must be authenticated to view notifications.");
   }
 
   const notifications = await database.query.notification.findMany({
@@ -76,6 +51,7 @@ notifications.get("/", async (c) => {
     orderBy: {
       createdAt: "desc",
     },
+    limit: 200,
   });
 
   return c.json(notifications);
@@ -90,7 +66,7 @@ notifications.patch("/:notificationId/archive", async (c) => {
     const organizationId = c.var.auth?.orgId;
 
     if (!organizationId) {
-      throw new Error("You must be part of an organization.");
+      throw new HttpError(403, "You must be part of an organization.");
     }
 
     await database
@@ -109,7 +85,7 @@ notifications.patch("/:notificationId/archive", async (c) => {
   const userId = c.var.auth?.userId;
 
   if (!userId) {
-    throw new Error("You must be authenticated to archive notifications.");
+    throw new HttpError(401, "You must be authenticated to archive notifications.");
   }
 
   await database
@@ -129,7 +105,7 @@ notifications.patch("/:notificationId/unarchive", async (c) => {
     const organizationId = c.var.auth?.orgId;
 
     if (!organizationId) {
-      throw new Error("You must be part of an organization.");
+      throw new HttpError(403, "You must be part of an organization.");
     }
 
     await database
@@ -148,7 +124,7 @@ notifications.patch("/:notificationId/unarchive", async (c) => {
   const userId = c.var.auth?.userId;
 
   if (!userId) {
-    throw new Error("You must be authenticated to unarchive notifications.");
+    throw new HttpError(401, "You must be authenticated to unarchive notifications.");
   }
 
   await database

@@ -2,18 +2,21 @@ import { generateText } from "ai";
 import { Hono } from "hono";
 import z from "zod";
 
+import { publicOrganization, publicUser } from "#/lib/database/query-fragments.js";
 import { messageRoom, roomOrganizationParticipant, roomUserParticipant } from "#/lib/database/schema.js";
-import { generationModel } from "#/lib/server/integrations/ai.js";
+import { logError } from "#/lib/http.server.js";
+import { generationOptions } from "#/lib/server/integrations/ai.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
 import { database } from "#/lib/server/integrations/database.js";
 import { canAccessRoom, isSameOrigin } from "#/lib/server/lib/room-access.js";
 import { checkMembership, getOrganizationId } from "#/lib/server/lib/utils.js";
+import { createLimitMiddleware } from "#/lib/server/middlewares.js";
 
 const messages = new Hono<{ Bindings: Env }>();
 
 const roomRelations = {
-  organizations: { with: { organization: true } },
-  users: { with: { user: true } },
+  organizations: { with: { organization: publicOrganization } },
+  users: { with: { user: publicUser } },
 } as const;
 
 async function createMessageRoom(userIds: string[], organizationId?: string) {
@@ -33,16 +36,6 @@ async function createMessageRoom(userIds: string[], organizationId?: string) {
   return database.query.messageRoom.findFirst({ where: { id: roomId }, with: roomRelations });
 }
 
-// Update message (edit) route
-messages.put("/:messageId", async (c) => {
-  return c.json({ message: "This endpoint is not implemented yet." }, 501);
-});
-
-// Delete message route, soft delete
-messages.delete("/:messageId", async (c) => {
-  return c.json({ message: "This endpoint is not implemented yet." }, 501);
-});
-
 // Create a new chat room
 messages.post("/rooms", async (c) => {
   const auth = getAuth(c);
@@ -55,8 +48,8 @@ messages.post("/rooms", async (c) => {
 
   const { success, data } = z
     .object({
-      userId: z.string().optional(),
-      organizationId: z.string().optional(),
+      userId: z.string().max(100).optional(),
+      organizationId: z.string().max(100).optional(),
     })
     .safeParse(body);
 
@@ -85,6 +78,15 @@ messages.post("/rooms", async (c) => {
     return c.json({ message: "Cannot create a conversation with yourself." }, 400);
   }
 
+  const [targetUser, targetOrganization] = await Promise.all([
+    data.userId ? database.query.user.findFirst({ where: { id: data.userId }, columns: { id: true } }) : true,
+    data.organizationId
+      ? database.query.organization.findFirst({ where: { id: data.organizationId }, columns: { id: true } })
+      : true,
+  ]);
+  if (!targetUser) return c.json({ message: "User not found." }, 404);
+  if (!targetOrganization) return c.json({ message: "Organization not found." }, 404);
+
   let room;
 
   if (data.userId && data.organizationId) {
@@ -100,18 +102,7 @@ messages.post("/rooms", async (c) => {
           },
         ],
       },
-      with: {
-        users: {
-          with: {
-            user: true,
-          },
-        },
-        organizations: {
-          with: {
-            organization: true,
-          },
-        },
-      },
+      with: roomRelations,
     });
 
     if (!room) {
@@ -134,18 +125,7 @@ messages.post("/rooms", async (c) => {
           },
         ],
       },
-      with: {
-        users: {
-          with: {
-            user: true,
-          },
-        },
-        organizations: {
-          with: {
-            organization: true,
-          },
-        },
-      },
+      with: roomRelations,
     });
 
     if (!room) {
@@ -165,18 +145,7 @@ messages.post("/rooms", async (c) => {
           },
         ],
       },
-      with: {
-        users: {
-          with: {
-            user: true,
-          },
-        },
-        organizations: {
-          with: {
-            organization: true,
-          },
-        },
-      },
+      with: roomRelations,
     });
 
     if (!room) {
@@ -216,23 +185,14 @@ messages.get("/rooms", async (c) => {
         organizations: { organizationId },
       },
       with: {
-        users: {
-          with: {
-            user: true,
-          },
-        },
-        organizations: {
-          with: {
-            organization: true,
-          },
-        },
+        ...roomRelations,
         messages: {
           orderBy: {
             createdAt: "desc",
           },
           limit: 1,
           with: {
-            user: true,
+            user: publicUser,
           },
         },
       },
@@ -245,102 +205,20 @@ messages.get("/rooms", async (c) => {
         users: { userId: auth.userId },
       },
       with: {
-        users: {
-          with: {
-            user: true,
-          },
-        },
-        organizations: {
-          with: {
-            organization: true,
-          },
-        },
+        ...roomRelations,
         messages: {
           orderBy: {
             createdAt: "desc",
           },
           limit: 1,
           with: {
-            user: true,
+            user: publicUser,
           },
         },
       },
     });
 
     return c.json(rooms);
-  }
-});
-
-// Get all room participations
-messages.get("/participations", async (c) => {
-  const auth = getAuth(c);
-
-  if (!auth?.userId) {
-    return c.json({ message: "Please login." }, 401);
-  }
-
-  const context = c.req.query("context");
-
-  if (context === "organization") {
-    const organizationId = getOrganizationId(c);
-
-    if (!organizationId) {
-      return c.json({ message: "Organization not found." }, 404);
-    }
-
-    const authorized = await checkMembership(auth.userId, organizationId);
-
-    if (!authorized) {
-      return c.json({ message: "You are not a member of this organization." }, 403);
-    }
-
-    const participations = await database.query.roomOrganizationParticipant.findMany({
-      where: {
-        organizationId,
-      },
-      with: {
-        room: {
-          with: {
-            users: {
-              with: {
-                user: true,
-              },
-            },
-            organizations: {
-              with: {
-                organization: true,
-              },
-            },
-          },
-        },
-      },
-    });
-
-    return c.json(participations);
-  } else {
-    const participations = await database.query.roomUserParticipant.findMany({
-      where: {
-        userId: auth.userId,
-      },
-      with: {
-        room: {
-          with: {
-            users: {
-              with: {
-                user: true,
-              },
-            },
-            organizations: {
-              with: {
-                organization: true,
-              },
-            },
-          },
-        },
-      },
-    });
-
-    return c.json(participations);
   }
 });
 
@@ -359,22 +237,14 @@ messages.get("/rooms/:roomId", async (c) => {
       id: roomId,
     },
     with: {
-      users: {
-        with: {
-          user: true,
-        },
-      },
-      organizations: {
-        with: {
-          organization: true,
-        },
-      },
+      ...roomRelations,
       messages: {
         orderBy: {
-          createdAt: "asc",
+          createdAt: "desc",
         },
+        limit: 500,
         with: {
-          user: true,
+          user: publicUser,
         },
       },
     },
@@ -388,7 +258,7 @@ messages.get("/rooms/:roomId", async (c) => {
     return c.json({ message: "You are not a participant in this room." }, 403);
   }
 
-  return c.json(room);
+  return c.json({ ...room, messages: room.messages.toReversed() });
 });
 
 // Enable communication via Durable Objects
@@ -432,7 +302,7 @@ messages.get("/rooms/:roomId/connect", async (c) => {
 });
 
 // AI chat summary route
-messages.post("/rooms/:roomId/summary", async (c) => {
+messages.post("/rooms/:roomId/summary", createLimitMiddleware("AI_LIMIT"), async (c) => {
   const auth = getAuth(c);
 
   if (!auth?.userId) {
@@ -446,23 +316,14 @@ messages.post("/rooms/:roomId/summary", async (c) => {
       id: roomId,
     },
     with: {
-      users: {
-        with: {
-          user: true,
-        },
-      },
-      organizations: {
-        with: {
-          organization: true,
-        },
-      },
+      ...roomRelations,
       messages: {
         orderBy: {
-          createdAt: "asc",
+          createdAt: "desc",
         },
-        limit: 50, // Limit to the latest 50 messages for summary
+        limit: 50,
         with: {
-          user: true,
+          user: publicUser,
         },
       },
     },
@@ -472,28 +333,14 @@ messages.post("/rooms/:roomId/summary", async (c) => {
     return c.json({ message: "Room not found." }, 404);
   }
 
-  // Check if user is a direct participant
-  const isDirectParticipant = room.users.some((participant) => participant.userId === auth.userId);
-
-  // Check if user is part of any organization that participates in this room
-  let isOrganizationMember = false;
-  if (room.organizations.length > 0) {
-    for (const orgParticipant of room.organizations) {
-      const isMember = await checkMembership(auth.userId, orgParticipant.organizationId);
-      if (isMember) {
-        isOrganizationMember = true;
-        break;
-      }
-    }
-  }
-
-  if (!isDirectParticipant && !isOrganizationMember) {
+  if (!(await canAccessRoom(room, auth.userId, checkMembership))) {
     return c.json({ message: "You are not a participant in this room." }, 403);
   }
 
   // Generate the conversation summary through OpenRouter.
   try {
     const messageContents = room.messages
+      .toReversed()
       .map((msg) => `${msg.user?.firstName ?? "Unknown"} ${msg.user?.lastName ?? ""}: ${msg.content}`)
       .join("\n");
 
@@ -502,7 +349,7 @@ messages.post("/rooms/:roomId/summary", async (c) => {
     }
 
     const { text } = await generateText({
-      model: generationModel,
+      ...generationOptions(),
       prompt: `Please provide a concise summary of the following chat conversation. Focus on the main topics discussed, key decisions made, and important points raised:
 
 ${messageContents}
@@ -512,7 +359,7 @@ Please format the summary in a clear and organized manner.`,
 
     return c.json({ summary: text }, 200);
   } catch (error) {
-    console.error("Error generating summary:", error);
+    logError("room_summary_failed", error, { roomId });
     return c.json({ message: "Failed to generate summary." }, 500);
   }
 });

@@ -5,22 +5,23 @@ import { z } from "zod";
 import {
   communityPostCountExtras,
   organizationCountExtras,
+  publicOrganization,
+  publicUser,
   serviceCountExtras,
   userCountExtras,
 } from "#/lib/database/query-fragments.js";
 import { order, user as userTable, userFollow } from "#/lib/database/schema.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
-import { database, insertEmbedding, searchRecords } from "#/lib/server/integrations/database.js";
+import { database, insertEmbedding } from "#/lib/server/integrations/database.js";
 import { indexEmbeddings } from "#/lib/server/lib/embeddings.js";
-import { safeParseInt, searchUsers } from "#/lib/server/lib/utils.js";
+import { getPagination, searchUsers } from "#/lib/server/lib/utils.js";
 
 const users = new Hono();
 
 // Search users
 users.get("/search", async (c) => {
   const query = c.req.query("query");
-  const page = safeParseInt(c.req.query("page"), 1);
-  const limit = safeParseInt(c.req.query("limit"), 10);
+  const { page, limit } = getPagination(c);
 
   if (!query) {
     return c.json({ message: "Search query is required." }, 400);
@@ -32,29 +33,20 @@ users.get("/search", async (c) => {
 
 // Query users
 users.get("/", async (c) => {
-  const { database } = c.var.integrations;
-
   const auth = getAuth(c);
   const query = c.req.query("query");
-  const page = safeParseInt(c.req.query("page"), 1);
-  const limit = safeParseInt(c.req.query("limit"), 10);
+  const { page, limit } = getPagination(c);
+
+  if (query) return c.json(await searchUsers(c, query, page, limit));
 
   const users = await database.query.user.findMany({
+    ...publicUser,
     extras: userCountExtras,
     offset: (page - 1) * limit,
     limit: limit,
     with: {
       followers: auth?.userId ? { where: { userId: auth.userId } } : false,
     },
-    ...(query
-      ? {
-          where: {
-            id: {
-              in: (await searchRecords("user", query, 1, 100)).map((row) => row.id),
-            },
-          },
-        }
-      : {}),
   });
 
   return c.json(
@@ -74,7 +66,9 @@ users.get("/:id", async (c) => {
   let id = c.req.param("id");
   if (auth?.userId && id === "current") id = auth.userId;
 
+  // Only the user reads their own email, prompt, and settings.
   const user = await database.query.user.findFirst({
+    ...(auth.userId === id ? {} : publicUser),
     extras: userCountExtras,
     where: {
       id,
@@ -111,14 +105,13 @@ users.put("/:id", async (c) => {
 
   const { success, data } = z
     .object({
-      bannerUrl: z.string().optional(),
-      description: z.string().optional(),
-      firstName: z.string().trim().min(1).optional(),
-      lastName: z.string().trim().nullable().optional(),
-      location: z.string().optional(),
-      prompt: z.string().optional(),
-      settings: z.any().optional(),
-      tagline: z.string().optional(),
+      bannerUrl: z.string().max(2000).optional(),
+      description: z.string().max(100_000).optional(),
+      firstName: z.string().trim().min(1).max(100).optional(),
+      lastName: z.string().trim().max(100).nullable().optional(),
+      location: z.string().max(200).optional(),
+      prompt: z.string().max(10_000).optional(),
+      tagline: z.string().max(500).optional(),
     })
     .safeParse(body);
 
@@ -160,7 +153,6 @@ users.get("/:id/organizations", async (c) => {
   if (auth?.userId && id === "current") id = auth.userId;
 
   const user = await database.query.user.findFirst({
-    extras: userCountExtras,
     where: { id },
     columns: { id: true },
   });
@@ -172,6 +164,7 @@ users.get("/:id/organizations", async (c) => {
 
   const organizations = (
     await database.query.organization.findMany({
+      ...publicOrganization,
       where: {
         id: {
           in: memberships.map((membership) => membership.organizationId),
@@ -198,8 +191,7 @@ users.get("/:id/services", async (c) => {
   let id = c.req.param("id");
   if (auth?.userId && id === "current") id = auth.userId;
 
-  const page = safeParseInt(c.req.query("page"), 1);
-  const limit = safeParseInt(c.req.query("limit"), 10);
+  const { page, limit } = getPagination(c);
 
   const user = await database.query.user.findFirst({
     extras: userCountExtras,
@@ -244,7 +236,7 @@ users.get("/:id/services", async (c) => {
       },
     })
   ).flatMap((like) => {
-    if (!like.service) return [];
+    if (!like.service || like.service.status === "draft") return [];
     return [
       {
         ...like.service,
@@ -263,9 +255,10 @@ users.get("/:id/services", async (c) => {
 // Get user's orders
 users.get("/:id/orders", async (c) => {
   const auth = getAuth(c);
+  if (!auth.userId) return c.json({ message: "Sign in to view orders." }, 401);
 
-  let id = c.req.param("id");
-  if (auth?.userId && id === "current") id = auth.userId;
+  const id = c.req.param("id") === "current" ? auth.userId : c.req.param("id");
+  if (id !== auth.userId) return c.json({ message: "You can only view your own orders." }, 403);
 
   const filter = c.req.query("filter");
 
@@ -277,13 +270,14 @@ users.get("/:id/orders", async (c) => {
     orderBy: {
       createdAt: "desc",
     },
+    limit: 200,
     with: {
       service: {
         with: {
-          organization: true,
+          organization: publicOrganization,
         },
       },
-      organization: true,
+      organization: publicOrganization,
     },
   });
 
@@ -293,9 +287,10 @@ users.get("/:id/orders", async (c) => {
 // Get user's order statistics
 users.get("/:id/orders/statistics", async (c) => {
   const auth = getAuth(c);
+  if (!auth.userId) return c.json({ message: "Sign in to view orders." }, 401);
 
-  let id = c.req.param("id");
-  if (auth?.userId && id === "current") id = auth.userId;
+  const id = c.req.param("id") === "current" ? auth.userId : c.req.param("id");
+  if (id !== auth.userId) return c.json({ message: "You can only view your own orders." }, 403);
 
   const [totalOrders, pendingOrders, confirmedOrders, completedOrders] = await Promise.all([
     database.$count(order, eq(order.userId, id)),
@@ -319,8 +314,7 @@ users.get("/:id/posts", async (c) => {
   let id = c.req.param("id");
   if (auth?.userId && id === "current") id = auth.userId;
 
-  const page = safeParseInt(c.req.query("page"), 1);
-  const limit = safeParseInt(c.req.query("limit"), 10);
+  const { page, limit } = getPagination(c);
 
   const posts = (
     await database.query.communityPost.findMany({
@@ -334,8 +328,8 @@ users.get("/:id/posts", async (c) => {
       limit: limit,
       extras: communityPostCountExtras,
       with: {
-        user: true,
-        organization: true,
+        user: publicUser,
+        organization: publicOrganization,
         likes: auth?.userId ? { where: { userId: auth.userId } } : false,
       },
     })
@@ -356,8 +350,7 @@ users.get("/:id/proposals", async (c) => {
   let id = c.req.param("id");
   if (auth?.userId && id === "current") id = auth.userId;
 
-  const page = safeParseInt(c.req.query("page"), 1);
-  const limit = safeParseInt(c.req.query("limit"), 10);
+  const { page, limit } = getPagination(c);
 
   const proposals = await database.query.communityProposal.findMany({
     where: {
@@ -369,8 +362,8 @@ users.get("/:id/proposals", async (c) => {
     offset: (page - 1) * limit,
     limit: limit,
     with: {
-      user: true,
-      organization: true,
+      user: publicUser,
+      organization: publicOrganization,
       post: {
         columns: {
           id: true,
@@ -392,8 +385,7 @@ users.get("/:id/invoices", async (c) => {
   if (id === "current") id = auth.userId;
   if (id !== auth.userId) return c.json({ message: "You can only view your own invoices." }, 403);
 
-  const page = safeParseInt(c.req.query("page"), 1);
-  const limit = safeParseInt(c.req.query("limit"), 10);
+  const { page, limit } = getPagination(c);
   const status = c.req.query("status");
 
   const invoices = await database.query.orderInvoice.findMany({
@@ -411,7 +403,7 @@ users.get("/:id/invoices", async (c) => {
         with: {
           service: {
             with: {
-              organization: true,
+              organization: publicOrganization,
             },
           },
         },
@@ -466,8 +458,7 @@ users.get("/:id/followers", async (c) => {
   let id = c.req.param("id");
   if (auth?.userId && id === "current") id = auth.userId;
 
-  const page = safeParseInt(c.req.query("page"), 1);
-  const limit = safeParseInt(c.req.query("limit"), 10);
+  const { page, limit } = getPagination(c);
 
   const user = await database.query.user.findFirst({
     extras: userCountExtras,
@@ -488,7 +479,7 @@ users.get("/:id/followers", async (c) => {
       followId: user.id,
     },
     with: {
-      user: true,
+      user: publicUser,
     },
     offset: (page - 1) * limit,
     limit: limit,
@@ -504,8 +495,7 @@ users.get("/:id/followings", async (c) => {
   let id = c.req.param("id");
   if (auth?.userId && id === "current") id = auth.userId;
 
-  const page = safeParseInt(c.req.query("page"), 1);
-  const limit = safeParseInt(c.req.query("limit"), 10);
+  const { page, limit } = getPagination(c);
 
   const user = await database.query.user.findFirst({
     extras: userCountExtras,
@@ -526,7 +516,7 @@ users.get("/:id/followings", async (c) => {
       userId: user.id,
     },
     with: {
-      follow: true,
+      follow: publicUser,
     },
     offset: (page - 1) * limit,
     limit: limit,
@@ -546,6 +536,7 @@ users.post("/:id/follow", async (c) => {
   const id = c.req.param("id");
 
   const user = await database.query.user.findFirst({
+    ...publicUser,
     extras: userCountExtras,
     where: {
       id,
@@ -589,6 +580,7 @@ users.post("/:id/unfollow", async (c) => {
   const id = c.req.param("id");
 
   const user = await database.query.user.findFirst({
+    ...publicUser,
     extras: userCountExtras,
     where: {
       id: id,

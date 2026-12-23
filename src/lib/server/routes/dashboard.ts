@@ -3,10 +3,12 @@ import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 
 import { serviceCountExtras } from "#/lib/database/query-fragments.js";
-import { order, organization as organizationTable, service, user as userTable } from "#/lib/database/schema.js";
-import { generationModel } from "#/lib/server/integrations/ai.js";
+import { order } from "#/lib/database/schema.js";
+import { logError } from "#/lib/http.server.js";
+import { generationOptions } from "#/lib/server/integrations/ai.js";
 import { database } from "#/lib/server/integrations/database.js";
 import { checkMembership, getOrganization, getUser } from "#/lib/server/lib/utils.js";
+import { createLimitMiddleware } from "#/lib/server/middlewares.js";
 
 const dashboard = new Hono();
 
@@ -14,12 +16,12 @@ const dashboard = new Hono();
 dashboard.get("/metrics", async (c) => {
   const user = await getUser(c);
   if (!user) {
-    return c.json({ error: "Unauthorized." }, 401);
+    return c.json({ message: "Unauthorized." }, 401);
   }
 
   const organization = await getOrganization(c);
   if (!organization || !(await checkMembership(user.id, organization.id))) {
-    return c.json({ error: "Organization membership required." }, 403);
+    return c.json({ message: "Organization membership required." }, 403);
   }
 
   const whereClause = { order: { service: { organizationId: organization.id } } };
@@ -73,8 +75,8 @@ dashboard.get("/metrics", async (c) => {
       avgOrderValue: (avgOrderValue / 100).toFixed(2),
     });
   } catch (error) {
-    console.error("Dashboard metrics error:", error);
-    return c.json({ error: "Failed to fetch metrics" }, 500);
+    logError("dashboard_metrics_failed", error);
+    return c.json({ message: "Failed to fetch metrics" }, 500);
   }
 });
 
@@ -82,12 +84,12 @@ dashboard.get("/metrics", async (c) => {
 dashboard.get("/charts/revenue", async (c) => {
   const user = await getUser(c);
   if (!user) {
-    return c.json({ error: "Unauthorized." }, 401);
+    return c.json({ message: "Unauthorized." }, 401);
   }
 
   const organization = await getOrganization(c);
   if (!organization || !(await checkMembership(user.id, organization.id))) {
-    return c.json({ error: "Organization membership required." }, 403);
+    return c.json({ message: "Organization membership required." }, 403);
   }
 
   const whereClause = { order: { service: { organizationId: organization.id } } };
@@ -132,8 +134,8 @@ dashboard.get("/charts/revenue", async (c) => {
 
     return c.json(chartData);
   } catch (error) {
-    console.error("Revenue chart error:", error);
-    return c.json({ error: "Failed to fetch revenue data" }, 500);
+    logError("revenue_chart_failed", error);
+    return c.json({ message: "Failed to fetch revenue data" }, 500);
   }
 });
 
@@ -142,10 +144,10 @@ dashboard.get("/charts/signups", async (c) => {
   const user = await getUser(c);
 
   if (!user) {
-    return c.json({ error: "Unauthorized." }, 401);
+    return c.json({ message: "Unauthorized." }, 401);
   }
   if (user.type !== "admin") {
-    return c.json({ error: "Admin access required." }, 403);
+    return c.json({ message: "Admin access required." }, 403);
   }
 
   try {
@@ -182,8 +184,8 @@ dashboard.get("/charts/signups", async (c) => {
 
     return c.json(chartData);
   } catch (error) {
-    console.error("Signups chart error:", error);
-    return c.json({ error: "Failed to fetch signup data" }, 500);
+    logError("signups_chart_failed", error);
+    return c.json({ message: "Failed to fetch signup data" }, 500);
   }
 });
 
@@ -191,12 +193,12 @@ dashboard.get("/charts/signups", async (c) => {
 dashboard.get("/services/top", async (c) => {
   const user = await getUser(c);
   if (!user) {
-    return c.json({ error: "Unauthorized." }, 401);
+    return c.json({ message: "Unauthorized." }, 401);
   }
 
   const organization = await getOrganization(c);
   if (!organization || !(await checkMembership(user.id, organization.id))) {
-    return c.json({ error: "Organization membership required." }, 403);
+    return c.json({ message: "Organization membership required." }, 403);
   }
 
   const whereClause = { organizationId: organization.id };
@@ -220,7 +222,6 @@ dashboard.get("/services/top", async (c) => {
           },
         },
       },
-      limit: 10,
     });
 
     // calculate revenue per service
@@ -240,10 +241,10 @@ dashboard.get("/services/top", async (c) => {
     // sort by revenue
     servicesWithRevenue.sort((a, b) => parseFloat(b.revenue) - parseFloat(a.revenue));
 
-    return c.json(servicesWithRevenue);
+    return c.json(servicesWithRevenue.slice(0, 10));
   } catch (error) {
-    console.error("Top services error:", error);
-    return c.json({ error: "Failed to fetch top services" }, 500);
+    logError("top_services_failed", error);
+    return c.json({ message: "Failed to fetch top services" }, 500);
   }
 });
 
@@ -251,12 +252,12 @@ dashboard.get("/services/top", async (c) => {
 dashboard.get("/transactions/recent", async (c) => {
   const user = await getUser(c);
   if (!user) {
-    return c.json({ error: "Unauthorized." }, 401);
+    return c.json({ message: "Unauthorized." }, 401);
   }
 
   const organization = await getOrganization(c);
   if (!organization || !(await checkMembership(user.id, organization.id))) {
-    return c.json({ error: "Organization membership required." }, 403);
+    return c.json({ message: "Organization membership required." }, 403);
   }
 
   const whereClause = { service: { organizationId: organization.id } };
@@ -300,7 +301,7 @@ dashboard.get("/transactions/recent", async (c) => {
       return {
         id: order.id,
         date: order.createdAt.toISOString().split("T")[0],
-        customer: order.user ? `${order.user.firstName} ${order.user.lastName}` : "Unknown",
+        customer: order.user ? `${order.user.firstName} ${order.user.lastName ?? ""}`.trim() : "Unknown",
         service: order.service?.name ?? "Unknown",
         plan: order.plan?.name || "Custom",
         amount: `$${(totalAmount / 100).toFixed(2)}`,
@@ -310,52 +311,21 @@ dashboard.get("/transactions/recent", async (c) => {
 
     return c.json(formattedOrders);
   } catch (error) {
-    console.error("Recent transactions error:", error);
-    return c.json({ error: "Failed to fetch recent transactions" }, 500);
-  }
-});
-
-//  platform-wide statistics (admin only)
-dashboard.get("/admin/stats", async (c) => {
-  const user = await getUser(c);
-
-  if (!user || user.type !== "admin") {
-    return c.json({ error: "Admin access required." }, 403);
-  }
-
-  try {
-    const [totalUsers, totalOrganizations, totalServices, totalOrders, paidInvoices] = await Promise.all([
-      database.$count(userTable),
-      database.$count(organizationTable),
-      database.$count(service),
-      database.$count(order),
-      database.query.orderInvoice.findMany({ where: { status: "paid" }, columns: { amount: true } }),
-    ]);
-    const totalRevenue = paidInvoices.reduce((sum, invoice) => sum + invoice.amount, 0);
-
-    return c.json({
-      users: totalUsers,
-      organizations: totalOrganizations,
-      services: totalServices,
-      orders: totalOrders,
-      platformRevenue: (totalRevenue / 100).toFixed(2),
-    });
-  } catch (error) {
-    console.error("Admin stats error:", error);
-    return c.json({ error: "Failed to fetch admin stats" }, 500);
+    logError("recent_transactions_failed", error);
+    return c.json({ message: "Failed to fetch recent transactions" }, 500);
   }
 });
 
 //  comprehensive insights for AI analysis
-dashboard.get("/insights", async (c) => {
+dashboard.get("/insights", createLimitMiddleware("AI_LIMIT"), async (c) => {
   const user = await getUser(c);
   if (!user) {
-    return c.json({ error: "Unauthorized." }, 401);
+    return c.json({ message: "Unauthorized." }, 401);
   }
 
   const organization = await getOrganization(c);
   if (!organization || !(await checkMembership(user.id, organization.id))) {
-    return c.json({ error: "Organization membership required." }, 403);
+    return c.json({ message: "Organization membership required." }, 403);
   }
 
   const whereClause = { order: { service: { organizationId: organization.id } } };
@@ -463,7 +433,7 @@ dashboard.get("/insights", async (c) => {
     });
 
     const result = await generateText({
-      model: generationModel,
+      ...generationOptions(),
       prompt: `
     You are an expert business growth consultant analyzing a ${dashboardData.businessStage}-stage startup's performance metrics. Your goal is to provide actionable, data-driven insights that will directly impact their bottom line.
     And this is the genral company data for contrext ${JSON.stringify(orgs)}
@@ -521,8 +491,8 @@ dashboard.get("/insights", async (c) => {
       },
     });
   } catch (error) {
-    console.error("Dashboard insights error:", error);
-    return c.json({ error: "Failed to generate insights" }, 500);
+    logError("dashboard_insights_failed", error);
+    return c.json({ message: "Failed to generate insights" }, 500);
   }
 });
 

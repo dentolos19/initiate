@@ -1,20 +1,16 @@
-import { Hono } from "hono";
-import { getRuntimeKey } from "hono/adapter";
-import { cors } from "hono/cors";
-import { logger } from "hono/logger";
+import { type Context, Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 
-import { ENVIRONMENT } from "#/lib/server/environment.js";
 // Routes
 import { createBucketClient } from "#/lib/server/integrations/bucket.js";
 import { createDatabase, runWithDatabase } from "#/lib/server/integrations/database.js";
 import { createNotificationClient } from "#/lib/server/integrations/notification.js";
-import { createSessionMiddleware } from "#/lib/server/middlewares.js";
+import { createSessionMiddleware, handleError } from "#/lib/server/middlewares.js";
 import admin from "#/lib/server/routes/admin.js";
 import aiChat from "#/lib/server/routes/ai-chat.js";
 import ai from "#/lib/server/routes/ai.js";
 import assets from "#/lib/server/routes/assets.js";
 import communityComments from "#/lib/server/routes/community-comments.js";
-import problemChat from "#/lib/server/routes/community-problems-chat.js";
 import communityProblems from "#/lib/server/routes/community-problems.js";
 import communityTopics from "#/lib/server/routes/community-topics.js";
 import community from "#/lib/server/routes/community.js";
@@ -31,7 +27,6 @@ import payments from "#/lib/server/routes/payments.js";
 import preferences from "#/lib/server/routes/preferences.js";
 import realtimekit from "#/lib/server/routes/realtimekit.js";
 import resources from "#/lib/server/routes/resources.js";
-import root from "#/lib/server/routes/root.js";
 import servicePlans from "#/lib/server/routes/service-plans.js";
 import serviceReviews from "#/lib/server/routes/service-reviews.js";
 import services from "#/lib/server/routes/services.js";
@@ -40,39 +35,29 @@ import users from "#/lib/server/routes/users.js";
 // Initialize Hono Application
 const app = new Hono<{ Bindings: Env }>();
 
-// Setup Cross-Origin Resource Sharing (CORS)
-if (ENVIRONMENT === "production") {
-  app.use(async (c, next) => {
-    const path = c.req.path;
-    if (path.startsWith("/webhooks/") || path.startsWith("/tests/")) {
-      await next();
-      return;
-    }
-    return cors()(c, next);
-  });
-} else {
-  app.use(cors());
+function rejectBody(c: Context) {
+  return c.json({ message: "This request is too large." }, 413);
 }
 
-// Setup Built-In Hono Logging
-if (getRuntimeKey() !== "workerd") {
-  app.use(logger());
-}
+// Reject oversized bodies before anything parses them. Uploads allow for the multipart envelope around a 50 MB file.
+app.use("/assets", bodyLimit({ maxSize: 51 * 1024 * 1024, onError: rejectBody }));
+app.use(async (c, next) => {
+  if (c.req.path === "/assets") return next();
+  return bodyLimit({ maxSize: 2 * 1024 * 1024, onError: rejectBody })(c, next);
+});
 
 // Resolve the Better Auth session once for every embedded API request.
 app.use(createSessionMiddleware());
 
 // Setup Error Handling
-app.onError((error, c) => {
-  console.error(error);
-  return c.json({ message: error.message }, 500);
-});
+app.onError(handleError);
+app.notFound((c) => c.json({ message: "Not found." }, 404));
 
 // Setup App Integrations
 app.use(async (c, next) => {
   const database = createDatabase(c.env.DATABASE);
   const bucket = createBucketClient(c);
-  const notification = createNotificationClient(c, database);
+  const notification = createNotificationClient(c);
 
   c.set("integrations", {
     database,
@@ -84,7 +69,6 @@ app.use(async (c, next) => {
 });
 
 // Setup Routes
-app.route("/", root);
 app.route("/admin", admin);
 app.route("/ai", ai);
 app.route("/ai", aiChat);
@@ -93,7 +77,7 @@ app.route("/community", communityComments);
 app.route("/community", communityProblems);
 app.route("/community", communityTopics);
 app.route("/community", community);
-app.route("/dashboard", dashboard); // TODO: Clean up dashboard route
+app.route("/dashboard", dashboard);
 app.route("/realtimekit", realtimekit);
 app.route("/market", market);
 app.route("/messages", messages);
@@ -105,17 +89,11 @@ app.route("/organization", organizationReviews);
 app.route("/organization", organizations);
 app.route("/payments", payments);
 app.route("/preferences", preferences);
-app.route("/problem", problemChat);
 app.route("/resources", resources);
 app.route("/service", servicePlans);
 app.route("/service", serviceReviews);
 app.route("/service", services);
 app.route("/user", users);
-
-// Tests Routes
-if (ENVIRONMENT === "development") {
-  // NOTE: Insert test routes here
-}
 
 // Cloudflare Exports
 export { Messenger } from "#/lib/server/integrations/cloudflare/messenger.js";

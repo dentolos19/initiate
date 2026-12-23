@@ -2,116 +2,49 @@ import { generateObject, generateText } from "ai";
 import { Hono } from "hono";
 import z from "zod";
 
-import { generationModel } from "#/lib/server/integrations/ai.js";
+import { generationOptions } from "#/lib/server/integrations/ai.js";
+import { getAuth } from "#/lib/server/integrations/auth.js";
 import { database } from "#/lib/server/integrations/database.js";
 import { getOrganizationId } from "#/lib/server/lib/utils.js";
+import { createLimitMiddleware } from "#/lib/server/middlewares.js";
 
 const ai = new Hono();
 
-// Generate a summary from text
-ai.post("/summary", async (c) => {
-  const body = await c.req.json();
-
-  const { success, data } = z
-    .object({
-      text: z.string().describe("The text to summarize."),
-    })
-    .safeParse(body);
-
-  if (!success) {
-    return c.json({ error: "Invalid request body." }, 400);
-  }
-
-  const result = await generateText({
-    model: generationModel,
-    prompt: `
-      You are an expert summarizer. Your task is to create a concise summary of the provided text.
-      Focus on the main points, key details, and overall message.
-      Ensure the summary is clear, coherent, and captures the essence of the original content.
-      Here is the text to summarize:
-      ${data.text}
-    `,
-  });
-
-  return c.json({ result: result.text });
-});
-
-// Generate an excerpt from text
-ai.post("/excerpt", async (c) => {
-  const body = await c.req.json();
-
-  const { success, data } = z
-    .object({
-      text: z.string().describe("The text to generate an excerpt from."),
-    })
-    .safeParse(body);
-
-  if (!success) {
-    return c.json({ error: "Invalid request body." }, 400);
-  }
-
-  const result = await generateText({
-    model: generationModel,
-    prompt: `
-      You are an expert content creator. Your task is to generate a concise excerpt from the provided text.
-      The excerpt must be exactly one sentence and contain no more than 8 words.
-      Focus on capturing the most essential point in a brief, engaging way.
-      Here is the text to generate an excerpt from:
-      ${data.text}
-    `,
-  });
-
-  return c.json({ result: result.text });
-});
-
 // Determine grant suitability
-ai.post("/grant/suitability", async (c) => {
+ai.post("/grant/suitability", createLimitMiddleware("AI_LIMIT"), async (c) => {
   // get organisation details
   const orgId = getOrganizationId(c);
 
   if (!orgId) {
-    return c.json({ error: "Organization not found." }, 404);
+    return c.json({ message: "Organization not found." }, 404);
   }
 
   const org = await database.query.organization.findFirst({
     where: { id: orgId },
     with: {
-      services: true,
+      services: { columns: { name: true, description: true }, limit: 50 },
     },
   });
 
   if (!org) {
-    return c.json({ error: "Organization not found." }, 404);
+    return c.json({ message: "Organization not found." }, 404);
   }
 
-  // get the grant details from frontend
-  const body = await c.req.json();
-
-  const { success, data } = z
-    .object({
-      id: z.string(),
-      name: z.string(),
-      provider: z.string(),
-      location: z.string().nullish(),
-      description: z.string().nullish(),
-      grant: z.string().nullish(), // funding amount
-      criteria: z.string().array().default([]), // eligibility criteria
-      process: z.string().array().default([]), // application process
-      websiteUrl: z.string().nullish(),
-      applyUrl: z.string().nullish(),
-      providerEmail: z.string().nullish(),
-      providerPhone: z.string().nullish(),
-      deadlineAt: z.string().nullish(),
-    })
-    .safeParse(body.grant);
+  const { success, data: body } = z.object({ grant: z.object({ id: z.string() }) }).safeParse(await c.req.json());
 
   if (!success) {
-    return c.json({ error: "Invalid request body." }, 400);
+    return c.json({ message: "Invalid request body." }, 400);
+  }
+
+  const data = await database.query.resourceGrant.findFirst({ where: { id: body.grant.id } });
+
+  if (!data) {
+    return c.json({ message: "Grant not found." }, 404);
   }
 
   // generate a suitability assessment for the grant
   const result = await generateObject({
-    model: generationModel,
+    ...generationOptions(),
     prompt: `
       You are an expert grant advisor. Your task is to assess the suitability of a grant for a specific organization.
       Here are the details of the organization:
@@ -135,9 +68,9 @@ ai.post("/grant/suitability", async (c) => {
       - Location: ${data.location || "Not specified"}
       - Funding: ${data.grant || "Not specified"}
       - Description: ${data.description || "No description provided"}
-      - Deadline: ${data.deadlineAt || "No deadline specified"}
-      - Eligibility Criteria: ${data.criteria.length > 0 ? data.criteria.join(", ") : "No criteria specified"}
-      - Application Process: ${data.process.length > 0 ? data.process.join(", ") : "No process specified"}
+      - Deadline: ${data.deadlineAt?.toISOString() || "No deadline specified"}
+      - Eligibility Criteria: ${data.criteria?.join(", ") || "No criteria specified"}
+      - Application Process: ${data.process?.join(", ") || "No process specified"}
       - Contact Information: Website: ${data.websiteUrl || data.applyUrl || "N/A"}, Email: ${data.providerEmail || "N/A"}, Phone: ${data.providerPhone || "N/A"}
 
       Assess whether this grant is suitable for the organization based on its services, description, and the provided grant details.
@@ -164,29 +97,29 @@ ai.post("/grant/suitability", async (c) => {
     }),
   });
 
-  console.log("AI response for grant suitability", result.object);
-
   return c.json({ result: result.object });
 });
 
 // Enhance problem statement content
-ai.post("/enhance-problem", async (c) => {
+ai.post("/enhance-problem", createLimitMiddleware("AI_LIMIT"), async (c) => {
+  if (!getAuth(c).userId) return c.json({ message: "Please login." }, 401);
+
   const body = await c.req.json();
 
   const { success, data } = z
     .object({
-      content: z.string().describe("The problem statement content to enhance."),
-      title: z.string().optional().describe("The title of the problem statement."),
+      content: z.string().max(50_000).describe("The problem statement content to enhance."),
+      title: z.string().max(500).optional().describe("The title of the problem statement."),
       budget: z.number().optional().describe("The budget for the problem."),
     })
     .safeParse(body);
 
   if (!success) {
-    return c.json({ error: "Invalid request body." }, 400);
+    return c.json({ message: "Invalid request body." }, 400);
   }
 
   const result = await generateText({
-    model: generationModel,
+    ...generationOptions(),
     prompt: `
       You are an expert problem statement advisor. Your task is to help the user clearly and compellingly articulate their problem so it attracts attention and engagement from potential solution providers.
 

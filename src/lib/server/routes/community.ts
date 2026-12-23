@@ -2,20 +2,19 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import z from "zod";
 
-import { communityPostCountExtras } from "#/lib/database/query-fragments.js";
+import { communityPostCountExtras, publicOrganization, publicUser } from "#/lib/database/query-fragments.js";
 import { communityLike, communityPost } from "#/lib/database/schema.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
 import { database, insertEmbedding } from "#/lib/server/integrations/database.js";
 import { indexEmbeddings } from "#/lib/server/lib/embeddings.js";
-import { safeParseInt } from "#/lib/server/lib/utils.js";
+import { checkMembership, getPagination } from "#/lib/server/lib/utils.js";
 
 const community = new Hono();
 
 // Get latest posts
 community.get("/latest", async (c) => {
   const auth = getAuth(c);
-  const page = safeParseInt(c.req.query("page"), 1);
-  const limit = safeParseInt(c.req.query("limit"), 10);
+  const { page, limit } = getPagination(c);
 
   const posts = (
     await database.query.communityPost.findMany({
@@ -26,8 +25,8 @@ community.get("/latest", async (c) => {
       },
       extras: communityPostCountExtras,
       with: {
-        user: true,
-        organization: true,
+        user: publicUser,
+        organization: publicOrganization,
         likes: auth?.userId ? { where: { userId: auth.userId } } : false,
       },
     })
@@ -44,8 +43,7 @@ community.get("/latest", async (c) => {
 // Get popular posts
 community.get("/popular", async (c) => {
   const auth = getAuth(c);
-  const page = safeParseInt(c.req.query("page"), 1);
-  const limit = safeParseInt(c.req.query("limit"), 10);
+  const { page, limit } = getPagination(c);
 
   const posts = (
     await database.query.communityPost.findMany({
@@ -54,8 +52,8 @@ community.get("/popular", async (c) => {
       orderBy: (post) => desc(sql`(select count(*) from ${communityLike} where ${communityLike.postId} = ${post.id})`),
       extras: communityPostCountExtras,
       with: {
-        user: true,
-        organization: true,
+        user: publicUser,
+        organization: publicOrganization,
         likes: auth?.userId ? { where: { userId: auth.userId } } : false,
       },
     })
@@ -82,12 +80,12 @@ community.post("/", async (c) => {
   const { success, data } = z
     .object({
       organizationId: z.string().optional(),
-      imageUrl: z.string().optional(),
-      bannerUrl: z.string().optional(),
-      title: z.string(),
-      tags: z.string().array().optional(),
-      type: z.string().optional().default("general"),
-      content: z.string(),
+      imageUrl: z.string().max(2000).optional(),
+      bannerUrl: z.string().max(2000).optional(),
+      title: z.string().trim().min(1).max(300),
+      tags: z.string().max(100).array().max(20).optional(),
+      type: z.enum(["general", "problem"]).default("general"),
+      content: z.string().max(1_000_000),
       budget: z.number().positive().optional(),
       deadline: z.string().datetime().optional(),
     })
@@ -95,6 +93,10 @@ community.post("/", async (c) => {
 
   if (!success) {
     return c.json({ message: "Invalid request body." }, 400);
+  }
+
+  if (data.organizationId && !(await checkMembership(auth.userId, data.organizationId))) {
+    return c.json({ message: "You are not a member of the organization." }, 403);
   }
 
   const [createdPost] = await database
@@ -109,8 +111,8 @@ community.post("/", async (c) => {
     where: { id: createdPost.id },
     extras: communityPostCountExtras,
     with: {
-      user: true,
-      organization: true,
+      user: publicUser,
+      organization: publicOrganization,
       likes: auth?.userId ? { where: { userId: auth.userId } } : false,
     },
   });
@@ -118,17 +120,17 @@ community.post("/", async (c) => {
   if (!post) throw new Error("Community post was not found after creation.");
 
   await indexEmbeddings(
-    (vector) => insertEmbedding("communityPost", post!.id, vector),
+    (vector) => insertEmbedding("communityPost", post.id, vector),
     post.title,
     post.content,
-    post!.tags?.join(", ") ?? "",
+    post.tags?.join(", ") ?? "",
   );
 
   return c.json({
-    ...post!,
-    comments: post!.commentsCount,
-    likes: post!.likesCount,
-    liked: (post!.likes?.length ?? 0) > 0,
+    ...post,
+    comments: post.commentsCount,
+    likes: post.likesCount,
+    liked: (post.likes?.length ?? 0) > 0,
   });
 });
 
@@ -159,12 +161,12 @@ community.put("/:id", async (c) => {
 
   const { success, data } = z
     .object({
-      imageUrl: z.string().optional(),
-      bannerUrl: z.string().optional(),
-      title: z.string(),
-      tags: z.string().array().optional(),
-      type: z.string().optional(),
-      content: z.string(),
+      imageUrl: z.string().max(2000).optional(),
+      bannerUrl: z.string().max(2000).optional(),
+      title: z.string().trim().min(1).max(300),
+      tags: z.string().max(100).array().max(20).optional(),
+      type: z.enum(["general", "problem"]).optional(),
+      content: z.string().max(1_000_000),
       budget: z.number().positive().optional(),
       deadline: z.string().datetime().optional(),
     })
@@ -189,8 +191,8 @@ community.put("/:id", async (c) => {
     where: { id },
     extras: communityPostCountExtras,
     with: {
-      user: true,
-      organization: true,
+      user: publicUser,
+      organization: publicOrganization,
       likes: auth?.userId ? { where: { userId: auth.userId } } : false,
     },
   });
@@ -198,17 +200,17 @@ community.put("/:id", async (c) => {
   if (!post) throw new Error("Community post was not found after update.");
 
   await indexEmbeddings(
-    (vector) => insertEmbedding("communityPost", post!.id, vector),
+    (vector) => insertEmbedding("communityPost", post.id, vector),
     post.title,
     post.content,
-    post!.tags?.join(", ") ?? "",
+    post.tags?.join(", ") ?? "",
   );
 
   return c.json({
-    ...post!,
-    comments: post!.commentsCount,
-    likes: post!.likesCount,
-    liked: (post!.likes?.length ?? 0) > 0,
+    ...post,
+    comments: post.commentsCount,
+    likes: post.likesCount,
+    liked: (post.likes?.length ?? 0) > 0,
   });
 });
 
@@ -223,8 +225,8 @@ community.get("/:id", async (c) => {
     },
     extras: communityPostCountExtras,
     with: {
-      user: true,
-      organization: true,
+      user: publicUser,
+      organization: publicOrganization,
       likes: auth?.userId ? { where: { userId: auth.userId } } : false,
     },
   });
@@ -342,90 +344,6 @@ community.post("/:id/unlike", async (c) => {
   await database.delete(communityLike).where(and(eq(communityLike.userId, auth.userId), eq(communityLike.postId, id)));
 
   return c.json({ message: "Post unliked." });
-});
-
-// Check if a post is liked by the current user
-community.get("/:id/liked", async (c) => {
-  const auth = getAuth(c);
-  const postId = c.req.param("id");
-
-  if (!auth?.userId) {
-    return c.json({ liked: false });
-  }
-
-  const like = await database.query.communityLike.findFirst({
-    where: { userId: auth.userId, postId },
-  });
-
-  return c.json({ liked: !!like });
-});
-
-// Get all posts by a user
-community.get("/user/:userId", async (c) => {
-  const auth = getAuth(c);
-  const userId = c.req.param("userId");
-  const page = safeParseInt(c.req.query("page"), 1);
-  const limit = safeParseInt(c.req.query("limit"), 10);
-
-  const posts = (
-    await database.query.communityPost.findMany({
-      where: {
-        userId: userId,
-      },
-      offset: (page - 1) * limit,
-      limit: limit,
-      orderBy: {
-        createdAt: "desc",
-      },
-      extras: communityPostCountExtras,
-      with: {
-        user: true,
-        organization: true,
-        likes: auth?.userId ? { where: { userId: auth.userId } } : false,
-      },
-    })
-  ).map((post) => ({
-    ...post,
-    comments: post.commentsCount,
-    likes: post.likesCount,
-    liked: (post.likes?.length ?? 0) > 0,
-  }));
-
-  return c.json(posts);
-});
-
-// Get all posts for an organization
-community.get("/organization/:orgId", async (c) => {
-  const auth = getAuth(c);
-  const orgId = c.req.param("orgId");
-  const page = safeParseInt(c.req.query("page"), 1);
-  const limit = safeParseInt(c.req.query("limit"), 10);
-
-  const posts = (
-    await database.query.communityPost.findMany({
-      where: {
-        organizationId: orgId,
-      },
-      offset: (page - 1) * limit,
-      limit: limit,
-      orderBy: {
-        createdAt: "desc",
-      },
-      extras: communityPostCountExtras,
-      with: {
-        user: true,
-        organization: true,
-        likes: auth?.userId ? { where: { userId: auth.userId } } : false,
-      },
-    })
-  ).map((post) => ({
-    ...post,
-    comments: post.commentsCount,
-    likes: post.likesCount,
-    liked: (post.likes?.length ?? 0) > 0,
-  }));
-
-  return c.json(posts);
 });
 
 export default community;

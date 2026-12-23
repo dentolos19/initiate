@@ -1,5 +1,4 @@
-import { env } from "cloudflare:workers";
-
+import { logError } from "#/lib/http.server.js";
 import {
   OPENROUTER_API_KEY,
   OPENROUTER_EMBEDDING_DIMENSIONS,
@@ -11,6 +10,11 @@ type Embedding = {
   content: string;
   vector: number[];
 };
+
+// Embedding models accept about 8,000 tokens, and rich text can be far longer.
+function toInput(text: string) {
+  return text.replace(/\n/g, " ").slice(0, 20_000);
+}
 
 async function createEmbeddings(inputs: string[]): Promise<number[][]> {
   const response = await fetch("https://openrouter.ai/api/v1/embeddings", {
@@ -25,18 +29,17 @@ async function createEmbeddings(inputs: string[]): Promise<number[][]> {
       model: OPENROUTER_EMBEDDING_MODEL,
       dimensions: OPENROUTER_EMBEDDING_DIMENSIONS,
     }),
+    signal: AbortSignal.timeout(15_000),
   });
 
-  if (!response.ok) {
-    throw new Error(`OpenRouter embeddings request failed (${response.status}): ${await response.text()}`);
-  }
+  if (!response.ok) throw new Error(`OpenRouter embeddings request failed (${response.status}).`);
 
   const result = (await response.json()) as { data: Array<{ embedding: number[]; index: number }> };
   return result.data.toSorted((left, right) => left.index - right.index).map((item) => item.embedding);
 }
 
 export async function generateEmbedding(text: string): Promise<Embedding> {
-  const input = text.replace(/\n/g, " ");
+  const input = toInput(text);
 
   const [embedding] = await createEmbeddings([input]);
 
@@ -49,7 +52,7 @@ export async function generateEmbedding(text: string): Promise<Embedding> {
 export async function generateEmbeddings(...texts: unknown[]): Promise<Embedding[]> {
   const inputs = texts
     .filter((text): text is string => typeof text === "string")
-    .map((text) => text.replace(/\n/g, " "))
+    .map((text) => toInput(text))
     .filter((text) => !!text.trim());
 
   if (inputs.length === 0) return [];
@@ -81,70 +84,6 @@ export async function indexEmbeddings(index: (vector: number[]) => Promise<void>
     const aggregate = await aggregateEmbeddings(embeddings);
     await index(aggregate.vector);
   } catch (error) {
-    console.warn("Could not generate or store embeddings.", error);
+    logError("embedding_index_failed", error);
   }
-}
-
-export async function storeEmbeddings(
-  id: string,
-  embeddings: Embedding[],
-  options?: { aggregate?: boolean; namespace?: string },
-) {
-  const chunks = embeddings.map((embedding, index) => ({
-    id: `${id}_${index}`,
-    vector: embedding.vector,
-    metadata: {
-      id: id,
-      content: embedding.content,
-      aggregated: false,
-    },
-  }));
-
-  if (options?.aggregate) {
-    const averageEmbedding = await aggregateEmbeddings(embeddings);
-    chunks.unshift({
-      id: id,
-      vector: averageEmbedding.vector,
-      metadata: {
-        id: id,
-        content: averageEmbedding.content,
-        aggregated: true,
-      },
-    });
-  }
-
-  await env.VECTORIZE.upsert(
-    chunks.map((chunk) => ({
-      id: chunk.id,
-      namespace: options?.namespace,
-      values: chunk.vector,
-      metadata: chunk.metadata,
-    })),
-  );
-}
-
-export async function deleteEmbeddings(id: string) {
-  await env.VECTORIZE.deleteByIds([id]);
-}
-
-export async function queryEmbedding(
-  embedding: Embedding,
-  options?: {
-    aggregate?: boolean;
-    namespace?: string;
-    amount?: number;
-  },
-) {
-  const result = await env.VECTORIZE.query(embedding.vector, {
-    topK: options?.amount ?? 100,
-    namespace: options?.namespace,
-    returnMetadata: "all",
-    filter: { aggregated: options?.aggregate ?? false },
-  });
-
-  return result.matches.map((item) => ({
-    id: item.metadata?.id as string,
-    content: item.metadata?.content as string,
-    score: item.score,
-  }));
 }

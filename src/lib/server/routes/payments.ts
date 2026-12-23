@@ -2,6 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 
+import { publicOrganization } from "#/lib/database/query-fragments.js";
 import {
   orderInvoice,
   paymentBalanceTransaction,
@@ -16,17 +17,10 @@ import { checkMembership, getOrganization, getUser } from "#/lib/server/lib/util
 const payments = new Hono();
 
 async function getAccountSummary(organizationId: string, paymentAccountId: string) {
-  const orders = await database.query.order.findMany({
-    where: { organizationId },
-    columns: { id: true },
+  const invoices = await database.query.orderInvoice.findMany({
+    where: { order: { organizationId } },
+    columns: { amount: true, currency: true, status: true },
   });
-  const orderIds = orders.map((order) => order.id);
-  const invoices = orderIds.length
-    ? await database.query.orderInvoice.findMany({
-        where: { orderId: { in: orderIds } },
-        columns: { amount: true, currency: true, status: true },
-      })
-    : [];
 
   return {
     id: paymentAccountId,
@@ -82,7 +76,7 @@ payments.get("/invoices/:invoiceId", async (c) => {
     where: { id: c.req.param("invoiceId"), userId: user.id },
     with: {
       order: {
-        with: { service: { with: { organization: true } } },
+        with: { service: { with: { organization: publicOrganization } } },
       },
     },
   });

@@ -80,7 +80,9 @@ beforeAll(async () => {
     "INSERT INTO auth_members (id, organizationId, userId) VALUES ('member', 'provider-org', 'provider')",
   ).run();
   await bindings.DATABASE.prepare("INSERT INTO communication_rooms (id) VALUES ('existing-room')").run();
-  await bindings.DATABASE.prepare("INSERT INTO user_participants (roomId, userId) VALUES ('existing-room', 'bob')").run();
+  await bindings.DATABASE.prepare(
+    "INSERT INTO user_participants (roomId, userId) VALUES ('existing-room', 'bob')",
+  ).run();
   await bindings.DATABASE.prepare(
     "INSERT INTO organization_participants (roomId, organizationId) VALUES ('existing-room', 'provider-org')",
   ).run();

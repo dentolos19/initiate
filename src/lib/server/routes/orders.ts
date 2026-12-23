@@ -2,6 +2,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import z from "zod";
 
+import { publicOrganization, publicUser } from "#/lib/database/query-fragments.js";
 import { order as orderTable, orderInvoice } from "#/lib/database/schema.js";
 import ServiceCancelledMail from "#/lib/server/components/service-cancelled-mail.js";
 import ServiceCompletedMail from "#/lib/server/components/service-completed-mail.js";
@@ -23,14 +24,14 @@ orders.get("/:id", async (c) => {
       id: id,
     },
     with: {
-      user: true,
+      user: publicUser,
       service: {
         with: {
-          organization: true,
+          organization: publicOrganization,
         },
       },
       plan: true,
-      organization: true,
+      organization: publicOrganization,
     },
   });
 
@@ -58,15 +59,15 @@ orders.put("/:id", async (c) => {
 
   const { success, data } = z
     .object({
-      name: z.string().optional(),
-      status: z.string().optional(),
-      description: z.string().optional(),
-      instructions: z.string().optional(),
+      name: z.string().max(300).optional(),
+      status: z.string().max(50).optional(),
+      description: z.string().max(10_000).optional(),
+      instructions: z.string().max(10_000).optional(),
     })
     .safeParse(body);
 
   if (!success) {
-    return c.json({ error: "Invalid request body." }, 400);
+    return c.json({ message: "Invalid request body." }, 400);
   }
 
   if (data.status !== undefined && data.status !== authorized.order.status) {
@@ -83,11 +84,11 @@ orders.put("/:id", async (c) => {
   const order = await database.query.order.findFirst({
     where: { id },
     with: {
-      user: true,
-      organization: true,
+      user: publicUser,
+      organization: publicOrganization,
       service: {
         with: {
-          organization: true,
+          organization: publicOrganization,
         },
       },
       plan: true,
@@ -124,7 +125,7 @@ orders.patch("/:id/status", async (c) => {
     .safeParse(body);
 
   if (!success) {
-    return c.json({ error: "Invalid request body." }, 400);
+    return c.json({ message: "Invalid request body." }, 400);
   }
 
   if (
@@ -143,11 +144,11 @@ orders.patch("/:id/status", async (c) => {
   const order = await database.query.order.findFirst({
     where: { id },
     with: {
-      user: true,
-      organization: true,
+      user: publicUser,
+      organization: publicOrganization,
       service: {
         with: {
-          organization: true,
+          organization: publicOrganization,
         },
       },
       plan: true,
@@ -158,9 +159,7 @@ orders.patch("/:id/status", async (c) => {
     return c.json({ message: "Order not found." }, 404);
   }
 
-  if (order.status === "proposal") {
-    // TODO: Send notification to buyer
-  } else if (order.status === "confirmed") {
+  if (order.status === "confirmed") {
     await database
       .update(orderInvoice)
       .set({ status: "open" })
@@ -173,7 +172,7 @@ orders.patch("/:id/status", async (c) => {
         title: "Service Confirmed",
         description: `Your service "${order.service?.name ?? "Unknown"}" has been confirmed and will start soon.`,
         content: ServiceConfirmedMail({
-          userName: order.user ? `${order.user.firstName} ${order.user.lastName}` : "Unknown",
+          userName: order.user ? `${order.user.firstName} ${order.user.lastName ?? ""}`.trim() : "Unknown",
           serviceName: order.service?.name ?? "Unknown",
           serviceProvider: order.service?.organization?.name ?? "Unknown",
           orderNumber: order.id,
@@ -202,7 +201,7 @@ orders.patch("/:id/status", async (c) => {
         title: "Service Completed",
         description: `Your service "${order.service?.name ?? "Unknown"}" has been completed successfully!`,
         content: ServiceCompletedMail({
-          userName: `${order.user.firstName} ${order.user.lastName}`,
+          userName: `${order.user.firstName} ${order.user.lastName ?? ""}`.trim(),
           serviceName: order.service?.name ?? "Unknown",
           serviceProvider: order.service?.organization?.name ?? "Unknown",
           orderNumber: order.id,
@@ -235,7 +234,7 @@ orders.patch("/:id/status", async (c) => {
         title: "Service Order Cancelled",
         description: `Your service order for "${order.service?.name ?? "Unknown"}" has been cancelled.`,
         content: ServiceCancelledMail({
-          userName: `${order.user.firstName} ${order.user.lastName}`,
+          userName: `${order.user.firstName} ${order.user.lastName ?? ""}`.trim(),
           serviceName: order.service?.name ?? "Unknown",
           orderNumber: order.id,
           cancellationReason: undefined, // Can be added if provided

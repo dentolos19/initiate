@@ -1,10 +1,11 @@
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { z } from "zod";
 
+import { publicUser } from "#/lib/database/query-fragments.js";
 import { serviceReview } from "#/lib/database/schema.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
 import { database } from "#/lib/server/integrations/database.js";
+import { reviewSchema } from "#/lib/server/lib/schema.js";
 
 const serviceReviews = new Hono();
 
@@ -13,18 +14,12 @@ serviceReviews.post("/:serviceId/reviews", async (c) => {
   const auth = getAuth(c);
 
   if (!auth?.userId) {
-    return c.json({ error: "Please.login" }, 401);
+    return c.json({ message: "Unauthorized." }, 401);
   }
 
   const body = await c.req.json();
 
-  const { success, data } = z
-    .object({
-      title: z.string(),
-      message: z.string(),
-      stars: z.number().min(1).max(5),
-    })
-    .safeParse(body);
+  const { success, data } = reviewSchema.safeParse(body);
 
   if (!success) {
     return c.json({ message: "Invalid request body." }, 400);
@@ -70,7 +65,7 @@ serviceReviews.post("/:serviceId/reviews", async (c) => {
     .returning({ id: serviceReview.id });
   const review = await database.query.serviceReview.findFirst({
     where: { id: createdReview.id },
-    with: { user: true },
+    with: { user: publicUser },
   });
 
   return c.json(review);
@@ -83,18 +78,12 @@ serviceReviews.put("/:serviceId/reviews/:reviewId", async (c) => {
   const reviewId = c.req.param("reviewId");
 
   if (!auth?.userId) {
-    return c.json({ error: "Unauthorized." }, 401);
+    return c.json({ message: "Unauthorized." }, 401);
   }
 
   const body = await c.req.json();
 
-  const { success, data } = z
-    .object({
-      title: z.string(),
-      message: z.string(),
-      stars: z.number().min(1).max(5),
-    })
-    .safeParse(body);
+  const { success, data } = reviewSchema.safeParse(body);
 
   if (!success) {
     return c.json({ message: "Invalid request body." }, 400);
@@ -118,7 +107,7 @@ serviceReviews.put("/:serviceId/reviews/:reviewId", async (c) => {
   await database.update(serviceReview).set(data).where(eq(serviceReview.id, reviewId));
   const updatedReview = await database.query.serviceReview.findFirst({
     where: { id: reviewId },
-    with: { user: true },
+    with: { user: publicUser },
   });
 
   return c.json(updatedReview);
@@ -131,7 +120,7 @@ serviceReviews.delete("/:serviceId/reviews/:reviewId", async (c) => {
   const reviewId = c.req.param("reviewId");
 
   if (!auth?.userId) {
-    return c.json({ error: "Unauthorized." }, 401);
+    return c.json({ message: "Unauthorized." }, 401);
   }
 
   const review = await database.query.serviceReview.findFirst({
@@ -143,6 +132,10 @@ serviceReviews.delete("/:serviceId/reviews/:reviewId", async (c) => {
 
   if (!review) {
     return c.json({ message: "Review not found." }, 404);
+  }
+
+  if (review.userId !== auth.userId) {
+    return c.json({ message: "You can only delete your own reviews." }, 403);
   }
 
   await database.delete(serviceReview).where(eq(serviceReview.id, reviewId));
@@ -159,8 +152,10 @@ serviceReviews.get("/:serviceId/reviews", async (c) => {
       serviceId: serviceId,
     },
     with: {
-      user: true,
+      user: publicUser,
     },
+    orderBy: { createdAt: "desc" },
+    limit: 200,
   });
 
   return c.json(reviews);
