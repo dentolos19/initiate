@@ -36,7 +36,7 @@ export default function Structure() {
               <ImageWrapper src={"/assets/people/dennise.jpg"} avatar />
               <AvatarFallback>U</AvatarFallback>
             </Avatar>
-            <div className={"font-mono text-lg font-medium"}>You</div>
+            <div className={"font-medium"}>You</div>
           </div>
         </div>
         <div className={"z-10 flex items-center justify-center"}>
@@ -45,7 +45,7 @@ export default function Structure() {
               <ImageWrapper src={"/assets/logo.png"} avatar />
               <AvatarFallback>I</AvatarFallback>
             </Avatar>
-            <div className={"font-mono text-lg font-medium"}>Initiate</div>
+            <div className={"font-medium"}>Initiate</div>
           </div>
         </div>
         <div className={"z-10 flex justify-between md:flex-col"}>
@@ -54,21 +54,21 @@ export default function Structure() {
               <ImageWrapper src={"/assets/logo.png"} avatar />
               <AvatarFallback>A</AvatarFallback>
             </Avatar>
-            <div className={"font-mono text-lg font-medium"}>Startups</div>
+            <div className={"font-medium"}>Startups</div>
           </div>
           <div className={"flex items-center gap-4 max-md:flex-col"}>
             <Avatar ref={them2Ref} className={"size-16"}>
               <ImageWrapper src={"/assets/logo.png"} avatar />
               <AvatarFallback>B</AvatarFallback>
             </Avatar>
-            <div className={"font-mono text-lg font-medium"}>Businesses</div>
+            <div className={"font-medium"}>Businesses</div>
           </div>
           <div className={"flex items-center gap-4 max-md:flex-col"}>
             <Avatar ref={them3Ref} className={"size-16"}>
               <ImageWrapper src={"/assets/logo.png"} avatar />
               <AvatarFallback>C</AvatarFallback>
             </Avatar>
-            <div className={"font-mono text-lg font-medium"}>Investors</div>
+            <div className={"font-medium"}>Partners</div>
           </div>
         </div>
 

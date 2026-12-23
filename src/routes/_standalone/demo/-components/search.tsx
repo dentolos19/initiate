@@ -7,7 +7,7 @@ function Word(props: { index: number; word: string; totalWords: number; progress
   const start = props.index / props.totalWords;
   const end = start + 1 / props.totalWords;
 
-  const opacity = useTransform(props.progress, [start, end], [0, 1]);
+  const opacity = useTransform(props.progress, [start, end], [0.25, 1]);
 
   return <motion.span style={{ opacity: opacity }}>{props.word}</motion.span>;
 }
@@ -21,13 +21,14 @@ export default function Search(props: { text: string }) {
   return (
     <motion.section ref={target} className={"h-[300%]"}>
       <div className={cn("sticky top-1/2 -translate-y-1/2", "flex justify-center")}>
-        <div className={"w-lg rounded-lg border p-4"}>
-          <p className={"flex gap-1"}>
+        <div className={"mx-4 w-lg max-w-full rounded-lg border p-4"}>
+          <p className={"flex flex-wrap gap-x-1"}>
             {words.map((word, index) => (
               <Word key={index} index={index} word={word} totalWords={words.length} progress={scrollYProgress} />
             ))}
           </p>
         </div>
+        <p className={"absolute top-full mt-4 text-sm text-muted-foreground"}>Scroll to see how Initiate works.</p>
       </div>
     </motion.section>
   );

@@ -15,19 +15,19 @@ export default function Messaging() {
   return (
     <motion.section ref={target} className={"h-[500%]"} style={{ opacity }}>
       <div className={cn("sticky top-1/2 -translate-y-1/2", "flex justify-center")}>
-        <Card className={"w-100"}>
+        <Card className={"mx-4 w-100 max-w-full"}>
           <CardHeader>
             <CardTitle>Virage POC</CardTitle>
             <CardDescription>Online</CardDescription>
           </CardHeader>
           <CardContent className={"flex-1"}>
             <div className={"flex flex-col gap-2"}>
-              <div className={"w-max max-w-[80%] rounded-lg bg-muted p-3"}>Let agree on this deal?</div>
+              <div className={"w-max max-w-[80%] rounded-lg bg-muted p-3"}>Shall we agree on this price?</div>
               <div className={"w-max max-w-[80%] self-end rounded-lg bg-primary p-3 text-primary-foreground"}>
                 Yes, please!
               </div>
               <div className={"w-max max-w-[80%] rounded-lg bg-muted p-3"}>
-                <div className={"mb-3 text-3xl font-medium"}>S$1000</div>
+                <div className={"mb-3 text-2xl font-semibold tabular-nums"}>S$1,000</div>
                 <div className={"flex gap-2"}>
                   <Button variant={"default"} size={"sm"} disabled title={"Static payment preview"}>
                     <BanknoteIcon />

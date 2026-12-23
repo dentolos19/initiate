@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import LogoTitle from "#/components/logo-title";
+import SectionMenu from "#/components/section-menu";
 import {
   Sidebar,
   SidebarContent,
@@ -26,18 +26,30 @@ import {
 } from "#/components/ui/sidebar";
 import useBackend from "#/lib/backend/client";
 import { useStateUrl } from "#/lib/hooks";
-import Link from "#/lib/navigation";
+import Link, { usePathname } from "#/lib/navigation";
 import { useSession } from "#/lib/providers/session";
 import { LayoutProps } from "#/types";
 
 function NestedLayout(props: LayoutProps) {
   const session = useSession();
+  const pathname = usePathname();
   const backend = useBackend();
   const { toggleSidebar } = useSidebar();
   const [topics, setTopics] = useState<string[]>([]);
 
   const [currentTopic] = useStateUrl("topic", "");
   const [currentSort] = useStateUrl("sort", "latest");
+
+  const isFeed = pathname.replace(/\/$/, "") === "/community";
+  const isEvents = pathname.startsWith("/community/events");
+  const isProblems = pathname.startsWith("/community/problems");
+  const label = !isFeed
+    ? isEvents
+      ? "Events"
+      : isProblems
+        ? "Problems"
+        : "Community"
+    : currentTopic || { following: "Following", trending: "Trending" }[currentSort] || "Latest";
 
   useEffect(() => {
     const loadTopics = async () => {
@@ -56,15 +68,16 @@ function NestedLayout(props: LayoutProps) {
     <>
       <Sidebar className={"mt-16 h-[calc(100dvh-4rem-var(--concept-notice-height))]"} collapsible={"icon"}>
         <SidebarContent>
-          <Link className={"h-16 border-b md:hidden"} href={"/"}>
-            <LogoTitle className={"mx-auto h-full w-auto"} />
-          </Link>
           <SidebarGroup>
             <SidebarGroupLabel>Feeds</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
                 <SidebarMenuItem>
-                  <SidebarMenuButton asChild tooltip={"Recent"} isActive={!currentTopic && currentSort === "latest"}>
+                  <SidebarMenuButton
+                    asChild
+                    tooltip={"Latest"}
+                    isActive={isFeed && !currentTopic && currentSort === "latest"}
+                  >
                     <Link href={"/community"}>
                       <ClockIcon />
                       <span>Latest</span>
@@ -75,7 +88,7 @@ function NestedLayout(props: LayoutProps) {
                   <SidebarMenuButton
                     asChild
                     tooltip={"Trending"}
-                    isActive={!currentTopic && currentSort === "trending"}
+                    isActive={isFeed && !currentTopic && currentSort === "trending"}
                   >
                     <Link href={"/community?sort=trending"}>
                       <FlameIcon />
@@ -88,7 +101,7 @@ function NestedLayout(props: LayoutProps) {
                     <SidebarMenuButton
                       asChild
                       tooltip={"Following"}
-                      isActive={!currentTopic && currentSort === "following"}
+                      isActive={isFeed && !currentTopic && currentSort === "following"}
                     >
                       <Link href={"/community?sort=following"}>
                         <BookmarkIcon />
@@ -105,7 +118,7 @@ function NestedLayout(props: LayoutProps) {
             <SidebarGroupContent>
               <SidebarMenu>
                 <SidebarMenuItem>
-                  <SidebarMenuButton tooltip={"Events"} asChild>
+                  <SidebarMenuButton tooltip={"Events"} isActive={isEvents} asChild>
                     <Link href={"/community/events"}>
                       <CalendarIcon />
                       <span>Events</span>
@@ -113,7 +126,7 @@ function NestedLayout(props: LayoutProps) {
                   </SidebarMenuButton>
                 </SidebarMenuItem>
                 <SidebarMenuItem>
-                  <SidebarMenuButton tooltip={"Problems"} asChild>
+                  <SidebarMenuButton tooltip={"Problems"} isActive={isProblems} asChild>
                     <Link href={"/community/problems"}>
                       <MessageCircleWarningIcon />
                       <span>Problems</span>
@@ -129,7 +142,7 @@ function NestedLayout(props: LayoutProps) {
               <SidebarMenu>
                 {topics.map((topic) => (
                   <SidebarMenuItem key={topic}>
-                    <SidebarMenuButton tooltip={topic} asChild isActive={currentTopic === topic}>
+                    <SidebarMenuButton tooltip={topic} asChild isActive={isFeed && currentTopic === topic}>
                       <Link href={`/community?topic=${encodeURIComponent(topic)}`}>
                         <TagIcon />
                         <span>{topic}</span>
@@ -153,9 +166,7 @@ function NestedLayout(props: LayoutProps) {
         </SidebarFooter>
       </Sidebar>
       <div className={"flex min-w-0 flex-1 flex-col"}>
-        <button className={"border-b bg-sidebar py-1 text-center md:hidden"} onClick={toggleSidebar}>
-          Show Menu
-        </button>
+        <SectionMenu label={label} />
         {props.children}
       </div>
     </>

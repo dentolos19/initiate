@@ -1,66 +1,54 @@
-import { FileTextIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import LoadingSpinner from "#/components/loading-spinner";
-import { Badge } from "#/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
+import Loading from "#/components/loading";
+import { RichViewer } from "#/components/ui/custom/rich";
+import Empty from "#/components/ui/empty";
 import useBackend from "#/lib/backend/client";
 import { ResourceDocumentation } from "#/lib/backend/schema";
+import { formatDate } from "#/lib/utils";
 
 export default function DocumentationTab() {
   const backend = useBackend();
-  const [docs, setDocs] = useState<ResourceDocumentation[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [docs, setDocs] = useState<ResourceDocumentation[]>();
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    const fetchDocs = async () => {
-      try {
-        const data = await backend.resources.getDocumentation();
-        setDocs(data);
-      } catch (error) {
+    let active = true;
+    backend.resources
+      .getDocumentation()
+      .then((docs) => {
+        if (active) setDocs(docs);
+      })
+      .catch((error) => {
         console.error("Failed to fetch documentation:", error);
-      } finally {
-        setLoading(false);
-      }
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
     };
-
-    fetchDocs();
   }, [backend.resources]);
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-16">
-        <LoadingSpinner />
-      </div>
-    );
+  if (failed) {
+    return <Empty title={"Guides could not load"} description={"Check your connection, then refresh the page."} />;
   }
+  if (!docs) return <Loading />;
+  if (docs.length === 0) return <Empty title={"No guides yet"} />;
 
   return (
-    <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-      {docs.map((doc: ResourceDocumentation) => (
-        <Card key={doc.id} className="transition-colors hover:bg-muted/30">
-          <CardHeader>
-            <div className="flex items-start justify-between">
-              <FileTextIcon className="h-8 w-8 text-primary" />
-              <Badge variant="outline">Document</Badge>
-            </div>
-            <CardTitle className="text-lg">{doc.name}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {doc.description && <p className="text-sm text-muted-foreground">{doc.description}</p>}
-
-            <div className="flex items-center justify-between pt-2">
-              <p className="text-xs text-muted-foreground">Added {new Date(doc.createdAt).toLocaleDateString()}</p>
-            </div>
-          </CardContent>
-        </Card>
+    <ul className={"divide-y"}>
+      {docs.map((doc) => (
+        <li key={doc.id} className={"px-4 py-6 sm:px-6"}>
+          <article className={"max-w-prose"}>
+            <h2 className={"text-lg font-semibold tracking-tight"}>{doc.name}</h2>
+            <p className={"mt-0.5 text-sm text-muted-foreground"}>Added {formatDate(doc.createdAt)}</p>
+            {doc.description && (
+              <div className={"mt-3"}>
+                <RichViewer content={doc.description} />
+              </div>
+            )}
+          </article>
+        </li>
       ))}
-
-      {docs.length === 0 && (
-        <div className="col-span-full py-16 text-center">
-          <p className="text-lg text-muted-foreground">No documentation available yet.</p>
-        </div>
-      )}
-    </div>
+    </ul>
   );
 }

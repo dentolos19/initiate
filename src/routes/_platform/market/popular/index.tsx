@@ -1,58 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { TrendingUpIcon } from "lucide-react";
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { useCallback } from "react";
 
-import LoadingSpinner from "#/components/loading-spinner";
 import useBackend from "#/lib/backend/client";
-import { Service } from "#/lib/backend/schema";
-import ServiceCard from "#/routes/_platform/-components/service-card";
+import ServiceListPage from "#/routes/_platform/market/-components/service-list-page";
 
 export const Route = createFileRoute("/_platform/market/popular/")({ component: Page });
 
 function Page() {
   const backend = useBackend();
+  const load = useCallback(() => backend.service.popularServices(), [backend.service]);
 
-  const [loading, setLoading] = useState<boolean>(true);
-  const [services, setServices] = useState<Service[]>([]);
-
-  useEffect(() => {
-    backend.service
-      .popularServices()
-      .then((services) => {
-        setServices(services);
-      })
-      .catch((error) => {
-        console.error(error);
-        toast.error(error.message);
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, [backend.service]);
-
-  if (loading) {
-    return (
-      <div className={"my-20"}>
-        <LoadingSpinner />
-      </div>
-    );
-  }
-
-  return (
-    <div className={"w-full space-y-4 p-4 sm:p-6"}>
-      <header className="flex items-start gap-3 border-b pb-5">
-        <TrendingUpIcon className="mt-1 size-5 text-primary" aria-hidden="true" />
-        <div>
-          <h1 className={"text-2xl font-semibold tracking-tight text-balance"}>Popular Services</h1>
-          <p className={"text-muted-foreground"}>Discover the most popular and trending services on our platform.</p>
-        </div>
-      </header>
-      <div className={"grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"}>
-        {services.map((service) => (
-          <ServiceCard key={service.id} data={service} hideSimilarityScore />
-        ))}
-      </div>
-    </div>
-  );
+  return <ServiceListPage description={"The services people like most."} load={load} title={"Popular Services"} />;
 }

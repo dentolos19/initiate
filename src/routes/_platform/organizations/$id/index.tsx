@@ -1,77 +1,80 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { HeartCrackIcon, HeartIcon, MessageCircleIcon, NewspaperIcon, StoreIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { HeartIcon, MessageCircleIcon } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import Loading from "#/components/loading";
-import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
-import ImageWrapper from "#/components/ui/wrappers/image";
-import VerifiedBadge from "#/components/verified-badge";
+import { RichViewer } from "#/components/ui/custom/rich";
+import Empty from "#/components/ui/empty";
 import useBackend from "#/lib/backend/client";
-import { Organization } from "#/lib/backend/schema";
-import { useParams, useRouter } from "#/lib/navigation";
+import { Organization, Service } from "#/lib/backend/schema";
+import Link, { useParams, useRouter } from "#/lib/navigation";
+import { useRequireUser } from "#/lib/providers/session";
 import domains from "#/lib/store/domains";
-import { getLabel } from "#/lib/utils";
-import DescriptionSection from "#/routes/_platform/organizations/$id/-components/description-section";
-import ReviewsSection from "#/routes/_platform/organizations/$id/-components/reviews-section";
-import ServicesSection from "#/routes/_platform/organizations/$id/-components/services-section";
+import { cn, formatCount, getLabel } from "#/lib/utils";
+import ProfileHeader from "#/routes/_platform/-components/profile-header";
+import Reviews, { type ReviewActions } from "#/routes/_platform/-components/reviews";
+import Section from "#/routes/_platform/-components/section";
+import ServiceGrid, { ServiceGridSkeleton } from "#/routes/_platform/-components/service-grid";
 
 export const Route = createFileRoute("/_platform/organizations/$id/")({ component: Page });
 
 function Page() {
   const backend = useBackend();
-  const router = useRouter();
   const params = useParams();
+  const requireUser = useRequireUser();
+  const router = useRouter();
 
   const id = params.id as string;
 
   const [loading, setLoading] = useState<boolean>(true);
   const [organization, setOrganization] = useState<Organization>();
   const [organizationLiked, setOrganizationLiked] = useState<boolean>(false);
+  const [services, setServices] = useState<Service[]>();
   const [loadedFor, setLoadedFor] = useState<{ id: string; backend: typeof backend.organization }>();
 
+  const reviewActions = useMemo<ReviewActions>(
+    () => ({
+      create: (values) => backend.organization.createOrganizationReview(id, values),
+      list: () => backend.organization.getOrganizationReviews(id),
+      remove: (reviewId) => backend.organization.deleteOrganizationReview(id, reviewId),
+      update: (reviewId, values) => backend.organization.updateOrganizationReview(id, reviewId, values),
+    }),
+    [backend.organization, id],
+  );
+
   async function handleContact() {
-    if (!organization) return;
-    await backend.messages
-      .createOrganizationRoom(organization.id)
-      .then((room) => {
-        router.push(`/messages/${room.id}`);
-      })
-      .catch((error) => {
-        console.error(error);
-        toast.error(error.message);
-      });
+    if (!organization || !requireUser()) return;
+
+    try {
+      const room = await backend.messages.createOrganizationRoom(organization.id);
+      router.push(`/messages/${room.id}`);
+    } catch (error) {
+      console.error(error);
+      toast.error(error instanceof Error ? error.message : "Could not start a conversation.");
+    }
   }
 
   async function handleLike() {
-    await backend.organization
-      .likeOrganization(id)
-      .then(() => {
-        setOrganizationLiked(true);
-        toast.success("You liked this organization.");
-      })
-      .catch((error: Error) => {
-        toast.error(error.message);
-      });
-  }
+    if (!requireUser()) return;
 
-  async function handleUnlike() {
-    await backend.organization
-      .unlikeOrganization(id)
-      .then(() => {
-        setOrganizationLiked(false);
-        toast.success("You unliked this organization.");
-      })
-      .catch((error: Error) => {
-        toast.error(error.message);
-      });
+    const liked = !organizationLiked;
+    try {
+      await (liked ? backend.organization.likeOrganization(id) : backend.organization.unlikeOrganization(id));
+      setOrganizationLiked(liked);
+      setOrganization((current) => current && { ...current, likes: current.likes + (liked ? 1 : -1) });
+    } catch (error) {
+      console.error(error);
+      toast.error(error instanceof Error ? error.message : "Could not update your like.");
+    }
   }
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setOrganization(undefined);
+    setServices(undefined);
     backend.organization
       .getOrganization(id)
       .then((org) => {
@@ -89,6 +92,15 @@ function Page() {
         setLoadedFor({ id, backend: backend.organization });
         setLoading(false);
       });
+    backend.organization
+      .getOrganizationServices(id)
+      .then((services) => {
+        if (active) setServices(services);
+      })
+      .catch((error: Error) => {
+        console.error(error);
+        if (active) setServices([]);
+      });
     return () => {
       active = false;
     };
@@ -99,92 +111,61 @@ function Page() {
   }
 
   if (!organization) {
-    return <div className={"my-20 text-center"}>Organization not found.</div>;
+    return (
+      <Empty page title={"Organization not found"} description={"It may have been removed, or the link may be wrong."}>
+        <Button asChild>
+          <Link href={"/market"}>Browse Services</Link>
+        </Button>
+      </Empty>
+    );
   }
 
   return (
-    <div>
-      {/* Header */}
-      <div className={"border-b bg-secondary"}>
-        {/* Banner */}
-        <ImageWrapper className={"h-50 w-full"} alt={"Banner"} />
-
-        {/* Info */}
-        <div className={"relative flex w-full justify-between gap-4 border-t p-4 pt-12 max-sm:flex-col sm:px-6"}>
-          {/* Avatar */}
-          <ImageWrapper
-            className={"absolute -top-30 size-40 rounded-lg border"}
-            src={organization?.imageUrl}
-            alt={organization?.name}
-          />
-
-          {/* Left */}
-          <div>
-            <div className={"mb-4"}>
-              {/* Title */}
-              <div className={"mb-1 flex items-center gap-2"}>
-                <h1 className={"mb-1 text-2xl font-bold"}>{organization?.name}</h1>
-                {organization?.verified && <VerifiedBadge />}
-              </div>
-
-              {/* Tags */}
-              <div className={"mb-2 flex gap-1"}>
-                {organization?.tags.map((tag) => (
-                  <Badge key={tag} variant={"outline"}>
-                    {getLabel(domains, tag, tag || "Uncategorized")}
-                  </Badge>
-                ))}
-              </div>
-
-              {/* Tagline */}
-              <p className={"text-muted-foreground"}>{organization?.tagline ?? "No tagline available."}</p>
-            </div>
-
-            {/* Mini-Statistics */}
-            <div className={"flex flex-1 items-end gap-4 text-sm"}>
-              <div className={"flex items-center gap-1"}>
-                <HeartIcon className={"size-4"} />
-                <span>{organization?.likes} Likes</span>
-              </div>
-              <div className={"flex items-center gap-1"}>
-                <NewspaperIcon className={"size-4"} />
-                <span>0 Posts</span>
-              </div>
-              <div className={"flex items-center gap-1"}>
-                <StoreIcon className={"size-4"} />
-                <span>0 Sales</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Right */}
-          <div className={"flex items-end gap-2"}>
-            {organizationLiked ? (
-              <Button variant={"destructive"} size={"sm"} onClick={handleUnlike}>
-                <HeartCrackIcon />
-                <span>Unlike</span>
-              </Button>
-            ) : (
-              <Button variant={"default"} size={"sm"} onClick={handleLike}>
-                <HeartIcon />
-                <span>Like</span>
-              </Button>
-            )}
-
-            <Button variant={"outline"} size={"sm"} onClick={handleContact}>
-              <MessageCircleIcon />
-              <span>Contact</span>
+    <div className={"advisor-clearance"}>
+      <ProfileHeader
+        bannerUrl={organization.bannerUrl}
+        facts={[services && formatCount(services.length, "service"), formatCount(organization.likes, "like")]}
+        imageUrl={organization.imageUrl}
+        name={organization.name}
+        tagline={organization.tagline}
+        tags={organization.tags.map((tag) => getLabel(domains, tag, tag))}
+        verified={organization.verified}
+        actions={
+          <>
+            <Button aria-pressed={organizationLiked} variant={"outline"} onClick={handleLike}>
+              <HeartIcon className={cn(organizationLiked && "fill-primary text-primary")} />
+              <span>{organizationLiked ? "Liked" : "Like"}</span>
             </Button>
-          </div>
-        </div>
-      </div>
+            <Button onClick={handleContact}>
+              <MessageCircleIcon />
+              <span>Send a Message</span>
+            </Button>
+          </>
+        }
+      />
 
-      {/* Body */}
-      <div className={"w-full space-y-4 p-4 sm:p-6"}>
-        <DescriptionSection data={organization} />
-        <ReviewsSection />
-        <ServicesSection />
-      </div>
+      {organization.description && (
+        <Section title={"About"}>
+          <div className={"max-w-prose"}>
+            <RichViewer content={organization.description} />
+          </div>
+        </Section>
+      )}
+      <Section title={"Services"}>
+        {!services ? (
+          <ServiceGridSkeleton />
+        ) : services.length > 0 ? (
+          <ServiceGrid hideSimilarityScore services={services} />
+        ) : (
+          <Empty className={"py-8"} title={"No services published yet"} />
+        )}
+      </Section>
+      <Reviews
+        actions={reviewActions}
+        organizationId={organization.id}
+        source={"Anyone with an account can review an organization."}
+        subject={"organization"}
+      />
     </div>
   );
 }

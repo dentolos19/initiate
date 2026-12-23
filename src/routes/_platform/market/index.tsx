@@ -1,229 +1,122 @@
 import { createFileRoute } from "@tanstack/react-router";
-import Autoplay from "embla-carousel-autoplay";
-import { ArrowRightIcon, HeartIcon, PencilRulerIcon, TimerIcon } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
-import Loading from "#/components/loading";
 import { Button } from "#/components/ui/button";
-import { Card, CardContent } from "#/components/ui/card";
-import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "#/components/ui/carousel";
-import { Separator } from "#/components/ui/separator";
+import Empty from "#/components/ui/empty";
+import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import useBackend from "#/lib/backend/client";
 import { Service } from "#/lib/backend/schema";
 import Link from "#/lib/navigation";
+import { useSession } from "#/lib/providers/session";
 import domains from "#/lib/store/domains";
-import { randomizeArray } from "#/lib/utils";
-import ServiceCard from "#/routes/_platform/-components/service-card";
-import ServiceBanner from "#/routes/_platform/market/-components/service-banner";
+import Section from "#/routes/_platform/-components/section";
+import ServiceGrid, { ServiceGridSkeleton } from "#/routes/_platform/-components/service-grid";
 
 export const Route = createFileRoute("/_platform/market/")({ component: Page });
 
+const shelves = [
+  {
+    description: "Based on the interests in your profile.",
+    href: "/market/featured",
+    key: "relevant",
+    title: "Recommended for You",
+  },
+  { description: undefined, href: "/market/popular", key: "popular", title: "Popular Services" },
+  { description: undefined, href: "/market/latest", key: "latest", title: "New Services" },
+] as const;
+
+type Shelf = (typeof shelves)[number]["key"];
+
 function Page() {
   const backend = useBackend();
+  const { loading: sessionLoading, user } = useSession();
 
-  const [loading, setLoading] = useState<boolean>(true);
-  const [relevantServices, setRelevantServices] = useState<Service[]>([]);
-  const [popularServices, setPopularServices] = useState<Service[]>([]);
-  const [latestServices, setLatestServices] = useState<Service[]>([]);
+  // Recommendations come from the interests in a profile. Without them they only repeat the popular services.
+  const hasInterests = !!user?.prompt;
 
-  const randomizedDomains = useMemo(() => randomizeArray(domains), []);
+  const [services, setServices] = useState<Partial<Record<Shelf, Service[]>>>({});
 
   useEffect(() => {
-    Promise.all([
-      backend.service.relevantServices().then((services) => {
-        setRelevantServices(services);
-      }),
-      backend.service.popularServices().then((services) => {
-        setPopularServices(services);
-      }),
-      backend.service.latestServices().then((services) => {
-        setLatestServices(services);
-      }),
-    ]).finally(() => {
-      setLoading(false);
-    });
-  }, [backend.service]);
+    if (sessionLoading) return;
+    let active = true;
+    const requests: [Shelf, Promise<Service[]>][] = [
+      ["popular", backend.service.popularServices()],
+      ["latest", backend.service.latestServices()],
+    ];
+    if (hasInterests) requests.push(["relevant", backend.service.relevantServices()]);
 
-  if (loading) {
-    return <Loading />;
-  }
+    for (const [shelf, request] of requests) {
+      request
+        .catch((error) => {
+          console.error(error);
+          return [];
+        })
+        .then((loaded) => {
+          if (active) setServices((current) => ({ ...current, [shelf]: loaded }));
+        });
+    }
+    return () => {
+      active = false;
+    };
+  }, [backend.service, hasInterests, sessionLoading]);
 
   return (
-    <div className={"w-full space-y-4 p-4 sm:p-6"}>
-      <h1 className="sr-only">Market</h1>
-      {/* Marketplace Banners */}
-      <Carousel plugins={[Autoplay({ delay: 10000 })]} opts={{ loop: false }}>
-        <CarouselContent>
-          {relevantServices.map((service) => (
-            <ServiceBanner key={service.id} className={"h-80 md:h-100"} data={service} />
+    <PageShell>
+      <PageHeader>
+        <PageHeading>
+          <PageTitle>Market</PageTitle>
+          <PageDescription>AI and software services from people who build them.</PageDescription>
+        </PageHeading>
+        <Button variant={"outline"} asChild>
+          <Link href={"/services/compare"}>Compare Services</Link>
+        </Button>
+      </PageHeader>
+
+      <nav aria-label={"Categories"} className={"border-b"}>
+        <ul
+          className={
+            "flex [scrollbar-width:none] gap-2 overflow-x-auto px-4 py-3 sm:px-6 md:flex-wrap md:overflow-visible"
+          }
+        >
+          {domains.map((domain) => (
+            <li key={domain.value} className={"shrink-0"}>
+              <Button className={"font-normal"} size={"sm"} variant={"outline"} asChild>
+                <Link href={`/market/tags/${domain.value}`}>
+                  <domain.icon className={"text-primary"} />
+                  {domain.label}
+                </Link>
+              </Button>
+            </li>
           ))}
-        </CarouselContent>
-        <CarouselPrevious className={"max-sm:hidden"} />
-        <CarouselNext className={"max-sm:hidden"} />
-      </Carousel>
+        </ul>
+      </nav>
 
-      {/* Domain Categories */}
-      <Carousel plugins={[Autoplay({ delay: 5000 })]} opts={{ align: "start" }}>
-        <CarouselContent>
-          {randomizedDomains.map((domain) => (
-            <CarouselItem key={domain.value} className={"md:basis-1/2 lg:basis-1/4"}>
-              <Link href={`/market/tags/${domain.value}`}>
-                <Card className={"h-full transition-colors hover:bg-muted/30"}>
-                  <CardContent>
-                    <div className={"mb-4 aspect-square w-max rounded-lg bg-primary p-3 text-primary-foreground"}>
-                      <domain.icon className={"size-5"} />
-                    </div>
-                    <h3 className={"mb-2 text-lg font-medium"}>{domain.label}</h3>
-                    <p className={"line-clamp-2 text-sm text-muted-foreground"}>
-                      {domain.description || "Explore services in this category."}
-                    </p>
-                  </CardContent>
-                </Card>
-              </Link>
-            </CarouselItem>
-          ))}
-        </CarouselContent>
-        <CarouselPrevious className={"max-sm:hidden"} />
-        <CarouselNext className={"max-sm:hidden"} />
-      </Carousel>
-
-      {/* Featured Services */}
-      <section className={"w-full border-t py-4"}>
-        {/* Heading */}
-        <div className={"mb-4"}>
-          <div className={"flex items-center justify-between"}>
-            <div>
-              <h2 className={"mb-1 flex items-center gap-2"}>
-                <PencilRulerIcon className={"size-6"} />
-                <span className={"text-2xl font-bold"}>Recommended Services</span>
-              </h2>
-              <p className={"text-sm text-muted-foreground"}>Services matched to your profile and interests.</p>
-            </div>
-            <Button variant={"ghost"} asChild>
-              <Link href={"/market/featured"}>
-                <span>See More</span>
-                <ArrowRightIcon />
-              </Link>
-            </Button>
-          </div>
-          <Separator className={"mt-4"} />
-        </div>
-
-        {/* No Items */}
-        {relevantServices.length === 0 && (
-          <div className={"col-span-full my-10 text-center text-muted-foreground"}>
-            No recommendations available at the moment.
-          </div>
-        )}
-
-        {/* With Items */}
-        <Carousel opts={{ align: "start" }}>
-          <CarouselContent>
-            {relevantServices.map((service) => (
-              <CarouselItem
-                key={service.id}
-                className={"basis-1/2 sm:basis-1/3 md:basis-1/4 lg:basis-1/5 xl:basis-1/6"}
-              >
-                <ServiceCard data={service} hideSimilarityScore />
-              </CarouselItem>
-            ))}
-          </CarouselContent>
-          <CarouselPrevious className={"max-sm:hidden"} />
-          <CarouselNext className={"max-sm:hidden"} />
-        </Carousel>
-      </section>
-
-      {/* Popular Services */}
-      <section className={"w-full border-t py-4"}>
-        {/* Heading */}
-        <div className={"mb-4"}>
-          <div className={"flex items-center justify-between"}>
-            <div>
-              <h2 className={"mb-1 flex items-center gap-2"}>
-                <HeartIcon className={"size-6"} />
-                <span className={"text-2xl font-bold"}>Popular Services</span>
-              </h2>
-              <p className={"text-sm text-muted-foreground"}>Currently trending services on our platform.</p>
-            </div>
-            <Button variant={"ghost"} asChild>
-              <Link href={"/market/popular"}>
-                <span>See More</span>
-                <ArrowRightIcon />
-              </Link>
-            </Button>
-          </div>
-          <Separator className={"mt-4"} />
-        </div>
-
-        {/* No Items */}
-        {popularServices.length === 0 && (
-          <div className={"col-span-full my-10 text-center text-muted-foreground"}>
-            No popular services available at the moment.
-          </div>
-        )}
-
-        {/* With Items */}
-        <Carousel opts={{ align: "start" }}>
-          <CarouselContent>
-            {popularServices.map((service) => (
-              <CarouselItem
-                key={service.id}
-                className={"basis-1/2 sm:basis-1/3 md:basis-1/4 lg:basis-1/5 xl:basis-1/6"}
-              >
-                <ServiceCard data={service} />
-              </CarouselItem>
-            ))}
-          </CarouselContent>
-          <CarouselPrevious className={"max-sm:hidden"} />
-          <CarouselNext className={"max-sm:hidden"} />
-        </Carousel>
-      </section>
-
-      {/* Latest Services */}
-      <section className={"w-full border-t py-4"}>
-        {/* Heading */}
-        <div className={"mb-4"}>
-          <div className={"flex items-center justify-between"}>
-            <div>
-              <h2 className={"mb-1 flex items-center gap-2"}>
-                <TimerIcon className={"size-6"} />
-                <span className={"text-2xl font-bold"}>Latest Releases</span>
-              </h2>
-              <p className={"text-sm text-muted-foreground"}>Recently added services to our platform.</p>
-            </div>
-            <Button variant={"ghost"} asChild>
-              <Link href={"/market/latest"}>
-                <span>See More</span>
-                <ArrowRightIcon />
-              </Link>
-            </Button>
-          </div>
-          <Separator className={"mt-4"} />
-        </div>
-
-        {/* No Items */}
-        {latestServices.length === 0 && (
-          <div className={"col-span-full my-10 text-center text-muted-foreground"}>
-            No latest services available at the moment.
-          </div>
-        )}
-
-        {/* With Items */}
-        <Carousel opts={{ align: "start" }}>
-          <CarouselContent>
-            {latestServices.map((service) => (
-              <CarouselItem
-                key={service.id}
-                className={"basis-1/2 sm:basis-1/3 md:basis-1/4 lg:basis-1/5 xl:basis-1/6"}
-              >
-                <ServiceCard data={service} />
-              </CarouselItem>
-            ))}
-          </CarouselContent>
-          <CarouselPrevious className={"max-sm:hidden"} />
-          <CarouselNext className={"max-sm:hidden"} />
-        </Carousel>
-      </section>
-    </div>
+      {shelves.map((shelf) => {
+        const items = services[shelf.key];
+        if (shelf.key === "relevant" && (!hasInterests || items?.length === 0)) return null;
+        return (
+          <Section
+            key={shelf.key}
+            title={shelf.title}
+            description={shelf.description}
+            action={
+              <Button variant={"ghost"} className={"-mr-3"} asChild>
+                <Link href={shelf.href} aria-label={`See all ${shelf.title.toLowerCase()}`}>
+                  See All
+                </Link>
+              </Button>
+            }
+          >
+            {!items ? (
+              <ServiceGridSkeleton />
+            ) : items.length > 0 ? (
+              <ServiceGrid hideSimilarityScore preview services={items} />
+            ) : (
+              <Empty className={"py-8"} title={"No services here yet"} />
+            )}
+          </Section>
+        );
+      })}
+    </PageShell>
   );
 }

@@ -2,10 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import LoadingSpinner from "#/components/loading-spinner";
+import { Button } from "#/components/ui/button";
+import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import useBackend from "#/lib/backend/client";
 import { CommunityPost } from "#/lib/backend/connectors/community";
-import PostCard from "#/routes/_platform/community/-components/post-card";
+import Link from "#/lib/navigation";
+import PostList from "#/routes/_platform/community/-components/post-list";
 
 export const Route = createFileRoute("/_platform/community/problems/")({ component: Page });
 
@@ -32,25 +34,22 @@ function Page() {
       });
   }, [backend.community]);
 
+  const action = (
+    <Button asChild>
+      <Link href={"/community/manage/new?type=problem"}>Post a Problem</Link>
+    </Button>
+  );
+
   return (
-    <div className={"w-full p-4"}>
-      <h1 className="sr-only">Problem Statements</h1>
-      <div className={"space-y-4"}>
-        {/* Loading */}
-        {loading && (
-          <div className={"my-10"}>
-            <LoadingSpinner />
-          </div>
-        )}
-
-        {/* No Items */}
-        {!loading && posts.length === 0 && (
-          <div className={"my-10 text-center text-muted-foreground"}>No posts found.</div>
-        )}
-
-        {/* With Items */}
-        {!loading && posts.length > 0 && posts.map((post) => <PostCard key={post.id} post={post} />)}
-      </div>
-    </div>
+    <PageShell>
+      <PageHeader>
+        <PageHeading>
+          <PageTitle>Problem Statements</PageTitle>
+          <PageDescription>Problems people want solved. Send a proposal if you can help.</PageDescription>
+        </PageHeading>
+        {action}
+      </PageHeader>
+      <PostList loading={loading} posts={posts} empty={{ title: "No problems posted yet" }} />
+    </PageShell>
   );
 }

@@ -1,99 +1,82 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ArrowLeftRightIcon, HeartCrackIcon, HeartIcon, PhoneIcon, ShoppingBagIcon, StoreIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowLeftRightIcon, HeartIcon, MessageCircleIcon } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import Loading from "#/components/loading";
-import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
-import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from "#/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
-import ImageWrapper from "#/components/ui/wrappers/image";
-import VerifiedBadge from "#/components/verified-badge";
+import { RichViewer } from "#/components/ui/custom/rich";
+import Empty from "#/components/ui/empty";
 import useBackend from "#/lib/backend/client";
-import { Service, ServicePlan } from "#/lib/backend/schema";
+import { Organization, Service, ServicePlan } from "#/lib/backend/schema";
 import Link, { useParams, useRouter } from "#/lib/navigation";
-import { useSession } from "#/lib/providers/session";
+import { useRequireUser } from "#/lib/providers/session";
 import domains from "#/lib/store/domains";
-import { formatPrice, formatPriceModel, getLabel } from "#/lib/utils";
-import DescriptionSection from "#/routes/_platform/services/$id/-components/description-section";
-import ReviewsSection from "#/routes/_platform/services/$id/-components/reviews-section";
+import { cn, formatCount, formatPrice, formatPriceModel, getLabel } from "#/lib/utils";
+import ProfileHeader from "#/routes/_platform/-components/profile-header";
+import Reviews, { type ReviewActions } from "#/routes/_platform/-components/reviews";
+import Section from "#/routes/_platform/-components/section";
 import SimilarSection from "#/routes/_platform/services/$id/-components/similar-section";
 
 export const Route = createFileRoute("/_platform/services/$id/")({ component: Page });
 
 function Page() {
   const backend = useBackend();
-  const session = useSession();
   const params = useParams();
+  const requireUser = useRequireUser();
   const router = useRouter();
 
   const id = params.id as string;
 
   const [loading, setLoading] = useState<boolean>(true);
   const [service, setService] = useState<Service>();
+  const [provider, setProvider] = useState<Organization>();
   const [serviceLiked, setServiceLiked] = useState<boolean>(false);
   const [servicePlans, setPlans] = useState<ServicePlan[]>([]);
   const [selectedPlanId, setSelectedPlanId] = useState<string>();
   const [loadedFor, setLoadedFor] = useState<{ id: string; backend: typeof backend.service }>();
 
-  async function handleOrder() {
-    if (!session.user) {
-      toast.error("You must be logged in to order a service.");
-      return;
-    }
-
-    if (!selectedPlanId) {
-      toast.error("Please select a plan before ordering.");
-      return;
-    }
-    router.push(`/services/${id}/order?planId=${selectedPlanId}`);
-  }
+  const reviewActions = useMemo<ReviewActions>(
+    () => ({
+      create: (values) => backend.service.createServiceReview(id, values),
+      list: () => backend.service.getServiceReviews(id),
+      remove: (reviewId) => backend.service.deleteServiceReview(id, reviewId),
+      update: (reviewId, values) => backend.service.updateServiceReview(id, reviewId, values),
+    }),
+    [backend.service, id],
+  );
 
   async function handleContact() {
-    if (!service) return;
+    if (!service || !requireUser()) return;
 
-    await backend.messages
-      .createOrganizationRoom(service.organizationId)
-      .then((room) => {
-        router.push(`/messages/${room.id}`);
-      })
-      .catch((error) => {
-        console.error(error);
-        toast.error(error.message);
-      });
+    try {
+      const room = await backend.messages.createOrganizationRoom(service.organizationId);
+      router.push(`/messages/${room.id}`);
+    } catch (error) {
+      console.error(error);
+      toast.error(error instanceof Error ? error.message : "Could not start a conversation.");
+    }
   }
 
   async function handleLike() {
-    await backend.service
-      .likeService(id)
-      .then(() => {
-        setServiceLiked(true);
-        toast.success("You liked this service.");
-      })
-      .catch((error: Error) => {
-        console.error(error);
-        toast.error(error.message);
-      });
-  }
+    if (!requireUser()) return;
 
-  async function handleUnlike() {
-    await backend.service
-      .unlikeService(id)
-      .then(() => {
-        setServiceLiked(false);
-        toast.success("You unliked this service.");
-      })
-      .catch((error: Error) => {
-        console.error(error);
-        toast.error(error.message);
-      });
+    const liked = !serviceLiked;
+    try {
+      await (liked ? backend.service.likeService(id) : backend.service.unlikeService(id));
+      setServiceLiked(liked);
+      setService((current) => current && { ...current, likes: current.likes + (liked ? 1 : -1) });
+    } catch (error) {
+      console.error(error);
+      toast.error(error instanceof Error ? error.message : "Could not update your like.");
+    }
   }
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setService(undefined);
+    setProvider(undefined);
     setPlans([]);
     setSelectedPlanId(undefined);
     Promise.allSettled([backend.service.getService(id), backend.service.getServicePlans(id)])
@@ -102,6 +85,12 @@ function Page() {
         if (serviceResult.status === "fulfilled") {
           setService(serviceResult.value);
           setServiceLiked(serviceResult.value.isLiked);
+          backend.organization
+            .getOrganization(serviceResult.value.organizationId)
+            .then((organization) => {
+              if (active) setProvider(organization);
+            })
+            .catch(console.error);
         } else {
           console.error(serviceResult.reason);
           toast.error(serviceResult.reason instanceof Error ? serviceResult.reason.message : "Could not load service.");
@@ -122,125 +111,136 @@ function Page() {
     return () => {
       active = false;
     };
-  }, [backend.service, id]);
+  }, [backend.organization, backend.service, id]);
 
   if (loading || loadedFor?.id !== id || loadedFor.backend !== backend.service) {
     return <Loading />;
   }
 
   if (!service) {
-    return <div className={"my-20 text-center"}>Service not found.</div>;
+    return (
+      <Empty page title={"Service not found"} description={"It may have been removed, or the link may be wrong."}>
+        <Button asChild>
+          <Link href={"/market"}>Browse Services</Link>
+        </Button>
+      </Empty>
+    );
   }
 
-  const plan = servicePlans.find((plan) => plan.id === selectedPlanId);
-
   return (
-    <div>
-      {/* Header */}
-      <div className={"border-b bg-card"}>
-        <ImageWrapper className={"h-50 w-full border-b"} src={service.bannerUrl} alt={"Banner"} />
-        <div className={"relative flex w-full justify-between gap-4 p-4 pt-12 max-sm:flex-col sm:px-6"}>
-          <ImageWrapper className={"absolute -top-30 size-40"} src={service.imageUrl} alt={service.name} />
-
-          {/* Left */}
-          <div>
-            <div className={"mb-4"}>
-              <h1 className={"mb-1 flex items-center gap-2 text-2xl font-bold"}>
-                {service.name}
-                {!service.verified && <VerifiedBadge />}
-              </h1>
-              {service.tags && service.tags.length > 0 && (
-                <div className={"mb-1 flex gap-1"}>
-                  {service.tags.map((tag) => (
-                    <Badge key={tag} variant={"outline"}>
-                      {getLabel(domains, tag, tag || "Uncategorized")}
-                    </Badge>
-                  ))}
-                </div>
-              )}
-              <p className={"text-muted-foreground"}>{service.tagline || "No tagline available."}</p>
-            </div>
-            <div className={"flex flex-1 items-end gap-4 text-sm"}>
-              <div className={"flex items-center gap-1"}>
-                <HeartIcon className={"size-4"} />
-                <span>{service.likes} Likes</span>
-              </div>
-              <div className={"flex items-center gap-1"}>
-                <StoreIcon className={"size-4"} />
-                <span>{service.orders} Orders</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Right */}
-          <div className={"flex items-end gap-2"}>
-            {serviceLiked ? (
-              <Button variant={"default"} size={"sm"} onClick={handleUnlike}>
-                <HeartCrackIcon />
-                <span>Unlike</span>
-              </Button>
-            ) : (
-              <Button variant={"default"} size={"sm"} onClick={handleLike}>
-                <HeartIcon />
-                <span>Like</span>
-              </Button>
-            )}
-            <Button variant={"outline"} size={"sm"} asChild>
+    <div className={"advisor-clearance"}>
+      <ProfileHeader
+        bannerUrl={service.bannerUrl}
+        facts={[
+          provider && (
+            <Link
+              className={"font-medium text-foreground underline-offset-4 hover:underline"}
+              href={`/organizations/${provider.id}`}
+            >
+              {provider.name}
+            </Link>
+          ),
+          formatCount(service.orders, "order"),
+          formatCount(service.likes, "like"),
+        ]}
+        imageUrl={service.imageUrl}
+        name={service.name}
+        tagline={service.tagline}
+        tags={service.tags.map((tag) => getLabel(domains, tag, tag))}
+        verified={service.verified}
+        actions={
+          <>
+            <Button aria-pressed={serviceLiked} variant={"outline"} onClick={handleLike}>
+              <HeartIcon className={cn(serviceLiked && "fill-primary text-primary")} />
+              <span>{serviceLiked ? "Liked" : "Like"}</span>
+            </Button>
+            <Button variant={"outline"} asChild>
               <Link href={`/services/compare?id=${id}`}>
                 <ArrowLeftRightIcon />
                 <span>Compare</span>
               </Link>
             </Button>
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      />
 
-      {/* Body */}
-      <div className={"flex w-full gap-4 p-4 max-lg:flex-col sm:p-6"}>
-        {/* Left */}
-        <div className={"flex-1 space-y-4"}>
-          <DescriptionSection data={service} />
-          <ReviewsSection />
+      {/* On phones the plans come first, since people came here to buy. */}
+      <div className={"grid lg:grid-cols-[minmax(0,1fr)_22rem]"}>
+        <aside className={"border-b lg:order-last lg:border-b-0 lg:border-l"}>
+          <div className={"p-4 sm:p-6 lg:sticky lg:top-0"}>
+            {servicePlans.length > 0 ? (
+              <fieldset>
+                <legend className={"text-lg font-semibold tracking-tight"}>
+                  {servicePlans.length > 1 ? "Choose a Plan" : "Price"}
+                </legend>
+                <div className={"mt-3 grid gap-2 sm:max-lg:grid-cols-2"}>
+                  {servicePlans.map((plan) => (
+                    <label
+                      key={plan.id}
+                      className={cn(
+                        "relative flex cursor-pointer flex-col rounded-lg border p-4 transition-colors has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50",
+                        plan.id === selectedPlanId ? "border-primary bg-accent/40" : "hover:bg-muted",
+                      )}
+                    >
+                      <input
+                        checked={plan.id === selectedPlanId}
+                        className={"absolute inset-0 cursor-pointer opacity-0"}
+                        name={"plan"}
+                        onChange={() => setSelectedPlanId(plan.id)}
+                        type={"radio"}
+                        value={plan.id}
+                      />
+                      <span className={"flex items-baseline justify-between gap-3"}>
+                        <span className={"text-sm font-medium"}>{plan.name}</span>
+                        <span className={"font-semibold tabular-nums"}>
+                          {plan.priceData ? formatPrice(plan.priceData) : "Price on request"}
+                        </span>
+                      </span>
+                      <span className={"mt-1 text-sm text-muted-foreground"}>
+                        {plan.description || (plan.priceData && formatPriceModel(plan.priceData))}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            ) : (
+              <>
+                <h2 className={"text-lg font-semibold tracking-tight"}>No Plans Yet</h2>
+                <p className={"mt-1 text-sm text-muted-foreground"}>Ask the provider for a price.</p>
+              </>
+            )}
+            <div className={"mt-4 grid gap-2 sm:max-lg:grid-cols-2"}>
+              {selectedPlanId && (
+                <Button size={"lg"} asChild>
+                  <Link href={`/services/${id}/order?planId=${selectedPlanId}`}>Order Now</Link>
+                </Button>
+              )}
+              <Button size={"lg"} variant={"outline"} onClick={handleContact}>
+                <MessageCircleIcon />
+                <span>Message the Provider</span>
+              </Button>
+            </div>
+          </div>
+        </aside>
+
+        <div className={"min-w-0"}>
+          <Section title={"About This Service"}>
+            {service.description ? (
+              <div className={"max-w-prose"}>
+                <RichViewer content={service.description} />
+              </div>
+            ) : (
+              <p className={"text-sm text-muted-foreground"}>The provider has not added a description.</p>
+            )}
+          </Section>
+          <Reviews
+            actions={reviewActions}
+            organizationId={service.organizationId}
+            source={"Only people who ordered this service can review it."}
+            subject={"service"}
+          />
           <SimilarSection />
         </div>
-
-        {/* Right */}
-        {servicePlans.length > 0 && (
-          <Card className={"h-max lg:sticky lg:top-20 lg:min-w-80"}>
-            <CardHeader>
-              {/* Plan Selector */}
-              <Select value={selectedPlanId} onValueChange={setSelectedPlanId}>
-                <SelectTrigger className={"mb-2 w-full"}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {servicePlans.map((plan) => (
-                    <SelectItem key={plan.id} value={plan.id}>
-                      <span>{plan.name}</span>
-                      <span className={"text-xs text-muted-foreground"}>
-                        {plan.priceData ? formatPrice(plan.priceData) : "Unknown Price"}
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              {/* Current Plan */}
-              <CardTitle>{plan?.priceData ? formatPrice(plan.priceData) : "Unknown Price"}</CardTitle>
-              <CardDescription>{plan?.priceData ? formatPriceModel(plan.priceData) : "Unknown Model"}</CardDescription>
-            </CardHeader>
-            <CardFooter className={"flex-col gap-2"}>
-              <Button className={"w-full"} variant={"default"} onClick={handleOrder}>
-                <ShoppingBagIcon />
-                <span>Order Now</span>
-              </Button>
-              <Button className={"w-full"} variant={"outline"} onClick={handleContact}>
-                <PhoneIcon />
-                <span>Contact Provider</span>
-              </Button>
-            </CardFooter>
-          </Card>
-        )}
       </div>
     </div>
   );

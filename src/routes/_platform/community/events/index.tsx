@@ -1,12 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import Empty from "#/components/ui/empty";
+import { PageHeader, PageShell, PageTitle } from "#/components/ui/page";
+
 export const Route = createFileRoute("/_platform/community/events/")({ component: Page });
 
 function Page() {
   return (
-    <div className="my-20 text-center">
-      <h1 className="text-lg font-medium">Events</h1>
-      <p className="mt-2 text-sm text-muted-foreground">Coming soon.</p>
-    </div>
+    <PageShell>
+      <PageHeader>
+        <PageTitle>Events</PageTitle>
+      </PageHeader>
+      <Empty title={"No events yet"} description={"Community events are coming soon."} />
+    </PageShell>
   );
 }

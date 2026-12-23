@@ -1,34 +1,40 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createFileRoute } from "@tanstack/react-router";
-import { SendIcon } from "lucide-react";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import z from "zod";
 
-import LoadingSpinner from "#/components/loading-spinner";
+import Loading from "#/components/loading";
 import { Button } from "#/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "#/components/ui/card";
 import { RichEditor } from "#/components/ui/custom/rich";
 import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "#/components/ui/form";
 import { Input } from "#/components/ui/input";
+import { PageContent, PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import FormWrapper from "#/components/ui/wrappers/form";
+import { getSession } from "#/lib/auth/auth.functions";
 import useBackend from "#/lib/backend/client";
 import type { CommunityPost } from "#/lib/backend/connectors/community";
 import { Organization } from "#/lib/backend/schema";
-import { useParams, useRouter, useSearchParams } from "#/lib/navigation";
+import Link, { useParams, useRouter, useSearchParams } from "#/lib/navigation";
 import { notifyLoading } from "#/lib/utils";
 
 const schema = z.object({
-  title: z.string().min(1, "Title is required"),
-  description: z.string().min(1, "Description is required"),
-  duration: z.number().min(1, "Duration must be at least 1 day"),
-  costs: z.number().min(0, "Costs must be non-negative"),
-  organizationId: z.string().min(1, "Organization is required"),
+  title: z.string().min(1, "Enter a title."),
+  description: z.string().min(1, "Describe your solution."),
+  duration: z.number().min(1, "Enter at least 1 day."),
+  costs: z.number().min(0, "Enter 0 or more."),
+  organizationId: z.string().min(1, "Choose an organization."),
 });
 
-export const Route = createFileRoute("/_platform/community/$id/offer/")({ component: Page });
+export const Route = createFileRoute("/_platform/community/$id/offer/")({
+  beforeLoad: async ({ location }) => {
+    const session = await getSession();
+    if (!session) throw redirect({ href: `/auth?redirect=${encodeURIComponent(location.href)}` });
+  },
+  component: Page,
+});
 
 function Page() {
   const backend = useBackend();
@@ -36,7 +42,7 @@ function Page() {
   const params = useParams();
   const searchParams = useSearchParams();
   const form = useForm({ resolver: zodResolver(schema) });
-  const { reset } = form;
+  const { reset, setValue } = form;
 
   const postId = params.id as string;
   const proposalId = searchParams.get("edit");
@@ -55,19 +61,19 @@ function Page() {
       organizationId: data.organizationId,
     };
 
-    const message = mode === "update" ? "Updating proposal…" : "Submitting proposal…";
-    const successMessage = mode === "update" ? "Proposal updated successfully!" : "Proposal submitted successfully!";
-
-    await notifyLoading(
-      message,
-      (mode === "update"
-        ? backend.community.updateProposal(proposalId!, proposalData)
-        : backend.community.createProposal(postId, proposalData)
-      ).then(() => {
-        toast.success(successMessage);
-        router.push(`/community/${postId}`);
-      }),
-    );
+    try {
+      await notifyLoading(
+        mode === "update" ? "Saving proposal…" : "Submitting proposal…",
+        mode === "update"
+          ? backend.community.updateProposal(proposalId!, proposalData)
+          : backend.community.createProposal(postId, proposalData),
+      );
+      toast.success(mode === "update" ? "Proposal saved." : "Proposal submitted.");
+      router.push(`/community/${postId}`);
+    } catch (error) {
+      console.error(error);
+      toast.error(error instanceof Error ? error.message : "Could not save your proposal.");
+    }
   });
 
   useEffect(() => {
@@ -90,6 +96,8 @@ function Page() {
       }),
       backend.user.getUserOrganizations().then((orgs) => {
         setOrganizations(orgs);
+        // Most people belong to one organization, so choose it for them.
+        if (!proposalId && orgs.length === 1) setValue("organizationId", orgs[0].id);
       }),
       proposalId
         ? backend.community.getProposals(postId).then((proposals) => {
@@ -113,28 +121,27 @@ function Page() {
       .finally(() => {
         setLoading(false);
       });
-  }, [postId, proposalId, backend.community, backend.user, reset, router]);
+  }, [postId, proposalId, backend.community, backend.user, reset, router, setValue]);
 
-  if (loading) {
-    return (
-      <div className={"my-20"}>
-        <LoadingSpinner />
-      </div>
-    );
-  }
+  if (loading) return <Loading />;
 
   return (
-    <FormWrapper className={"w-full p-4"} form={form} onSubmit={handleSubmit}>
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h1>{mode === "update" ? "Edit Proposal" : "Create Proposal"}</h1>
-          </CardTitle>
-          <CardDescription>
-            {mode === "update" ? "Edit your proposal" : "Submit your proposal"} for "{post?.title}"
-          </CardDescription>
-        </CardHeader>
-        <CardContent className={"space-y-4"}>
+    <PageShell>
+      <PageHeader>
+        <PageHeading>
+          <PageTitle>{mode === "update" ? "Edit Proposal" : "Submit a Proposal"}</PageTitle>
+          {post && (
+            <PageDescription>
+              For{" "}
+              <Link className={"font-medium text-foreground hover:underline"} href={`/community/${postId}`}>
+                {post.title}
+              </Link>
+            </PageDescription>
+          )}
+        </PageHeading>
+      </PageHeader>
+      <PageContent>
+        <FormWrapper className={"max-w-3xl space-y-6"} form={form} onSubmit={handleSubmit}>
           {/* Organization Selection */}
           <FormField
             control={form.control}
@@ -149,11 +156,9 @@ function Page() {
                   onValueChange={field.onChange}
                 >
                   <FormControl>
-                    <SelectTrigger>
+                    <SelectTrigger className={"w-full"}>
                       <SelectValue
-                        placeholder={
-                          organizations.length === 0 ? "No organizations available" : "Select an organization…"
-                        }
+                        placeholder={organizations.length === 0 ? "No organizations" : "Choose an organization…"}
                       />
                     </SelectTrigger>
                   </FormControl>
@@ -166,11 +171,15 @@ function Page() {
                   </SelectContent>
                 </Select>
 
-                <FormDescription>
-                  {organizations.length === 0
-                    ? "You need to create or join an organization before submitting a proposal."
-                    : "Select the organization that will fulfill this proposal"}
-                </FormDescription>
+                {organizations.length === 0 && (
+                  <FormDescription>
+                    Proposals come from an organization.{" "}
+                    <Link className={"font-medium text-primary hover:underline"} href={"/manage/organization/new"}>
+                      Create one
+                    </Link>{" "}
+                    first.
+                  </FormDescription>
+                )}
                 <FormMessage />
               </FormItem>
             )}
@@ -182,16 +191,11 @@ function Page() {
             name={"title"}
             render={({ field, formState }) => (
               <FormItem>
-                <FormLabel>Proposal Title</FormLabel>
+                <FormLabel>Title</FormLabel>
                 <FormControl>
-                  <Input
-                    placeholder={"Enter proposal title…"}
-                    value={field.value}
-                    disabled={formState.isSubmitting}
-                    onChange={field.onChange}
-                  />
+                  <Input value={field.value} disabled={formState.isSubmitting} onChange={field.onChange} />
                 </FormControl>
-                <FormDescription>Provide a clear and concise title for your proposal</FormDescription>
+                <FormMessage />
               </FormItem>
             )}
           />
@@ -206,19 +210,20 @@ function Page() {
                 <FormControl>
                   <RichEditor value={field.value} onValueChange={field.onChange} />
                 </FormControl>
-                <FormDescription>Describe your approach, methodology, and solution in detail</FormDescription>
+                <FormDescription>Say what you will do, in what order, and what they get at the end.</FormDescription>
+                <FormMessage />
               </FormItem>
             )}
           />
 
           {/* Duration and Costs */}
-          <div className={"grid grid-cols-2 gap-4"}>
+          <div className={"grid items-start gap-4 sm:grid-cols-2"}>
             <FormField
               control={form.control}
               name={"duration"}
               render={({ field, formState }) => (
                 <FormItem>
-                  <FormLabel>Duration (Days)</FormLabel>
+                  <FormLabel>Duration in Days</FormLabel>
                   <FormControl>
                     <Input
                       type={"number"}
@@ -228,7 +233,7 @@ function Page() {
                       onChange={(e) => field.onChange(Number(e.target.value))}
                     />
                   </FormControl>
-                  <FormDescription>How many days will it take to complete?</FormDescription>
+                  <FormMessage />
                 </FormItem>
               )}
             />
@@ -238,7 +243,7 @@ function Page() {
               name={"costs"}
               render={({ field, formState }) => (
                 <FormItem>
-                  <FormLabel>Total Cost ($)</FormLabel>
+                  <FormLabel>Total Cost (USD)</FormLabel>
                   <FormControl>
                     <Input
                       type={"number"}
@@ -249,19 +254,16 @@ function Page() {
                       onChange={(e) => field.onChange(Number(e.target.value))}
                     />
                   </FormControl>
-                  <FormDescription>Total cost for completing this proposal (in USD)</FormDescription>
+                  <FormMessage />
                 </FormItem>
               )}
             />
           </div>
-        </CardContent>
-        <CardFooter>
           <Button type={"submit"} disabled={form.formState.isSubmitting || organizations.length === 0}>
-            <SendIcon />
-            <span>{mode === "update" ? "Update Proposal" : "Submit Proposal"}</span>
+            {mode === "update" ? "Save Changes" : "Submit Proposal"}
           </Button>
-        </CardFooter>
-      </Card>
-    </FormWrapper>
+        </FormWrapper>
+      </PageContent>
+    </PageShell>
   );
 }

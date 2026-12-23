@@ -1,15 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { AuthForm } from "#/components/auth-form";
-import ThemeParticles from "#/components/theme-particles";
+import StandaloneFrame from "#/components/standalone-frame";
 
 export const Route = createFileRoute("/_standalone/auth/new/")({ component: Page });
 
 function Page() {
   return (
-    <div className="relative grid min-h-full place-items-center overflow-hidden px-4 py-12">
-      <ThemeParticles className={"absolute inset-0"} />
+    <StandaloneFrame>
       <AuthForm mode="sign-up" />
-    </div>
+    </StandaloneFrame>
   );
 }

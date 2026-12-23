@@ -1,5 +1,4 @@
 import { formatDistanceToNow } from "date-fns";
-import { Check, MessageCircle, PencilIcon, Send, Trash2Icon, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -10,6 +9,8 @@ import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/lib/backend/client";
 import { CommunityComment } from "#/lib/backend/connectors/community";
 import { User } from "#/lib/backend/schema";
+import Link from "#/lib/navigation";
+import { cn } from "#/lib/utils";
 
 interface CommentsProps {
   comments: CommunityComment[];
@@ -58,11 +59,10 @@ function CommentThread({
         }
         setReply("");
         setShowReplyBox(false);
-        toast.success("Reply posted successfully");
       })
       .catch(function handleReplyError(error) {
         console.error("Failed to post reply:", error);
-        toast.error("Failed to post reply");
+        toast.error("Could not post your reply.");
       })
       .finally(function cleanupPosting() {
         setPosting(false);
@@ -72,9 +72,9 @@ function CommentThread({
   const [localContent, setLocalContent] = useState(comment.content);
 
   const handleUpdateComment = function handleCommentUpdate() {
-    if (!editContent.trim() || editContent === comment.content) {
+    if (!editContent.trim() || editContent === localContent) {
       setIsEditing(false);
-      setEditContent(comment.content);
+      setEditContent(localContent);
       return;
     }
 
@@ -91,12 +91,10 @@ function CommentThread({
           onCommentUpdated(comment.id, updatedContent);
         }
         setIsEditing(false);
-        toast.success("Comment updated successfully");
       })
       .catch(function handleUpdateError(error) {
         console.error("Failed to update comment:", error);
-        toast.error("Failed to update comment");
-        setEditContent(comment.content);
+        toast.error("Could not save your comment.");
       })
       .finally(function cleanupUpdating() {
         setUpdating(false);
@@ -104,14 +102,14 @@ function CommentThread({
   };
 
   const handleReplyKeyDown = function handleReplyEnterKey(e: React.KeyboardEvent) {
-    if (e.key === "Enter" && !e.shiftKey) {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
       handleReply();
     }
   };
 
   const handleEditKeyPress = function handleEditEnterKeyPress(e: React.KeyboardEvent) {
-    if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey) {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
       handleUpdateComment();
     }
@@ -141,136 +139,85 @@ function CommentThread({
   const isCurrentUserComment = currentUser && currentUser.id === comment.user.id;
 
   return (
-    <div className={`${level === 1 ? "ml-6 border-l-2 border-muted pl-4" : ""}`}>
-      <div className="mb-3 flex items-start gap-3">
-        <Avatar className="h-8 w-8 flex-shrink-0">
-          <ImageWrapper src={comment.user.imageUrl} alt={comment.user.firstName} avatar />
-          <AvatarFallback className="text-xs">
-            {comment.user.firstName[0]}
-            {comment.user.lastName?.[0]}
-          </AvatarFallback>
+    <div className={cn(level === 1 && "ml-4 border-l pl-4 sm:ml-10")}>
+      <div className={"flex items-start gap-3"}>
+        <Avatar>
+          <ImageWrapper src={comment.user.imageUrl} avatar />
+          <AvatarFallback className={"text-xs"}>{comment.user.firstName[0]}</AvatarFallback>
         </Avatar>
-        <div className="min-w-0 flex-1">
-          <div className="mb-1 flex items-center gap-2">
-            <span className="text-sm font-medium">
-              {comment.user.firstName} {comment.user.lastName}
-            </span>
+        <div className={"min-w-0 flex-1"}>
+          <div className={"flex flex-wrap items-baseline gap-x-2"}>
+            <Link className={"text-sm font-medium hover:underline"} href={`/users/${comment.user.id}`}>
+              {comment.user.fullName}
+            </Link>
             <span className={"text-xs text-muted-foreground"}>{timeAgo}</span>
           </div>
 
           {isEditing ? (
-            <div className={"relative mb-2"}>
+            <div className={"mt-2"}>
               <Textarea
-                aria-label="Edit Comment"
+                aria-label={"Edit Comment"}
                 value={editContent}
                 onChange={(e) => setEditContent(e.target.value)}
                 onKeyDown={handleEditKeyPress}
-                className={"min-h-[40px] resize-none py-2 pr-16 text-sm"}
-                rows={2}
                 disabled={updating}
                 autoFocus
               />
-              <div className={"absolute top-1/2 right-1 flex -translate-y-1/2 items-center gap-1"}>
-                <Button
-                  aria-label="Cancel"
-                  size="sm"
-                  variant="ghost"
-                  onClick={cancelEdit}
-                  disabled={updating}
-                  className={"h-7 w-7 p-0"}
-                >
-                  <X className={"h-3 w-3"} />
+              <div className={"mt-2 flex gap-2"}>
+                <Button size={"sm"} onClick={handleUpdateComment} disabled={updating || !editContent.trim()}>
+                  Save Changes
                 </Button>
-                <Button
-                  aria-label="Save Changes"
-                  size="sm"
-                  onClick={handleUpdateComment}
-                  disabled={updating || !editContent.trim() || editContent === localContent}
-                  className={"h-7 w-7 p-0"}
-                >
-                  <Check className={"h-3 w-3"} />
+                <Button size={"sm"} variant={"ghost"} onClick={cancelEdit} disabled={updating}>
+                  Cancel
                 </Button>
               </div>
             </div>
           ) : (
-            <div className="mb-2 text-sm break-words">
-              {level > 0 && comment.replyingTo && (
+            <p className={"mt-0.5 text-sm leading-relaxed break-words whitespace-pre-line"}>
+              {level > 1 && comment.replyingTo && (
                 <span className={"font-medium text-primary"}>@{comment.replyingTo.firstName} </span>
               )}
               {localContent}
+            </p>
+          )}
+
+          {currentUser && !isEditing && (
+            <div className={"mt-0.5 -ml-2 flex gap-1 text-muted-foreground [&_button]:px-2 [&_button]:text-xs"}>
+              <Button variant={"ghost"} size={"sm"} aria-expanded={showReplyBox} onClick={toggleReplyBox}>
+                {showReplyBox ? "Cancel Reply" : "Reply"}
+              </Button>
+              {isCurrentUserComment && (
+                <>
+                  <Button variant={"ghost"} size={"sm"} onClick={startEdit}>
+                    Edit
+                  </Button>
+                  <Button variant={"ghost"} size={"sm"} onClick={() => onDeleteComment?.(comment.id)}>
+                    Delete
+                  </Button>
+                </>
+              )}
             </div>
           )}
 
-          <div className="flex items-center gap-2">
-            {currentUser && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={toggleReplyBox}
-                className={"px-2 text-xs text-muted-foreground hover:text-foreground"}
-                disabled={isEditing}
-              >
-                <MessageCircle className={"mr-1 h-3 w-3"} />
-                {showReplyBox ? "Cancel" : "Reply"}
-              </Button>
-            )}
-
-            {isCurrentUserComment && (
-              <>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={startEdit}
-                  className={"px-2 text-xs text-muted-foreground hover:text-blue-500"}
-                  disabled={isEditing}
-                >
-                  <PencilIcon className={"mr-1 h-3 w-3"} />
-                  Edit
-                </Button>
-
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onDeleteComment?.(comment.id)}
-                  className={"px-2 text-xs text-muted-foreground hover:text-destructive"}
-                  disabled={isEditing}
-                >
-                  <Trash2Icon className={"mr-1 h-3 w-3"} />
-                  Delete
-                </Button>
-              </>
-            )}
-          </div>
-
           {showReplyBox && !isEditing && (
-            <div className={"mt-2 flex items-center gap-2"}>
-              <div className={"relative flex-1"}>
-                <Textarea
-                  aria-label={`Reply to ${comment.user.firstName}`}
-                  value={reply}
-                  onChange={(e) => setReply(e.target.value)}
-                  onKeyDown={handleReplyKeyDown}
-                  placeholder={`Reply to ${comment.user.firstName}`}
-                  className={"min-h-[40px] resize-none py-2 pr-10 text-sm"}
-                  rows={1}
-                />
-                <Button
-                  aria-label="Post Reply"
-                  size="sm"
-                  className={"absolute top-1/2 right-1 h-7 w-7 -translate-y-1/2 p-0"}
-                  onClick={handleReply}
-                  disabled={posting || !reply.trim()}
-                  variant="ghost"
-                >
-                  <Send className={"h-3 w-3"} />
-                </Button>
-              </div>
+            <div className={"mt-1"}>
+              <Textarea
+                aria-label={`Reply to ${comment.user.firstName}`}
+                value={reply}
+                onChange={(e) => setReply(e.target.value)}
+                onKeyDown={handleReplyKeyDown}
+                placeholder={`Reply to ${comment.user.firstName}…`}
+                autoFocus
+              />
+              <Button className={"mt-2"} size={"sm"} onClick={handleReply} disabled={posting || !reply.trim()}>
+                {posting ? "Posting…" : "Post Reply"}
+              </Button>
             </div>
           )}
         </div>
       </div>
       {comment.replies && comment.replies.length > 0 && (
-        <div className="space-y-3">
+        <div className={"mt-4 space-y-4"}>
           {comment.replies.map((replyComment) => (
             <CommentThread
               key={replyComment.id}
@@ -298,7 +245,7 @@ export default function CommentItems({
   currentUser,
 }: CommentsProps) {
   return (
-    <div className="space-y-4">
+    <div className={"space-y-6"}>
       {comments
         .filter((comment) => !comment.commentId)
         .map((comment) => (

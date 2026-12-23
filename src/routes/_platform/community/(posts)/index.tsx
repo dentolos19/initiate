@@ -1,28 +1,40 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CheckIcon, LightbulbIcon, PlusIcon, X } from "lucide-react";
+import { XIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import LoadingSpinner from "#/components/loading-spinner";
-import { Avatar, AvatarFallback } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
-import { Card, CardHeader } from "#/components/ui/card";
-import { Separator } from "#/components/ui/separator";
-import ImageWrapper from "#/components/ui/wrappers/image";
+import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import useBackend from "#/lib/backend/client";
 import { CommunityPost } from "#/lib/backend/connectors/community";
 import { useStateUrl } from "#/lib/hooks";
 import Link from "#/lib/navigation";
-import { useSession } from "#/lib/providers/session";
+import { useRequireUser, useSession } from "#/lib/providers/session";
 import ProfileCard from "#/routes/_platform/community/(posts)/-components/profile-card";
 import TopicsCard from "#/routes/_platform/community/(posts)/-components/topics-card";
-import PostCard from "#/routes/_platform/community/-components/post-card";
+import PostList from "#/routes/_platform/community/-components/post-list";
 
 export const Route = createFileRoute("/_platform/community/(posts)/")({ component: Page });
 
+const feeds: Record<string, { description: string; empty: string; title: string }> = {
+  following: {
+    description: "Posts from the people and topics you follow.",
+    empty: "Follow people or topics to see their posts here",
+    title: "Following",
+  },
+  latest: {
+    description: "Questions, lessons, and problems from people who run businesses.",
+    empty: "No posts yet",
+    title: "Community",
+  },
+  trending: { description: "The posts people like most.", empty: "No posts yet", title: "Trending" },
+};
+
 function Page() {
   const backend = useBackend();
+  const requireUser = useRequireUser();
   const { user } = useSession();
+  const signedIn = !!user;
 
   const [loading, setLoading] = useState<boolean>(true);
   const [posts, setPosts] = useState<CommunityPost[]>([]);
@@ -31,182 +43,112 @@ function Page() {
 
   const [sort] = useStateUrl("sort", "latest");
   const [topic] = useStateUrl("topic", "");
+  const feed = feeds[sort] ?? feeds.latest;
 
-  // Function to check if user is following the current topic
-  const checkFollowingStatus = useCallback(
-    async (topicName: string) => {
-      if (!topicName) {
-        setIsFollowingTopic(false);
-        return;
-      }
+  const loadFollowing = useCallback(async () => {
+    if (!topic || !signedIn) return setIsFollowingTopic(false);
+    try {
+      setIsFollowingTopic(await backend.community.isFollowingTopic(topic));
+    } catch (error) {
+      console.error("Failed to check following status:", error);
+    }
+  }, [backend.community, signedIn, topic]);
 
-      try {
-        const following = await backend.community.isFollowingTopic(topicName);
-        setIsFollowingTopic(following);
-      } catch (error) {
-        console.error("Failed to check following status:", error);
-      }
-    },
-    [backend.community],
-  );
-
-  // Function to handle follow/unfollow
-  const handleFollowToggle = async () => {
-    if (!topic) return;
+  async function handleFollowToggle() {
+    if (!topic || !requireUser()) return;
 
     setFollowLoading(true);
     try {
-      if (isFollowingTopic) {
-        await backend.community.unfollowTopic(topic);
-        setIsFollowingTopic(false);
-        toast.success(`Unfollowed ${topic}`);
-      } else {
-        await backend.community.followTopic(topic);
-        setIsFollowingTopic(true);
-        toast.success(`Following ${topic}`);
-      }
+      await (isFollowingTopic ? backend.community.unfollowTopic(topic) : backend.community.followTopic(topic));
+      setIsFollowingTopic(!isFollowingTopic);
     } catch (error) {
       console.error("Failed to toggle follow:", error);
-      toast.error("Failed to update follow status");
+      toast.error("Could not update the topics you follow.");
     } finally {
       setFollowLoading(false);
     }
-  };
+  }
 
   useEffect(() => {
-    let promise: Promise<CommunityPost[]>;
+    void loadFollowing();
+  }, [loadFollowing]);
 
-    if (topic) {
-      // Filter by topic takes precedence over sort
-      promise = backend.community.getPostsByTopic(topic);
-      // Check if user is following this topic
-      checkFollowingStatus(topic);
-    } else {
-      if (sort === "trending") {
-        promise = backend.community.popularPosts();
-      } else if (sort === "following") {
-        promise = backend.community.followedPosts();
-      } else {
-        promise = backend.community.latestPosts();
-      }
-      // Reset following status when no topic is selected
-      setIsFollowingTopic(false);
-    }
+  useEffect(() => {
+    let active = true;
+    const request = topic
+      ? backend.community.getPostsByTopic(topic)
+      : sort === "trending"
+        ? backend.community.popularPosts()
+        : sort === "following"
+          ? backend.community.followedPosts()
+          : backend.community.latestPosts();
 
     setLoading(true);
     setPosts([]);
-
-    promise
+    request
       .then((posts) => {
-        setPosts(posts);
+        if (active) setPosts(posts);
       })
       .catch((error: Error) => {
         console.error(error);
-        toast.error(error.message);
+        if (active) toast.error(error.message);
       })
       .finally(() => {
-        setLoading(false);
+        if (active) setLoading(false);
       });
-  }, [sort, topic, backend.community, checkFollowingStatus]);
+    return () => {
+      active = false;
+    };
+  }, [sort, topic, backend.community]);
 
   return (
-    <div className={"flex w-full gap-4 p-4"}>
-      <h1 className="sr-only">Community</h1>
-      <div className={"min-w-0 flex-1 space-y-4"}>
-        <Card className={"border-border/50"}>
-          <CardHeader>
-            <div className={"flex items-center gap-3"}>
-              <Avatar className={"size-10"}>
-                <ImageWrapper src={user?.imageUrl} avatar />
-                <AvatarFallback>{user?.firstName[0] ?? "?"}</AvatarFallback>
-              </Avatar>
+    <PageShell className={"grid flex-1 xl:grid-cols-[minmax(0,1fr)_20rem]"}>
+      <div className={"min-w-0"}>
+        <PageHeader>
+          <PageHeading>
+            <PageTitle>{topic || feed.title}</PageTitle>
+            <PageDescription>{topic ? "Posts with this topic." : feed.description}</PageDescription>
+          </PageHeading>
+          {topic ? (
+            <div className={"flex shrink-0 gap-2"}>
               <Button
-                className={
-                  "h-12 w-full flex-1 justify-start text-muted-foreground transition-colors hover:text-foreground"
-                }
-                variant={"outline"}
-                asChild
+                aria-pressed={isFollowingTopic}
+                variant={isFollowingTopic ? "secondary" : "default"}
+                disabled={followLoading}
+                onClick={handleFollowToggle}
               >
-                <Link href={"/community/manage/new"}>
-                  {user ? `What's on your mind, ${user.firstName}?` : "What's on your mind?"}
+                {isFollowingTopic ? "Following" : "Follow Topic"}
+              </Button>
+              <Button variant={"outline"} asChild>
+                <Link href={"/community"}>
+                  <XIcon />
+                  <span>Show All</span>
                 </Link>
               </Button>
             </div>
-            <Separator className={"my-2"} />
-            <div className={"flex items-center justify-between"}>
-              <Button variant={"ghost"} size={"sm"} asChild>
-                <Link href={"/community/manage/new?type=problem"}>
-                  <LightbulbIcon />
-                  <span>Raise Problem</span>
-                </Link>
+          ) : (
+            <div className={"flex shrink-0 gap-2 max-sm:*:flex-1"}>
+              <Button variant={"outline"} asChild>
+                <Link href={"/community/manage/new?type=problem"}>Post a Problem</Link>
               </Button>
-              <div className={"text-xs text-muted-foreground"}>Share your thoughts with the community</div>
+              <Button asChild>
+                <Link href={"/community/manage/new"}>New Post</Link>
+              </Button>
             </div>
-          </CardHeader>
-        </Card>
-
-        {/* Topic Filter Indicator */}
-        {topic && (
-          <Card className={"p-4"}>
-            <div className={"flex items-center justify-between"}>
-              <div className={"flex items-center gap-2"}>
-                <span className={"text-sm font-medium"}>Filtered by topic:</span>
-                <span className={"rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-primary"}>{topic}</span>
-              </div>
-              <div className={"flex items-center gap-2"}>
-                <Button
-                  variant={isFollowingTopic ? "default" : "outline"}
-                  size={"sm"}
-                  className={"h-8 px-3 text-xs"}
-                  onClick={handleFollowToggle}
-                  disabled={followLoading}
-                >
-                  {followLoading ? (
-                    <LoadingSpinner className={"size-3"} />
-                  ) : isFollowingTopic ? (
-                    <>
-                      <CheckIcon className={"mr-1 size-3"} />
-                      Following
-                    </>
-                  ) : (
-                    <>
-                      <PlusIcon className={"mr-1 size-3"} />
-                      Follow
-                    </>
-                  )}
-                </Button>
-                <Button variant={"ghost"} size={"sm"} className={"h-8 w-8 p-0"} asChild>
-                  <Link href={"/community"}>
-                    <X className={"size-4"} />
-                  </Link>
-                </Button>
-              </div>
-            </div>
-          </Card>
-        )}
-
-        {/* Loading */}
-        {loading && (
-          <div className={"my-10"}>
-            <LoadingSpinner />
-          </div>
-        )}
-
-        {/* Empty */}
-        {!loading && posts.length === 0 && (
-          <div className={"my-10 text-center text-muted-foreground"}>
-            {topic ? `No posts found for topic "${topic}".` : "No posts found."}
-          </div>
-        )}
-
-        {/* Posts */}
-        {!loading && posts.length > 0 && posts.map((post) => <PostCard key={post.id} post={post} />)}
+          )}
+        </PageHeader>
+        <PostList
+          loading={loading}
+          posts={posts}
+          empty={{ title: topic ? `No posts about ${topic} yet` : feed.empty }}
+        />
       </div>
-
-      <div className={"w-80 space-y-4 max-xl:hidden"}>
-        <ProfileCard />
-        <TopicsCard />
-      </div>
-    </div>
+      <aside className={"border-l max-xl:hidden"}>
+        <div className={"sticky top-0"}>
+          <ProfileCard />
+          <TopicsCard />
+        </div>
+      </aside>
+    </PageShell>
   );
 }

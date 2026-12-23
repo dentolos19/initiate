@@ -1,59 +1,38 @@
-import { CoinsIcon, FlipHorizontalIcon, HeartIcon, StoreIcon } from "lucide-react";
 import { ComponentProps } from "react";
 
 import ImageWrapper from "#/components/ui/wrappers/image";
 import VerifiedBadge from "#/components/verified-badge";
 import { Service } from "#/lib/backend/schema";
 import Link from "#/lib/navigation";
-import { cn, formatPrice } from "#/lib/utils";
+import { cn, formatCount, formatPrice } from "#/lib/utils";
 
 export default function ServiceStack(props: ComponentProps<"a"> & { data: Service }) {
   const service = props.data;
   return (
     <Link
       {...props}
-      className={cn("group flex overflow-hidden rounded-lg border bg-card", props.className)}
+      className={cn("flex items-start gap-4 px-4 py-4 transition-colors hover:bg-muted/50 sm:px-6", props.className)}
       href={`/services/${service.id}`}
     >
-      <div className={"relative aspect-square overflow-hidden"}>
-        {/* Image */}
-        <ImageWrapper
-          className={"size-full object-cover transition group-hover:scale-105"}
-          src={service.imageUrl}
-          alt={service.name}
-        />
-      </div>
-      <div className={"flex flex-1 flex-col p-4"}>
-        <div className={"flex flex-1"}>
-          {/* Name */}
-          <div className={"flex-1"}>
-            <h3 className={"text-2xl font-bold"}>{service.name}</h3>
-            <p className={"text-sm text-muted-foreground"}>{service.tagline || "No tagline available."}</p>
-          </div>
-
-          {/* Verified Badge */}
-          {service.verified && <VerifiedBadge />}
-        </div>
-
-        {/* Statistics */}
-        <div className={"flex items-center gap-2 text-xs"}>
-          <div className={"flex items-center gap-1"}>
-            <CoinsIcon className={"size-3"} />
-            <span>{service.plan?.priceData ? formatPrice(service.plan.priceData) : "Contact for pricing"}</span>
-          </div>
-          <div className={"flex items-center gap-1"}>
-            <StoreIcon className={"size-3"} />
-            <span>{service.orders} Orders</span>
-          </div>
-          <div className={"flex items-center gap-1"}>
-            <HeartIcon className={"size-3"} />
-            <span>{service?.likes} Likes</span>
-          </div>
-          {service.similarity && (
-            <div className={"flex items-center gap-1"}>
-              <FlipHorizontalIcon className={"size-3"} />
-              <span>Matching {(service.similarity * 100).toFixed(0)}%</span>
-            </div>
+      <ImageWrapper
+        className={"size-16 shrink-0 rounded-lg border sm:size-20"}
+        src={service.imageUrl}
+        alt={service.name}
+      />
+      <div className={"min-w-0 flex-1"}>
+        <h3 className={"leading-snug font-semibold"}>
+          {service.name}
+          {service.verified && <VerifiedBadge className={"ml-1.5 align-text-bottom"} />}
+        </h3>
+        {service.tagline && <p className={"mt-0.5 text-sm text-muted-foreground"}>{service.tagline}</p>}
+        <div className={"mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm"}>
+          <span className={"font-medium"}>
+            {service.plan?.priceData ? formatPrice(service.plan.priceData) : "Contact for pricing"}
+          </span>
+          <span className={"text-muted-foreground"}>{formatCount(service.orders, "order")}</span>
+          <span className={"text-muted-foreground"}>{formatCount(service.likes, "like")}</span>
+          {service.similarity > 0 && (
+            <span className={"text-muted-foreground"}>{(service.similarity * 100).toFixed(0)}% match</span>
           )}
         </div>
       </div>

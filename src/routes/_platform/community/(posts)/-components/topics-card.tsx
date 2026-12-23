@@ -1,193 +1,96 @@
-import { CheckIcon, HashIcon, PlusIcon } from "lucide-react";
-import { ComponentProps, useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "#/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/components/ui/card";
+import { Skeleton } from "#/components/ui/skeleton";
 import useBackend from "#/lib/backend/client";
-import { useRouter } from "#/lib/navigation";
-import { useSession } from "#/lib/providers/session";
-import { cn } from "#/lib/utils";
+import Link from "#/lib/navigation";
+import { useRequireUser, useSession } from "#/lib/providers/session";
 
-interface TopicItem {
-  name: string;
-  isFollowing: boolean;
-  postCount?: number;
-}
-
-export default function TopicsCard(props: ComponentProps<typeof Card>) {
+export default function TopicsCard() {
   const backend = useBackend();
-  const router = useRouter();
-  const { user } = useSession();
+  const requireUser = useRequireUser();
+  const { loading: sessionLoading, user } = useSession();
+  const userId = user?.id;
 
-  const [loading, setLoading] = useState<boolean>(true);
-  const [topics, setTopics] = useState<TopicItem[]>([]);
-  const [followedTopics, setFollowedTopics] = useState<Set<string>>(new Set());
+  const [topics, setTopics] = useState<string[]>();
+  const [followed, setFollowed] = useState<Set<string>>(new Set());
 
-  const loadTopics = useCallback(() => {
-    setLoading(true);
-
-    Promise.all([backend.community.getTopTopics(), user ? backend.community.getFollowedTopics() : Promise.resolve([])])
-      .then(([topTopics, followed]) => {
-        const followedSet = new Set(followed);
-        setFollowedTopics(followedSet);
-
-        const topicItems: TopicItem[] = topTopics.map((topic) => ({
-          name: topic,
-          isFollowing: followedSet.has(topic),
-        }));
-
-        setTopics(topicItems);
-      })
-      .catch((error: Error) => {
-        console.error(error);
-        toast.error("Failed to load topics");
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, [backend.community, user]);
   useEffect(() => {
-    loadTopics();
-  }, [loadTopics]);
-
-  function handleFollowToggle(topicName: string) {
-    if (!user) {
-      router.push(`/auth?redirect=${encodeURIComponent(`/community?topic=${topicName}`)}`);
-      return;
-    }
-
-    const isCurrentlyFollowing = followedTopics.has(topicName);
-
-    const promise = isCurrentlyFollowing
-      ? backend.community.unfollowTopic(topicName)
-      : backend.community.followTopic(topicName);
-
-    promise
-      .then(() => {
-        setTopics((prev) =>
-          prev.map((topic) => (topic.name === topicName ? { ...topic, isFollowing: !isCurrentlyFollowing } : topic)),
-        );
-
-        setFollowedTopics((prev) => {
-          const newSet = new Set(prev);
-          if (isCurrentlyFollowing) {
-            newSet.delete(topicName);
-          } else {
-            newSet.add(topicName);
-          }
-          return newSet;
-        });
-
-        toast.success(isCurrentlyFollowing ? `Unfollowed ${topicName}` : `Following ${topicName}`);
+    if (sessionLoading) return;
+    let active = true;
+    Promise.all([
+      backend.community.getTopTopics(),
+      userId ? backend.community.getFollowedTopics() : Promise.resolve<string[]>([]),
+    ])
+      .then(([topics, followed]) => {
+        if (!active) return;
+        setTopics(topics);
+        setFollowed(new Set(followed));
       })
       .catch((error: Error) => {
         console.error(error);
-        toast.error("Failed to update follow status");
+        if (active) setTopics([]);
       });
+    return () => {
+      active = false;
+    };
+  }, [backend.community, sessionLoading, userId]);
+
+  async function toggleFollow(topic: string) {
+    if (!requireUser()) return;
+
+    const following = followed.has(topic);
+    try {
+      await (following ? backend.community.unfollowTopic(topic) : backend.community.followTopic(topic));
+      setFollowed((current) => {
+        const next = new Set(current);
+        if (following) next.delete(topic);
+        else next.add(topic);
+        return next;
+      });
+    } catch (error) {
+      console.error(error);
+      toast.error("Could not update the topics you follow.");
+    }
   }
 
-  function handleTopicClick(topicName: string) {
-    router.push(`/community?topic=${encodeURIComponent(topicName)}`);
-  }
-
-  if (loading) {
-    return (
-      <Card {...props}>
-        <CardHeader>
-          <CardTitle className={"flex items-center gap-2"}>
-            <HashIcon className={"h-5 w-5"} />
-            Topics
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className={"space-y-4"}>
-            {[...Array(5)].map((_, i) => (
-              <div key={i} className={"flex items-center justify-between gap-3 py-2"}>
-                <div className={"flex items-center gap-2"}>
-                  <div className={"h-6 w-6 animate-pulse rounded-full bg-muted"}></div>
-                  <div className={"h-4 w-20 animate-pulse rounded bg-muted"}></div>
-                </div>
-                <div className={"h-6 w-14 animate-pulse rounded bg-muted"}></div>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
+  if (topics?.length === 0) return null;
 
   return (
-    <Card {...props}>
-      <CardHeader>
-        <CardTitle className={"flex items-center gap-2"}>
-          <HashIcon className={"size-5"} />
-          <span>Topics</span>
-        </CardTitle>
-        <CardDescription>Discover and join topics</CardDescription>
-      </CardHeader>
-      <CardContent className={"space-y-3"}>
-        {topics.length === 0 ? (
-          <div className={"py-4 text-center text-sm text-muted-foreground"}>No topics found</div>
-        ) : (
-          topics.map((topic) => (
-            <div key={topic.name} className={"flex items-center justify-between gap-3 py-2"}>
-              <Button
-                variant={"ghost"}
-                size={"sm"}
-                className={"h-auto justify-start p-0 text-left hover:bg-transparent"}
-                onClick={() => handleTopicClick(topic.name)}
+    <section className={"p-5"} aria-labelledby={"topics-title"}>
+      <h2 id={"topics-title"} className={"font-semibold"}>
+        Topics
+      </h2>
+      <p className={"mt-0.5 text-sm text-muted-foreground"}>Posts from topics you follow appear under Following.</p>
+      {topics ? (
+        <ul className={"mt-3 -mb-2 divide-y"}>
+          {topics.map((topic) => (
+            <li key={topic} className={"flex items-center justify-between gap-3 py-2"}>
+              <Link
+                className={"min-w-0 truncate py-1 text-sm font-medium hover:underline"}
+                href={`/community?topic=${encodeURIComponent(topic)}`}
               >
-                <div className={"flex items-center gap-2"}>
-                  <div
-                    className={
-                      "flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-xs font-medium text-primary"
-                    }
-                  >
-                    #
-                  </div>
-                  <span className={"truncate text-sm font-medium"}>{topic.name}</span>
-                </div>
-              </Button>
-
+                {topic}
+              </Link>
               <Button
-                variant={topic.isFollowing ? "default" : "outline"}
+                aria-label={`${followed.has(topic) ? "Unfollow" : "Follow"} ${topic}`}
                 size={"sm"}
-                className={cn(
-                  "h-6 shrink-0 px-2 text-xs",
-                  topic.isFollowing && "bg-primary text-primary-foreground hover:bg-primary/90",
-                )}
-                onClick={() => handleFollowToggle(topic.name)}
+                variant={followed.has(topic) ? "secondary" : "outline"}
+                onClick={() => toggleFollow(topic)}
               >
-                {topic.isFollowing ? (
-                  <>
-                    <CheckIcon className={"mr-1 h-3 w-3"} />
-                    Following
-                  </>
-                ) : (
-                  <>
-                    <PlusIcon className={"mr-1 h-3 w-3"} />
-                    Follow
-                  </>
-                )}
+                {followed.has(topic) ? "Following" : "Follow"}
               </Button>
-            </div>
-          ))
-        )}
-
-        {topics.length > 0 && (
-          <div className={"border-t pt-2"}>
-            <Button
-              variant={"ghost"}
-              size={"sm"}
-              className={"w-full justify-center text-xs"}
-              onClick={() => toast.info("View all topics feature coming soon!")}
-            >
-              View All Topics
-            </Button>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className={"mt-3 space-y-3"}>
+          {Array.from({ length: 4 }, (_, index) => (
+            <Skeleton key={index} className={"h-8 w-full"} />
+          ))}
+        </div>
+      )}
+    </section>
   );
 }

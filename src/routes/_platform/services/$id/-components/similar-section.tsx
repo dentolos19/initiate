@@ -1,15 +1,10 @@
-import { PencilRulerIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 
-import LoadingSpinner from "#/components/loading-spinner";
-import { Card } from "#/components/ui/card";
-import { Carousel, CarouselContent, CarouselItem } from "#/components/ui/carousel";
-import { Separator } from "#/components/ui/separator";
 import useBackend from "#/lib/backend/client";
 import { Service } from "#/lib/backend/schema";
 import { useParams } from "#/lib/navigation";
-import ServiceCard from "#/routes/_platform/-components/service-card";
+import Section from "#/routes/_platform/-components/section";
+import ServiceGrid, { ServiceGridSkeleton } from "#/routes/_platform/-components/service-grid";
 
 export default function SimilarSection() {
   const backend = useBackend();
@@ -17,66 +12,30 @@ export default function SimilarSection() {
 
   const id = params.id as string;
 
-  const [loading, setLoading] = useState<boolean>(true);
-  const [services, setServices] = useState<Service[]>([]);
+  const [services, setServices] = useState<Service[]>();
 
   useEffect(() => {
+    let active = true;
+    setServices(undefined);
     backend.service
       .similarServices(id)
       .then((services) => {
-        setServices(services.filter((service) => service.id !== id));
+        if (active) setServices(services.filter((service) => service.id !== id).slice(0, 4));
       })
       .catch((error: Error) => {
         console.error(error);
-        toast.error(error.message);
-      })
-      .finally(() => {
-        setLoading(false);
+        if (active) setServices([]);
       });
+    return () => {
+      active = false;
+    };
   }, [backend.service, id]);
 
+  if (services?.length === 0) return null;
+
   return (
-    <Card className={"gap-0 py-6"}>
-      {/* Header */}
-      <div className={"px-6"}>
-        <div className={"flex items-center justify-between"}>
-          <div>
-            <h2 className={"mb-1 flex items-center gap-2"}>
-              <PencilRulerIcon className={"size-6"} />
-              <span className={"text-2xl font-bold"}>Similar Services</span>
-            </h2>
-            <p className={"text-sm text-muted-foreground"}>Find other similar services to this service right now.</p>
-          </div>
-        </div>
-        <Separator className={"my-4"} />
-      </div>
-
-      {loading && (
-        <div className={"my-10 text-center text-muted-foreground"}>
-          <LoadingSpinner />
-        </div>
-      )}
-
-      {/* No Items */}
-      {!loading && services.length === 0 && (
-        <div className={"my-10 text-center text-muted-foreground"}>No services available.</div>
-      )}
-
-      {/* Services */}
-      {!loading && services.length > 0 && (
-        <Carousel className={"px-6"} opts={{ align: "start" }}>
-          {/* TODO: Fix overflow issue */}
-          <CarouselContent>
-            {services.slice(0, 5).map((service) => (
-              <CarouselItem key={service.id} className={"sm:basis-1/2 md:basis-1/3 lg:basis-1/4 xl:basis-1/5"}>
-                <ServiceCard data={service} />
-              </CarouselItem>
-            ))}
-          </CarouselContent>
-          {/* <CarouselPrevious className={"max-sm:hidden"} />
-          <CarouselNext className={"max-sm:hidden"} /> */}
-        </Carousel>
-      )}
-    </Card>
+    <Section title={"Similar Services"}>
+      {services ? <ServiceGrid services={services} /> : <ServiceGridSkeleton />}
+    </Section>
   );
 }

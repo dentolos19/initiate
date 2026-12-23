@@ -11,8 +11,8 @@ export default function Services() {
 
   const [hideText, setHideText] = useState<boolean>(true);
 
-  const sectionPpacity = useTransform(scrollYProgress, [0, 0.1, 0.9, 1], ["0%", "100%", "100%", "0%"]);
-  const sliderWidth = useTransform(scrollYProgress, [0.15, 0.3], ["0px", "500px"]);
+  const sectionOpacity = useTransform(scrollYProgress, [0, 0.1, 0.9, 1], ["0%", "100%", "100%", "0%"]);
+  const sliderWidth = useTransform(scrollYProgress, [0.15, 0.3], ["0px", "320px"]);
   const textOpacity = useTransform(scrollYProgress, [0.3, 0.4], ["0%", "100%"]);
 
   useMotionValueEvent(scrollYProgress, "change", (latest) => {
@@ -20,9 +20,9 @@ export default function Services() {
   });
 
   return (
-    <motion.section ref={target} className={"h-[500%]"} style={{ opacity: sectionPpacity }}>
+    <motion.section ref={target} className={"h-[500%]"} style={{ opacity: sectionOpacity }}>
       <div className={cn("sticky top-1/2 -translate-y-1/2", "flex justify-center gap-8")}>
-        <div className={"flex rounded-lg border bg-muted/50"}>
+        <div className={"flex rounded-lg border bg-muted/50 max-sm:flex-col max-sm:items-center"}>
           <Card className={"w-60 gap-0 overflow-hidden p-0"}>
             <ImageWrapper src={"https://nyptech.club/assets/startups/virage.png"} alt={"Virage"} />
             <CardContent className={"py-4"}>
@@ -37,11 +37,10 @@ export default function Services() {
               className={cn("flex-col justify-center gap-4 p-4", hideText && "hidden")}
               style={{ opacity: textOpacity }}
             >
-              <h2 className={"text-lg font-bold"}>Here's why our AI thinks this matches you!</h2>
+              <h2 className={"font-semibold"}>Why this matches your problem</h2>
               <p className={"text-sm text-muted-foreground"}>
-                Lorem ipsum dolor sit amet, consectetur adipisicing elit. Deleniti, id mollitia. Unde ex ipsa
-                reprehenderit inventore doloremque mollitia ut nulla officia molestias quis fuga, autem nihil, sequi
-                laborum veritatis sapiente.
+                Your team takes calls from customers. Virage lets them practice spotting a scam call before a real one
+                comes in.
               </p>
             </motion.div>
           </motion.div>

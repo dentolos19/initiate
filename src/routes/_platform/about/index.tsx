@@ -1,178 +1,139 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { EqualIcon, StoreIcon, TrendingUpIcon } from "lucide-react";
+import { ArrowUpRightIcon } from "lucide-react";
 
-import { Avatar, AvatarFallback } from "#/components/ui/avatar";
-import ImageWrapper from "#/components/ui/wrappers/image";
+import { Button } from "#/components/ui/button";
+import { PageShell } from "#/components/ui/page";
 import Link from "#/lib/navigation";
-import { useTheme } from "#/lib/providers/theme";
 
 const team = [
   {
     name: "Keshuram Ramani",
-    initials: "KR",
     imageUrl: "/assets/people/keshu.jpg",
     profileUrl: "https://linkedin.com/in/keshuramramani",
   },
   {
     name: "Iqbal Amran",
-    initials: "IA",
     imageUrl: "/assets/people/iqbal.jpg",
     profileUrl: "https://linkedin.com/in/iqbal-amran-b0842131b",
   },
   {
     name: "Dennise Catolos",
-    initials: "DC",
     imageUrl: "/assets/people/dennise.jpg",
     profileUrl: "https://dennise.me/go/linkedin",
   },
   {
     name: "Zuhair Hussain",
-    initials: "ZH",
     imageUrl: "/assets/people/zuhair.jpg",
     profileUrl: "https://linkedin.com/in/mohammed-zuhair-hussain-689606350",
   },
   {
     name: "Aryan Desai",
-    initials: "AD",
     imageUrl: "/assets/people/aryan.jpg",
     profileUrl: "https://linkedin.com/in/aryan-d-781b08317",
   },
   {
     name: "Ivan Dochev",
-    initials: "ID",
     imageUrl: "/assets/people/ivan.jpg",
     profileUrl: "https://linkedin.com/in/ivan-dochev-961957319",
+  },
+];
+
+const sides = [
+  {
+    title: "For Businesses",
+    points: [
+      "Search services by what you need, not by product name.",
+      "Compare up to five services side by side.",
+      "Post a problem and receive proposals from providers.",
+      "Message a provider, place an order, and follow its milestones.",
+    ],
+  },
+  {
+    title: "For Solution Providers",
+    points: [
+      "List services with plans and prices.",
+      "Answer open problems with a proposal.",
+      "Manage orders, invoices, and team members in one place.",
+      "See how your services perform.",
+    ],
   },
 ];
 
 export const Route = createFileRoute("/_platform/about/")({ component: Page });
 
 function Page() {
-  const { resolvedTheme } = useTheme();
-
   return (
-    <div className={"w-full space-y-16 overflow-x-hidden px-4 py-8 sm:space-y-24 sm:px-6 sm:py-12 lg:px-8"}>
-      {/* Welcome to Initiate */}
-      <section>
-        <header className={"mb-10 text-center sm:mb-14"}>
-          <h1 className={"text-balance"}>
-            <ImageWrapper
-              className={"mx-auto h-14 w-auto sm:h-24 md:h-32"}
-              src={resolvedTheme === "dark" ? "/assets/title-light.png" : "/assets/title-dark.png"}
-              alt={"Initiate"}
-              height={293}
-              priority
-              width={873}
-            />
-          </h1>
-          <p className={"mx-auto mt-3 max-w-2xl text-base text-pretty text-muted-foreground sm:mt-4 sm:text-lg"}>
-            The Digital Marketplace for AI Solutions
-          </p>
-        </header>
-
-        <div className={"grid gap-8 lg:grid-cols-2 lg:gap-12"}>
-          {/* Our Mission */}
-          <article className={"min-w-0"}>
-            <h2 className={"mb-3 text-xl font-semibold text-balance sm:text-2xl"}>Our Mission</h2>
-            <p className={"text-base leading-7 text-pretty text-muted-foreground sm:text-lg"}>
-              Our mission at Initiate is to be a digital marketplace for AI solutions. We connect businesses, startups,
-              and investors with AI-driven matchmaking, fostering growth and successful partnerships through our
-              platform.
-            </p>
-          </article>
-
-          {/* Our Vision */}
-          <article className={"min-w-0"}>
-            <h2 className={"mb-3 text-xl font-semibold text-balance sm:text-2xl"}>Our Vision</h2>
-            <p className={"text-base leading-7 text-pretty text-muted-foreground sm:text-lg"}>
-              Our vision is to be the leading digital marketplace for AI solutions, empowering businesses and startups
-              to thrive through innovative AI-driven matchmaking and collaboration.
-            </p>
-          </article>
+    <PageShell>
+      <section className={"border-b px-4 py-12 sm:px-6 sm:py-20"}>
+        <h1 className={"max-w-3xl text-3xl font-semibold tracking-tight text-balance sm:text-5xl"}>
+          A shorter path from a business problem to a working solution.
+        </h1>
+        <p className={"mt-5 max-w-2xl leading-7 text-pretty text-muted-foreground sm:text-lg sm:leading-8"}>
+          Initiate is a marketplace where small and medium-sized businesses find, compare, and buy AI and digital
+          services from the companies that build them.
+        </p>
+        <div className={"mt-7 flex flex-wrap gap-2"}>
+          <Button asChild>
+            <Link href={"/market"}>Browse Services</Link>
+          </Button>
+          <Button asChild variant={"outline"}>
+            <Link href={"/community/problems"}>See Open Problems</Link>
+          </Button>
         </div>
+      </section>
 
-        {/* Features */}
-        <div className={"mt-10 sm:mt-12"}>
-          <h2 className={"sr-only"}>What We Do</h2>
-          <div className={"grid gap-4 md:grid-cols-3"}>
-            <article
-              className={
-                "flex min-w-0 flex-col items-start rounded-xl border p-5 text-left sm:items-center sm:p-6 sm:text-center"
-              }
-            >
-              <EqualIcon aria-hidden={true} className={"mb-3 size-8 shrink-0"} />
-              <h3 className={"mb-2 text-lg font-semibold text-balance"}>AI Matchmaking</h3>
-              <p className={"text-sm text-muted-foreground"}>
-                Our AI matches startups, investors, and businesses, tailoring connections to your needs.
-              </p>
-            </article>
-            <article
-              className={
-                "flex min-w-0 flex-col items-start rounded-xl border p-5 text-left sm:items-center sm:p-6 sm:text-center"
-              }
-            >
-              <StoreIcon aria-hidden={true} className={"mb-3 size-8 shrink-0"} />
-              <h3 className={"mb-2 text-lg font-semibold text-balance"}>Unified AI Marketplace</h3>
-              <p className={"text-sm text-muted-foreground"}>
-                Explore a central hub for AI solutions, connecting businesses and investors with AI-driven insights.
-              </p>
-            </article>
-            <article
-              className={
-                "flex min-w-0 flex-col items-start rounded-xl border p-5 text-left sm:items-center sm:p-6 sm:text-center"
-              }
-            >
-              <TrendingUpIcon aria-hidden={true} className={"mb-3 size-8 shrink-0"} />
-              <h3 className={"mb-2 text-lg font-semibold text-balance"}>Collaborative Growth</h3>
-              <p className={"text-sm text-muted-foreground"}>
-                Join a community of businesses, startups, and investors for shared knowledge and growth in Singapore.
-              </p>
-            </article>
+      <section aria-label={"What You Can Do"} className={"grid gap-px border-b bg-border md:grid-cols-2"}>
+        {sides.map((side) => (
+          <div key={side.title} className={"bg-background px-4 py-8 sm:px-6 sm:py-10"}>
+            <h2 className={"text-lg font-semibold tracking-tight sm:text-xl"}>{side.title}</h2>
+            <ul className={"mt-4 divide-y"}>
+              {side.points.map((point) => (
+                <li key={point} className={"py-3 text-sm leading-6 text-pretty first:pt-0 last:pb-0"}>
+                  {point}
+                </li>
+              ))}
+            </ul>
           </div>
-        </div>
+        ))}
       </section>
 
-      {/* Meet the Team */}
-      <section>
-        {/* Header */}
-        <header className={"mb-8 text-center sm:mb-12"}>
-          <h2 className={"mb-3 text-3xl font-bold text-balance sm:mb-4 sm:text-4xl"}>Meet The Team</h2>
-          <p className={"text-base text-pretty text-muted-foreground sm:text-lg"}>
-            The people behind Initiate, driving innovation.
-          </p>
-        </header>
+      <section className={"border-b px-4 py-8 sm:px-6 sm:py-10"}>
+        <h2 className={"text-lg font-semibold tracking-tight sm:text-xl"}>Where AI Helps</h2>
+        <p className={"mt-3 max-w-2xl text-sm leading-6 text-pretty text-muted-foreground"}>
+          AI helps you search, understand, and compare services. Choosing a provider, agreeing on terms, and approving
+          payments stay with you.
+        </p>
+      </section>
 
-        {/* Content */}
-        <div className={"grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6"}>
+      <section className={"px-4 py-8 sm:px-6 sm:py-10"}>
+        <h2 className={"text-lg font-semibold tracking-tight sm:text-xl"}>The Team</h2>
+        <ul className={"mt-6 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-6"}>
           {team.map((member) => (
-            <article
-              key={member.name}
-              className={"flex min-w-0 flex-col items-center rounded-xl border p-4 text-center sm:p-6"}
-            >
-              <Avatar className={"mb-4 size-24 sm:size-32 lg:size-36"}>
-                <ImageWrapper src={member.imageUrl} alt={member.name} avatar />
-                <AvatarFallback>{member.initials}</AvatarFallback>
-              </Avatar>
-              <div className={"min-w-0"}>
-                {member.profileUrl ? (
-                  <h3 className={"text-lg font-semibold text-balance sm:text-xl"}>
-                    <Link
-                      className={
-                        "inline-flex min-h-11 items-center rounded-md px-2 break-words hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
-                      }
-                      href={member.profileUrl}
-                    >
-                      {member.name}
-                    </Link>
-                  </h3>
-                ) : (
-                  <h3 className={"text-lg font-semibold text-balance sm:text-xl"}>{member.name}</h3>
-                )}
-              </div>
-            </article>
+            <li key={member.name} className={"min-w-0"}>
+              <Link
+                className={
+                  "group block rounded-lg focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                }
+                href={member.profileUrl}
+              >
+                <img
+                  alt={""}
+                  className={"aspect-square w-full rounded-lg bg-muted object-cover"}
+                  height={320}
+                  loading={"lazy"}
+                  src={member.imageUrl}
+                  width={320}
+                />
+                <span className={"mt-3 flex items-start justify-between gap-2 text-sm font-medium"}>
+                  <span className={"group-hover:underline"}>{member.name}</span>
+                  <ArrowUpRightIcon aria-hidden={"true"} className={"mt-0.5 size-4 shrink-0 text-muted-foreground"} />
+                </span>
+                <span className={"sr-only"}>on LinkedIn</span>
+              </Link>
+            </li>
           ))}
-        </div>
+        </ul>
       </section>
-    </div>
+    </PageShell>
   );
 }

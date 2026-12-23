@@ -1,229 +1,251 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  ArrowRightIcon,
-  BotIcon,
-  GlobeIcon,
-  PlusIcon,
-  SparklesIcon,
-  StoreIcon,
-  TimerIcon,
-  UsersIcon,
-} from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { SearchIcon } from "lucide-react";
+import { type FormEvent, useEffect, useState } from "react";
 
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
-import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "#/components/ui/carousel";
+import Empty from "#/components/ui/empty";
+import { PageShell } from "#/components/ui/page";
 import { Skeleton } from "#/components/ui/skeleton";
 import useBackend from "#/lib/backend/client";
+import type { CommunityPost } from "#/lib/backend/connectors/community";
 import type { Service } from "#/lib/backend/schema";
-import Link from "#/lib/navigation";
+import Link, { useRouter } from "#/lib/navigation";
 import { useAdvisor } from "#/lib/providers/advisor";
 import { useSession } from "#/lib/providers/session";
-import AmplifyBanner from "#/routes/_platform/(home)/-components/amplify-banner";
-import PublishBanner from "#/routes/_platform/(home)/-components/publish-banner";
-import ServiceCard from "#/routes/_platform/-components/service-card";
-
-const pathways = [
-  {
-    description: "Browse practical AI and business services from the marketplace.",
-    href: "/market",
-    icon: StoreIcon,
-    label: "Explore Services",
-  },
-  {
-    description: "Meet peers, share a challenge, and learn from active builders.",
-    href: "/community",
-    icon: UsersIcon,
-    label: "Join the Community",
-  },
-  {
-    description: "Find grants, documentation, and support for your next step.",
-    href: "/resources",
-    icon: GlobeIcon,
-    label: "Find Resources",
-  },
-  {
-    description: "List your expertise and make it discoverable to new clients.",
-    href: "/manage/organization/services",
-    icon: PlusIcon,
-    label: "Publish a Service",
-  },
-];
+import domains from "#/lib/store/domains";
+import { formatAmount } from "#/lib/utils";
+import Section from "#/routes/_platform/-components/section";
+import ServiceGrid, { ServiceGridSkeleton } from "#/routes/_platform/-components/service-grid";
 
 export const Route = createFileRoute("/_platform/(home)/")({ component: Page });
 
+// Real sentences show people that they can describe a problem instead of guessing a keyword.
+const examples = domains.slice(0, 4).map((domain) => domain.search);
+
 function Page() {
   const backend = useBackend();
+  const router = useRouter();
   const session = useSession();
   const { showAdvisorPopover } = useAdvisor();
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string>();
-  const [popularServices, setPopularServices] = useState<Service[]>([]);
-  const [latestServices, setLatestServices] = useState<Service[]>([]);
+
+  const [failed, setFailed] = useState<boolean>(false);
+  const [latestServices, setLatestServices] = useState<Service[]>();
+  const [popularServices, setPopularServices] = useState<Service[]>();
+  const [problems, setProblems] = useState<CommunityPost[]>();
+
+  function handleSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const query = String(new FormData(event.currentTarget).get("query") ?? "").trim();
+    if (query) router.push(`/search?query=${encodeURIComponent(query)}`);
+  }
 
   useEffect(() => {
+    let active = true;
     Promise.all([backend.service.popularServices(), backend.service.latestServices()])
       .then(([popular, latest]) => {
+        if (!active) return;
         setPopularServices(popular);
         setLatestServices(latest);
       })
-      .catch((requestError: Error) => setError(requestError.message))
-      .finally(() => setLoading(false));
-  }, [backend.service]);
+      .catch((error) => {
+        console.error(error);
+        if (active) setFailed(true);
+      });
+    backend.community
+      .problemPosts()
+      .then((posts) => {
+        if (active) setProblems(posts.slice(0, 3));
+      })
+      .catch((error) => {
+        console.error(error);
+        if (active) setProblems([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [backend.community, backend.service]);
 
   return (
-    <div className="w-full space-y-10 px-4 py-6 sm:px-6 lg:space-y-14 lg:py-10">
-      {session.user && !session.user.location ? (
-        <Link className="block" href="/onboarding">
-          <Alert className="border-primary/20 bg-primary/5 transition-colors hover:bg-primary/8">
-            <SparklesIcon />
-            <AlertTitle>Complete your profile</AlertTitle>
-            <AlertDescription>
-              Add your location and interests so Initiate can surface more relevant opportunities.
-            </AlertDescription>
-          </Alert>
-        </Link>
-      ) : null}
-
-      <Carousel className="group" opts={{ loop: true }}>
-        <CarouselContent>
-          <AmplifyBanner className="h-[24rem] md:h-[30rem]" />
-          <PublishBanner className="h-[24rem] md:h-[30rem]" />
-        </CarouselContent>
-        <CarouselPrevious className="left-4 hidden border-white/20 bg-black/35 text-white hover:bg-black/55 hover:text-white sm:inline-flex" />
-        <CarouselNext className="right-4 hidden border-white/20 bg-black/35 text-white hover:bg-black/55 hover:text-white sm:inline-flex" />
-      </Carousel>
-
-      <section aria-labelledby="next-move-heading">
-        <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-          <div>
-            <h2 id="next-move-heading" className="text-2xl font-semibold tracking-tight md:text-3xl">
-              Choose Your Next Move
-            </h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-              Start with a clear path, or ask the advisor when you need help narrowing the options.
-            </p>
-          </div>
-          <Button variant="outline" onClick={showAdvisorPopover}>
-            <BotIcon />
-            Ask the Advisor
+    <PageShell>
+      {session.user && !session.user.location && (
+        <div className={"flex flex-wrap items-center justify-between gap-3 border-b bg-accent px-4 py-3 sm:px-6"}>
+          <p className={"text-sm text-accent-foreground"}>Add your name and location to finish your profile.</p>
+          <Button size={"sm"} asChild>
+            <Link href={"/onboarding"}>Finish Profile</Link>
           </Button>
         </div>
+      )}
 
-        <div className="grid border-y sm:grid-cols-2 lg:grid-cols-4">
-          {pathways.map((pathway) => {
-            const Icon = pathway.icon;
-            return (
-              <Link
-                key={pathway.href}
-                className="group relative flex min-h-44 flex-col p-6 transition-colors hover:bg-accent/60 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&:not(:last-child)]:border-b lg:[&:not(:last-child)]:border-r sm:[&:nth-child(-n+2)]:border-b lg:[&:nth-child(-n+2)]:border-b-0 sm:[&:nth-child(odd)]:border-r"
-                href={pathway.href}
-              >
-                <Icon className="size-5 text-primary" aria-hidden="true" />
-                <h3 className="mt-8 font-medium">{pathway.label}</h3>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">{pathway.description}</p>
-                <ArrowRightIcon
-                  className="mt-auto size-4 translate-x-0 text-muted-foreground transition-transform group-hover:translate-x-1"
-                  aria-hidden="true"
-                />
-              </Link>
-            );
-          })}
-        </div>
-      </section>
+      <div className={"grid border-b lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_30rem]"}>
+        <section className={"px-4 py-10 sm:px-6 sm:py-14 lg:py-20 xl:pr-16"}>
+          <h1
+            className={
+              "max-w-3xl text-4xl leading-[1.05] font-bold tracking-[-0.035em] text-balance sm:text-5xl xl:text-6xl"
+            }
+          >
+            What does your business need help with?
+          </h1>
+          <p className={"mt-4 max-w-xl text-base text-pretty text-muted-foreground sm:text-lg"}>
+            Describe the problem in your own words and find AI and software services that fit.
+          </p>
 
-      {error ? (
-        <Alert variant="destructive">
-          <AlertTitle>Services Could Not Be Loaded</AlertTitle>
-          <AlertDescription>{error} Refresh the page to try again.</AlertDescription>
-        </Alert>
-      ) : null}
+          <form
+            className={"mt-8 flex max-w-2xl gap-2 max-sm:flex-col"}
+            aria-label={"Find a Service"}
+            role={"search"}
+            onSubmit={handleSearch}
+          >
+            <div className={"relative flex-1"}>
+              <SearchIcon
+                aria-hidden={"true"}
+                className={"absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground"}
+              />
+              <input
+                aria-label={"Describe What You Need"}
+                className={
+                  "h-13 w-full rounded-lg border border-input bg-background pr-4 pl-12 text-base transition-[border-color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
+                }
+                name={"query"}
+                placeholder={"I want to answer customers faster…"}
+                type={"search"}
+              />
+            </div>
+            <Button className={"h-13 px-7 text-base"} type={"submit"}>
+              Search
+            </Button>
+          </form>
 
-      <ServiceRail
-        description="The services receiving the most interest across Initiate right now."
-        empty="No popular services are available yet."
-        href="/market/popular"
-        icon={<StoreIcon />}
-        loading={loading}
-        services={popularServices}
-        title="Popular services"
-      />
+          <ul className={"mt-4 flex max-w-2xl flex-wrap gap-x-5 text-sm"}>
+            {examples.map((example) => (
+              <li key={example}>
+                <Link
+                  className={
+                    "inline-flex min-h-9 items-center text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-foreground pointer-coarse:min-h-11"
+                  }
+                  href={`/search?query=${encodeURIComponent(example)}`}
+                >
+                  {example.replace(/\.$/, "")}
+                </Link>
+              </li>
+            ))}
+          </ul>
 
-      <ServiceRail
-        description="New expertise and solutions recently added by the community."
-        empty="No new services are available yet."
-        href="/market/latest"
-        icon={<TimerIcon />}
-        loading={loading}
-        services={latestServices}
-        title="Latest releases"
-      />
-    </div>
+          <p className={"mt-6 text-sm text-muted-foreground"}>
+            Not sure where to start?{" "}
+            <button
+              type={"button"}
+              className={"font-medium text-primary underline-offset-4 hover:underline"}
+              onClick={showAdvisorPopover}
+            >
+              Ask the Advisor
+            </button>
+          </p>
+        </section>
+
+        <section
+          aria-labelledby={"problems-title"}
+          className={"flex flex-col border-t px-4 py-6 sm:px-6 lg:border-t-0 lg:border-l lg:py-8"}
+        >
+          <h2 id={"problems-title"} className={"text-lg font-semibold tracking-tight"}>
+            Problems Waiting for a Solution
+          </h2>
+          <p className={"mt-0.5 text-sm text-muted-foreground"}>Posted by people in the community.</p>
+
+          <ul className={"mt-3 divide-y"}>
+            {!problems &&
+              Array.from({ length: 3 }, (_, index) => (
+                <li key={index} className={"py-4"}>
+                  <Skeleton className={"h-10 w-full"} />
+                </li>
+              ))}
+            {problems?.length === 0 && (
+              <li className={"py-4 text-sm text-muted-foreground"}>There are no open problems right now.</li>
+            )}
+            {problems?.map((problem) => (
+              <li key={problem.id}>
+                <Link className={"group block py-4"} href={`/community/${problem.id}`}>
+                  <span className={"font-medium text-pretty group-hover:underline"}>{problem.title}</span>
+                  <span className={"mt-1 block text-sm text-muted-foreground"}>
+                    {[
+                      problem.user.fullName,
+                      problem.budget ? `budget ${formatAmount(problem.budget * 100, "usd")}` : undefined,
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+
+          <div className={"mt-auto flex flex-wrap gap-2 pt-4"}>
+            <Button variant={"outline"} asChild>
+              <Link href={"/community/problems"}>See All Problems</Link>
+            </Button>
+            <Button variant={"outline"} asChild>
+              <Link href={"/manage/organization/services"}>Publish a Service</Link>
+            </Button>
+          </div>
+        </section>
+      </div>
+
+      {failed ? (
+        <Empty title={"Services could not load"} description={"Check your connection, then refresh the page."} />
+      ) : (
+        <>
+          <ServiceShelf href={"/market/popular"} services={popularServices} title={"Popular Services"} />
+          <ServiceShelf href={"/market/latest"} services={latestServices} title={"New Services"} />
+        </>
+      )}
+
+      <nav aria-label={"More to Explore"} className={"grid border-t sm:grid-cols-2"}>
+        <ExploreLink
+          description={"Ask a question, share what you learned, or post a problem."}
+          href={"/community"}
+          title={"Join the Community"}
+        />
+        <ExploreLink
+          className={"max-sm:border-t sm:border-l"}
+          description={"Read guides and look through business grants."}
+          href={"/resources"}
+          title={"Find Grants and Guides"}
+        />
+      </nav>
+    </PageShell>
   );
 }
 
-function ServiceRail({
-  description,
-  empty,
-  href,
-  icon,
-  loading,
-  services,
-  title,
-}: {
-  description: string;
-  empty: string;
-  href: string;
-  icon: ReactNode;
-  loading: boolean;
-  services: Service[];
-  title: string;
-}) {
+function ServiceShelf(props: { href: string; services?: Service[]; title: string }) {
   return (
-    <section aria-labelledby={`${title.replaceAll(" ", "-")}-heading`}>
-      <div className="mb-5 flex items-end justify-between gap-4 border-b pb-5">
-        <div>
-          <h2
-            id={`${title.replaceAll(" ", "-")}-heading`}
-            className="flex items-center gap-2 text-2xl font-semibold tracking-tight"
-          >
-            <span className="text-primary [&>svg]:size-5">{icon}</span>
-            {title}
-          </h2>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
-        </div>
-        <Button variant="ghost" asChild>
-          <Link href={href}>
-            View all
-            <ArrowRightIcon />
+    <Section
+      title={props.title}
+      action={
+        <Button variant={"ghost"} className={"-mr-3"} asChild>
+          <Link href={props.href} aria-label={`See all ${props.title.toLowerCase()}`}>
+            See All
           </Link>
         </Button>
-      </div>
-
-      {loading ? (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-          {Array.from({ length: 5 }).map((_, index) => (
-            <Skeleton key={index} className="aspect-[4/5] rounded-xl" />
-          ))}
-        </div>
-      ) : services.length ? (
-        <Carousel opts={{ align: "start" }}>
-          <CarouselContent>
-            {services.map((service) => (
-              <CarouselItem key={service.id} className="basis-1/2 sm:basis-1/3 lg:basis-1/5">
-                <ServiceCard data={service} />
-              </CarouselItem>
-            ))}
-          </CarouselContent>
-          <CarouselPrevious className="hidden sm:inline-flex" />
-          <CarouselNext className="hidden sm:inline-flex" />
-        </Carousel>
+      }
+    >
+      {!props.services ? (
+        <ServiceGridSkeleton />
+      ) : props.services.length > 0 ? (
+        <ServiceGrid preview services={props.services} />
       ) : (
-        <div className="grid min-h-36 place-items-center rounded-xl border border-dashed bg-muted/45 px-6 text-center text-sm text-muted-foreground">
-          {empty}
-        </div>
+        <Empty className={"py-8"} title={"No services here yet"} />
       )}
-    </section>
+    </Section>
+  );
+}
+
+function ExploreLink(props: { className?: string; description: string; href: string; title: string }) {
+  return (
+    <Link
+      className={`px-4 py-6 transition-colors hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset sm:px-6 ${props.className ?? ""}`}
+      href={props.href}
+    >
+      <span className={"text-lg font-semibold tracking-tight"}>{props.title}</span>
+      <span className={"mt-1 block text-sm text-muted-foreground"}>{props.description}</span>
+    </Link>
   );
 }

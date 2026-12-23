@@ -1,29 +1,23 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  ClockIcon,
-  DollarSignIcon,
-  EditIcon,
-  HeartIcon,
-  MessageCircleIcon,
-  MessageSquareIcon,
-  ThumbsUpIcon,
-  UserPlusIcon,
-  UserXIcon,
-} from "lucide-react";
+import { MapPinIcon, MessageCircleIcon, UserPlusIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import Loading from "#/components/loading";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
+import { RichViewer } from "#/components/ui/custom/rich";
+import Empty from "#/components/ui/empty";
+import StatusBadge from "#/components/ui/status-badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
-import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/lib/backend/client";
 import { CommunityPost, CommunityProposal } from "#/lib/backend/connectors/community";
 import { User } from "#/lib/backend/schema";
 import Link, { useParams, useRouter } from "#/lib/navigation";
-import { useSession } from "#/lib/providers/session";
+import { useRequireUser, useSession } from "#/lib/providers/session";
+import { formatAmount, formatCount, formatDate } from "#/lib/utils";
+import ProfileHeader from "#/routes/_platform/-components/profile-header";
+import Section from "#/routes/_platform/-components/section";
 
 export const Route = createFileRoute("/_platform/users/$id/")({ component: Page });
 
@@ -31,6 +25,7 @@ function Page() {
   const backend = useBackend();
   const session = useSession();
   const params = useParams();
+  const requireUser = useRequireUser();
   const router = useRouter();
 
   const id = params.id as string;
@@ -43,34 +38,26 @@ function Page() {
   const [proposalsLoading, setProposalsLoading] = useState<boolean>(false);
 
   async function handleFollow() {
-    await backend.user
-      .followUser(id)
-      .then((user) => {
-        setUser(user);
-        toast.success("You are now following this user.");
-      })
-      .catch((error: Error) => {
-        console.error(error);
-        toast.error(error.message);
-      });
-  }
+    if (!user || !requireUser()) return;
 
-  async function handleUnfollow() {
-    await backend.user
-      .unfollowUser(id)
-      .then((user) => {
-        setUser(user);
-        toast.success("You are no longer following this user.");
-      })
-      .catch((error: Error) => {
-        console.error(error);
-        toast.error(error.message);
-      });
+    try {
+      setUser(await (user.isFollowing ? backend.user.unfollowUser(id) : backend.user.followUser(id)));
+    } catch (error) {
+      console.error(error);
+      toast.error(error instanceof Error ? error.message : "Could not update who you follow.");
+    }
   }
 
   async function handleContact() {
-    const room = await backend.messages.createUserRoom(id);
-    router.push(`/messages/${room.id}`);
+    if (!requireUser()) return;
+
+    try {
+      const room = await backend.messages.createUserRoom(id);
+      router.push(`/messages/${room.id}`);
+    } catch (error) {
+      console.error(error);
+      toast.error(error instanceof Error ? error.message : "Could not start a conversation.");
+    }
   }
 
   const loadUserPosts = useCallback(async () => {
@@ -107,6 +94,7 @@ function Page() {
         loadUserPosts();
         loadUserProposals();
       })
+      .catch(console.error)
       .finally(() => {
         setLoading(false);
       });
@@ -117,239 +105,123 @@ function Page() {
   }
 
   if (!user) {
-    return <div className={"my-20 text-center"}>User not found.</div>;
+    return (
+      <Empty page title={"Person not found"} description={"The link may be wrong."}>
+        <Button asChild>
+          <Link href={"/community"}>Go to Community</Link>
+        </Button>
+      </Empty>
+    );
   }
 
   return (
-    <div>
-      {/* Header */}
-      <div className={"border-b bg-secondary"}>
-        {/* Banner */}
-        <ImageWrapper className={"h-50 w-full"} alt={"Banner"} />
-
-        {/* Info */}
-        <div className={"relative flex w-full justify-between gap-4 border-t p-4 pt-12 max-sm:flex-col sm:px-6"}>
-          {/* Avatar */}
-          <ImageWrapper
-            className={"absolute -top-30 size-40 rounded-lg border"}
-            src={user.imageUrl}
-            alt={`${user.firstName} ${user.lastName}`}
-          />
-
-          {/* Left */}
-          <div>
-            <div className={"mb-4"}>
-              <h1 className={"mb-1 text-2xl font-bold"}>
-                {user.firstName} {user.lastName}
-              </h1>
-              <p className={"text-muted-foreground"}>{user.tagline || "No tagline available."}</p>
-            </div>
-            <div className={"flex flex-1 items-end gap-4 text-sm"}>
-              <div className={"flex items-center gap-1"}>
-                <HeartIcon className={"size-4"} />
-                <span>{user.followers} Followers</span>
-              </div>
-              <div className={"flex items-center gap-1"}>
-                <UserPlusIcon className={"size-4"} />
-                <span>{user.following} Following</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Right */}
-          <div className={"flex items-end gap-2"}>
-            {(() => {
-              if (!session.user || session.user.id === user.id) {
-                return null;
-              }
-
-              if (user.isFollowing) {
-                return (
-                  <Button variant={"destructive"} size={"sm"} onClick={handleUnfollow}>
-                    <UserXIcon />
-                    <span>Unfollow</span>
-                  </Button>
-                );
-              } else {
-                return (
-                  <Button variant={"default"} size={"sm"} onClick={handleFollow}>
-                    <UserPlusIcon />
-                    <span>Follow</span>
-                  </Button>
-                );
-              }
-            })()}
-
-            {session.user?.id === user.id ? (
-              <Button variant={"outline"} size={"sm"} asChild>
-                <Link href={"/manage"}>
-                  <EditIcon />
-                  <span>Edit</span>
-                </Link>
+    <div className={"advisor-clearance"}>
+      <ProfileHeader
+        bannerUrl={user.bannerUrl}
+        facts={[
+          user.location && (
+            <span className={"inline-flex items-center gap-1"}>
+              <MapPinIcon className={"size-3.5"} aria-hidden={"true"} />
+              {user.location}
+            </span>
+          ),
+          formatCount(user.followers, "follower"),
+          `${user.following.toLocaleString("en-US")} following`,
+        ]}
+        imageUrl={user.imageUrl}
+        name={user.fullName}
+        tagline={user.tagline}
+        actions={
+          session.user?.id === user.id ? (
+            <Button variant={"outline"} asChild>
+              <Link href={"/manage"}>Edit Profile</Link>
+            </Button>
+          ) : (
+            <>
+              <Button aria-pressed={user.isFollowing} variant={"outline"} onClick={handleFollow}>
+                {!user.isFollowing && <UserPlusIcon />}
+                <span>{user.isFollowing ? "Following" : "Follow"}</span>
               </Button>
-            ) : (
-              <Button variant={"outline"} size={"sm"} onClick={handleContact}>
+              <Button onClick={handleContact}>
                 <MessageCircleIcon />
-                <span>Contact</span>
+                <span>Send a Message</span>
               </Button>
-            )}
+            </>
+          )
+        }
+      />
+
+      {user.description && (
+        <Section title={"About"} className={"border-b last:border-b"}>
+          <div className={"max-w-prose"}>
+            <RichViewer content={user.description} />
           </div>
-        </div>
-      </div>
+        </Section>
+      )}
 
-      {/* Content */}
-      <div className={"w-full p-4 sm:p-6"}>
-        <div className={"grid grid-cols-1 gap-4 lg:grid-cols-3"}>
-          {/* Left */}
-          <div className={"lg:col-span-1"}>
-            <Card>
-              <CardHeader>
-                <CardTitle>About {user.firstName}</CardTitle>
-              </CardHeader>
-              <CardContent className={"space-y-4"}>
-                {user.description ? (
-                  <div>
-                    <h3 className={"mb-2 text-sm font-medium text-muted-foreground"}>Description</h3>
-                    <p className={"text-sm leading-relaxed"}>{user.description}</p>
-                  </div>
-                ) : (
-                  <p className={"text-sm text-muted-foreground"}>No description available.</p>
-                )}
-
-                {user.location && (
-                  <div>
-                    <h3 className={"mb-2 text-sm font-medium text-muted-foreground"}>Location</h3>
-                    <p className={"text-sm"}>{user.location}</p>
-                  </div>
-                )}
-
-                <div>
-                  <h3 className={"mb-2 text-sm font-medium text-muted-foreground"}>Stats</h3>
-                  <div className={"flex gap-4 text-sm"}>
-                    <div className={"flex items-center gap-1"}>
-                      <HeartIcon className={"size-4"} />
-                      <span>{user.followers} Followers</span>
+      <Tabs className={"gap-0"} defaultValue={"posts"}>
+        <TabsList variant={"line"} aria-label={"Activity"}>
+          <TabsTrigger value={"posts"}>Posts</TabsTrigger>
+          <TabsTrigger value={"proposals"}>Proposals</TabsTrigger>
+        </TabsList>
+        <TabsContent value={"posts"}>
+          {postsLoading ? (
+            <Loading />
+          ) : posts.length > 0 ? (
+            <ul className={"divide-y"}>
+              {posts.map((post) => (
+                <li key={post.id}>
+                  <Link
+                    className={"block px-4 py-4 transition-colors hover:bg-muted/50 sm:px-6"}
+                    href={`/community/${post.id}`}
+                  >
+                    <h3 className={"font-semibold"}>{post.title}</h3>
+                    {post.excerpt && (
+                      <p className={"mt-1 line-clamp-2 max-w-prose text-sm text-muted-foreground"}>{post.excerpt}</p>
+                    )}
+                    <div className={"mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"}>
+                      <Badge variant={"outline"}>
+                        {post.type === "problem" ? "Problem statement" : "General discussion"}
+                      </Badge>
+                      <span>{formatDate(post.createdAt)}</span>
+                      <span>{formatCount(post.comments, "comment")}</span>
+                      <span>{formatCount(post.likes, "like")}</span>
                     </div>
-                    <div className={"flex items-center gap-1"}>
-                      <UserPlusIcon className={"size-4"} />
-                      <span>{user.following} Following</span>
-                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Empty title={`${user.firstName} has not posted yet`} />
+          )}
+        </TabsContent>
+        <TabsContent value={"proposals"}>
+          {proposalsLoading ? (
+            <Loading />
+          ) : proposals.length > 0 ? (
+            <ul className={"divide-y"}>
+              {proposals.map((proposal) => (
+                <li key={proposal.id} className={"px-4 py-4 sm:px-6"}>
+                  <div className={"flex items-start justify-between gap-4"}>
+                    <h3 className={"font-semibold"}>{proposal.title}</h3>
+                    <StatusBadge kind={"proposal"} status={proposal.status} />
                   </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Right */}
-          <div className={"lg:col-span-2"}>
-            <Tabs className={"gap-4"} defaultValue={"posts"}>
-              <TabsList className={"w-full"}>
-                <TabsTrigger value={"posts"}>Community Posts</TabsTrigger>
-                <TabsTrigger value={"proposals"}>Proposals</TabsTrigger>
-              </TabsList>
-              <TabsContent value={"posts"}>
-                {postsLoading ? (
-                  <div className={"py-8 text-center"}>
-                    <Loading />
+                  <div className={"mt-1 line-clamp-2 max-w-prose text-sm text-muted-foreground"}>
+                    {proposal.content}
                   </div>
-                ) : posts.length > 0 ? (
-                  <div className={"space-y-4"}>
-                    {posts.map((post) => (
-                      <Link key={post.id} className={"block"} href={`/community/${post.id}`}>
-                        <Card className={"p-0"}>
-                          <CardContent className={"p-4"}>
-                            <div className={"mb-2 flex items-start justify-between"}>
-                              <h3 className={"text-lg font-semibold"}>{post.title}</h3>
-                              <span className={"text-xs text-muted-foreground"}>
-                                {new Date(post.createdAt).toLocaleDateString()}
-                              </span>
-                            </div>
-
-                            {post.excerpt && <p className={"mb-3 text-sm text-muted-foreground"}>{post.excerpt}</p>}
-
-                            <div className={"flex items-center gap-4 text-sm text-muted-foreground"}>
-                              <div className={"flex items-center gap-1"}>
-                                <Badge>
-                                  {post.type === "general" && "General Discussion"}
-                                  {post.type === "problem" && "Problem Statement"}
-                                </Badge>
-                              </div>
-                              <div className={"flex items-center gap-1"}>
-                                <MessageSquareIcon className={"size-4"} />
-                                <span>{post.comments} comments</span>
-                              </div>
-                              <div className={"flex items-center gap-1"}>
-                                <ThumbsUpIcon className={"size-4"} />
-                                <span>{post.likes} likes</span>
-                              </div>
-                            </div>
-                          </CardContent>
-                        </Card>
-                      </Link>
-                    ))}
+                  <div className={"mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground"}>
+                    <span>{formatDate(proposal.createdAt)}</span>
+                    {!!proposal.duration && <span>{formatCount(proposal.duration, "day")}</span>}
+                    {!!proposal.cost && <span>{formatAmount(proposal.cost * 100, "sgd")}</span>}
                   </div>
-                ) : (
-                  <p className={"py-8 text-center text-muted-foreground"}>No community posts found.</p>
-                )}
-              </TabsContent>
-              <TabsContent value={"proposals"}>
-                {proposalsLoading ? (
-                  <div className={"py-8 text-center"}>
-                    <Loading />
-                  </div>
-                ) : proposals.length > 0 ? (
-                  <div className={"space-y-4"}>
-                    {proposals.map((proposal) => (
-                      <Card key={proposal.id} className={"p-0"}>
-                        <CardContent className={"p-4"}>
-                          <div className={"mb-2 flex items-start justify-between"}>
-                            <h3 className={"text-lg font-semibold"}>{proposal.title}</h3>
-                            <span className={"text-xs text-muted-foreground"}>
-                              {new Date(proposal.createdAt).toLocaleDateString()}
-                            </span>
-                          </div>
-
-                          <p className={"mb-3 line-clamp-2 text-sm text-muted-foreground"}>{proposal.content}</p>
-
-                          <div className={"flex items-center gap-4 text-sm text-muted-foreground"}>
-                            {proposal.duration && (
-                              <div className={"flex items-center gap-1"}>
-                                <ClockIcon className={"size-4"} />
-                                <span>{proposal.duration} days</span>
-                              </div>
-                            )}
-                            {proposal.cost && (
-                              <div className={"flex items-center gap-1"}>
-                                <DollarSignIcon className={"size-4"} />
-                                <span>${proposal.cost}</span>
-                              </div>
-                            )}
-                            <div className={"flex items-center gap-1"}>
-                              <span
-                                className={`rounded-full px-2 py-1 text-xs ${
-                                  proposal.status === "accepted"
-                                    ? "bg-green-100 text-green-800"
-                                    : proposal.status === "rejected"
-                                      ? "bg-red-100 text-red-800"
-                                      : "bg-yellow-100 text-yellow-800"
-                                }`}
-                              >
-                                {proposal.status}
-                              </span>
-                            </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-                ) : (
-                  <p className={"py-8 text-center text-muted-foreground"}>No proposals found.</p>
-                )}
-              </TabsContent>
-            </Tabs>
-          </div>
-        </div>
-      </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Empty title={`${user.firstName} has not made any proposals yet`} />
+          )}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

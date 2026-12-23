@@ -14,8 +14,10 @@ export const Route = createFileRoute("/_standalone/demo/")({ component: Page });
 function Page() {
   return (
     <div className={"size-full"}>
+      <h1 className={"sr-only"}>How Initiate Works</h1>
+
       {/* Back Button */}
-      <div className={"absolute inset-3"}>
+      <div className={"fixed top-3 left-3 z-20"}>
         <Button variant={"ghost"} asChild>
           <Link href={"/"}>
             <ArrowLeftIcon />

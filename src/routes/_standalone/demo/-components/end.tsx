@@ -15,18 +15,15 @@ export default function End() {
   return (
     <motion.section ref={target} className={"h-[100%]"} style={{ opacity }}>
       <div className={cn("sticky top-1/2 -translate-y-1/2", "flex justify-center")}>
-        <div className={"max-w-2xl text-center"}>
-          <h2 className={"mb-2 font-mono text-4xl font-bold"}>Let's Initiate!</h2>
-          <p className={"text-muted-foreground"}>
-            Join the platform for connecting startups, investors, and businesses alike in one place! Be a pioneer in
-            this community.
-          </p>
+        <div className={"max-w-2xl px-4 text-center"}>
+          <h2 className={"mb-2 text-3xl font-semibold tracking-tight sm:text-4xl"}>Start with the problem you have</h2>
+          <p className={"text-muted-foreground"}>Search the market, or post the problem and let providers answer.</p>
           <div className={"mt-4 flex justify-center gap-2"}>
             <Button variant={"default"} asChild>
-              <Link href={"/auth/new"}>Sign Up</Link>
+              <Link href={"/auth/new"}>Create an Account</Link>
             </Button>
             <Button variant={"outline"} asChild>
-              <Link href={"/market"}>Explore Marketplace</Link>
+              <Link href={"/market"}>Browse Services</Link>
             </Button>
           </div>
         </div>

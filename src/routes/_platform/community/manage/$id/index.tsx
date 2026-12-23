@@ -1,16 +1,15 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createFileRoute } from "@tanstack/react-router";
-import { LightbulbIcon, SaveIcon, SparklesIcon, TrashIcon } from "lucide-react";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { LightbulbIcon, SparklesIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import z from "zod";
 
-import LoadingSpinner from "#/components/loading-spinner";
+import Loading from "#/components/loading";
 import { Button } from "#/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "#/components/ui/card";
 import { RichEditor } from "#/components/ui/custom/rich";
-import { FormControl, FormDescription, FormField, FormItem, FormLabel } from "#/components/ui/form";
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "#/components/ui/form";
 import { Input } from "#/components/ui/input";
 import {
   Tags,
@@ -23,11 +22,13 @@ import {
   TagsTrigger,
   TagsValue,
 } from "#/components/ui/kibo/tags";
+import { PageContent, PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import FormWrapper from "#/components/ui/wrappers/form";
+import { getSession } from "#/lib/auth/auth.functions";
 import useBackend from "#/lib/backend/client";
 import type { CommunityPost } from "#/lib/backend/connectors/community";
-import { useParams, useRouter } from "#/lib/navigation";
+import { useParams, useRouter, useSearchParams } from "#/lib/navigation";
 import { useAdvisor } from "#/lib/providers/advisor";
 import { usePrompt } from "#/lib/providers/prompt";
 import { useSession } from "#/lib/providers/session";
@@ -35,22 +36,29 @@ import topicsValues from "#/lib/store/topics";
 import { notifyLoading } from "#/lib/utils";
 
 const schema = z.object({
-  title: z.string(),
+  title: z.string().trim().min(1, "Enter a title."),
   type: z.string().default("general"),
   tags: z.string().array(),
-  content: z.string(),
+  content: z.string().min(1, "Write something first."),
 
   // Problems
-  budget: z.number().optional(),
+  budget: z.number().min(0, "Enter 0 or more.").optional(),
   dueAt: z.string().datetime().optional(),
 });
 
-export const Route = createFileRoute("/_platform/community/manage/$id/")({ component: Page });
+export const Route = createFileRoute("/_platform/community/manage/$id/")({
+  beforeLoad: async ({ location }) => {
+    const session = await getSession();
+    if (!session) throw redirect({ href: `/auth?redirect=${encodeURIComponent(location.href)}` });
+  },
+  component: Page,
+});
 
 function Page() {
   const backend = useBackend();
   const router = useRouter();
   const params = useParams();
+  const searchParams = useSearchParams();
   const form = useForm({ resolver: zodResolver(schema) });
   const { reset } = form;
   const { user } = useSession();
@@ -60,28 +68,23 @@ function Page() {
   const id = params.id as string;
   const mode = id === "new" ? "create" : "update";
   const type = form.watch("type");
+  const initialType = searchParams.get("type") === "problem" ? "problem" : "general";
 
   const [loading, setLoading] = useState<boolean>(false);
   const [tag, setTag] = useState<string>("");
   const [post, setPost] = useState<CommunityPost | null>(null);
 
   const handleSubmit = form.handleSubmit(async (data) => {
-    if (mode === "create") {
-      await notifyLoading(
-        "Submitting post…",
-        backend.community.createPost(data).then((post) => {
-          toast.success("Post submitted!");
-          router.push(`/community/${post.id}`);
-        }),
+    try {
+      const post = await notifyLoading(
+        mode === "create" ? "Publishing post…" : "Saving post…",
+        mode === "create" ? backend.community.createPost(data) : backend.community.updatePost(id, data),
       );
-    } else {
-      await notifyLoading(
-        "Updating post…",
-        backend.community.updatePost(id, data).then((post) => {
-          toast.success("Post updated!");
-          router.push(`/community/${post.id}`);
-        }),
-      );
+      toast.success(mode === "create" ? "Post published." : "Post saved.");
+      router.push(`/community/${post.id}`);
+    } catch (error) {
+      console.error(error);
+      toast.error(error instanceof Error ? error.message : "Could not save your post.");
     }
   });
 
@@ -90,13 +93,14 @@ function Page() {
     if (!(await confirm("Your post and its comments are deleted. This cannot be undone.", "Delete Post?", "Delete")))
       return;
 
-    await notifyLoading(
-      "Deleting post…",
-      backend.community.deletePost(id).then(() => {
-        toast.success("Post deleted successfully!");
-        router.push("/community");
-      }),
-    );
+    try {
+      await notifyLoading("Deleting post…", backend.community.deletePost(id));
+      toast.success("Post deleted.");
+      router.push("/community");
+    } catch (error) {
+      console.error(error);
+      toast.error(error instanceof Error ? error.message : "Could not delete your post.");
+    }
   };
 
   const handleAdviseStructure = () => {
@@ -110,7 +114,7 @@ function Page() {
 
   const handleGenerateDraftFromChat = async () => {
     if (advisor.messages.length <= 1) {
-      toast.error("Please have a conversation with the AI advisor first before generating a draft.");
+      toast.error("Talk to the advisor first, then generate a draft.");
       return;
     }
 
@@ -125,18 +129,21 @@ function Page() {
     const currentBudget = form.getValues("budget");
 
     if (!currentContent || currentContent.trim() === "") {
-      toast.error("Please enter some content before enhancing.");
+      toast.error("Write a first draft, then improve it.");
       return;
     }
 
-    await notifyLoading(
-      "Enhancing content…",
-      backend.ai.enhanceProblemStatement(currentContent, currentTitle, currentBudget).then((enhancedContent) => {
-        const cleanedContent = enhancedContent.replace(/```html([\s\S]*?)```/g, "$1").trim();
-        form.setValue("content", cleanedContent);
-        toast.success("Content enhanced successfully!");
-      }),
-    );
+    try {
+      const improved = await notifyLoading(
+        "Improving your draft…",
+        backend.ai.enhanceProblemStatement(currentContent, currentTitle, currentBudget),
+      );
+      form.setValue("content", improved.replace(/```html([\s\S]*?)```/g, "$1").trim());
+      toast.success("Draft improved. Check it before you publish.");
+    } catch (error) {
+      console.error(error);
+      toast.error(error instanceof Error ? error.message : "Could not improve your draft.");
+    }
   };
 
   useEffect(() => {
@@ -145,7 +152,7 @@ function Page() {
       reset({
         title: "",
         tags: [],
-        type: "general",
+        type: initialType,
         content: "",
 
         // Problems
@@ -175,28 +182,35 @@ function Page() {
           setLoading(false);
         });
     }
-  }, [id, mode, backend.community, reset]);
+  }, [id, mode, backend.community, initialType, reset]);
 
-  if (loading) {
-    return (
-      <div className={"my-20"}>
-        <LoadingSpinner />
-      </div>
-    );
-  }
+  if (loading) return <Loading />;
 
   return (
-    <FormWrapper className={"w-full p-4"} form={form} onSubmit={handleSubmit}>
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h1>{mode === "create" ? "New Post" : "Edit Post"}</h1>
-          </CardTitle>
-          <CardDescription>
-            {mode === "create" ? "Share something with the community." : "Change your post."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className={"space-y-4"}>
+    <PageShell>
+      <PageHeader>
+        <PageHeading>
+          <PageTitle>{mode === "update" ? "Edit Post" : type === "problem" ? "Post a Problem" : "New Post"}</PageTitle>
+          <PageDescription>
+            {type === "problem"
+              ? "Describe a problem, and providers can send you proposals."
+              : "Share a question or something you learned."}
+          </PageDescription>
+        </PageHeading>
+        {mode === "update" && post && post.userId === user?.id && (
+          <Button
+            type={"button"}
+            variant={"outline"}
+            className={"text-destructive"}
+            disabled={form.formState.isSubmitting}
+            onClick={handleDelete}
+          >
+            Delete Post
+          </Button>
+        )}
+      </PageHeader>
+      <PageContent>
+        <FormWrapper className={"max-w-3xl space-y-6"} form={form} onSubmit={handleSubmit}>
           {/* Title */}
           <FormField
             control={form.control}
@@ -205,15 +219,9 @@ function Page() {
               <FormItem>
                 <FormLabel>Title</FormLabel>
                 <FormControl>
-                  <Input
-                    {...field}
-                    placeholder={"Enter title…"}
-                    value={field.value}
-                    disabled={formState.isSubmitting}
-                    onChange={field.onChange}
-                  />
+                  <Input {...field} value={field.value} disabled={formState.isSubmitting} onChange={field.onChange} />
                 </FormControl>
-                <FormDescription />
+                <FormMessage />
               </FormItem>
             )}
           />
@@ -252,7 +260,7 @@ function Page() {
                               setTag("");
                             }}
                           >
-                            Add Tag: {tag}
+                            Add “{tag}”
                           </button>
                         </TagsEmpty>
                         <TagsGroup>
@@ -273,7 +281,7 @@ function Page() {
                     </TagsContent>
                   </Tags>
                 </FormControl>
-                <FormDescription />
+                <FormMessage />
               </FormItem>
             )}
           />
@@ -302,7 +310,7 @@ function Page() {
                   </SelectContent>
                 </Select>
 
-                <FormDescription />
+                <FormMessage />
               </FormItem>
             )}
           />
@@ -314,52 +322,50 @@ function Page() {
                 name={"budget"}
                 render={({ field, formState }) => (
                   <FormItem>
-                    <FormLabel>Budget</FormLabel>
+                    <FormLabel>Budget (USD)</FormLabel>
                     <FormControl>
                       <Input
                         type={"number"}
-                        value={field.value}
+                        min={0}
+                        value={field.value ?? ""}
                         disabled={formState.isSubmitting}
-                        onChange={(e) => field.onChange(Number(e.target.value))}
+                        onChange={(e) => field.onChange(e.target.value === "" ? undefined : Number(e.target.value))}
                       />
                     </FormControl>
-                    <FormDescription />
+                    <FormMessage />
                   </FormItem>
                 )}
               />
 
               {/* AI Advisor Button */}
-              <div className={"flex gap-2 max-lg:flex-col lg:[&>*]:flex-1"}>
+              <div className={"flex flex-wrap gap-2"}>
                 <Button
                   type={"button"}
                   variant={"outline"}
-                  size={"sm"}
                   onClick={handleAdviseStructure}
                   disabled={form.formState.isSubmitting}
                 >
                   <LightbulbIcon />
-                  <span>Get AI Help for Problem Structure</span>
+                  <span>Ask the AI Advisor</span>
                 </Button>
                 <Button
                   type={"button"}
                   variant={"outline"}
-                  size={"sm"}
                   onClick={handleEnhanceContent}
                   disabled={form.formState.isSubmitting}
                 >
                   <SparklesIcon />
-                  <span>Auto-Enhance Content</span>
+                  <span>Improve My Draft</span>
                 </Button>
                 {advisor.messages.length > 1 && (
                   <Button
                     type={"button"}
                     variant={"outline"}
-                    size={"sm"}
                     onClick={handleGenerateDraftFromChat}
                     disabled={form.formState.isSubmitting}
                   >
                     <SparklesIcon />
-                    <span>Generate Draft from AI Help</span>
+                    <span>Draft from Advisor Chat</span>
                   </Button>
                 )}
               </div>
@@ -372,38 +378,19 @@ function Page() {
             name={"content"}
             render={({ field, formState }) => (
               <FormItem>
+                <FormLabel>{type === "problem" ? "Problem" : "Post"}</FormLabel>
                 <FormControl>
                   <RichEditor value={field.value} disabled={formState.isSubmitting} onValueChange={field.onChange} />
                 </FormControl>
-                <FormDescription />
+                <FormMessage />
               </FormItem>
             )}
           />
-        </CardContent>
-        <CardFooter className={"flex justify-between"}>
-          {mode === "update" && post && post.userId === user?.id && (
-            <Button
-              type={"button"}
-              variant={"destructive"}
-              disabled={form.formState.isSubmitting}
-              onClick={handleDelete}
-            >
-              <TrashIcon />
-              <span>Delete</span>
-            </Button>
-          )}
-
-          <Button
-            type={"submit"}
-            variant={"default"}
-            disabled={form.formState.isSubmitting}
-            className={mode === "create" ? "w-full" : "ml-auto"}
-          >
-            <SaveIcon />
-            <span>{mode === "create" ? "Publish Post" : "Save Changes"}</span>
+          <Button type={"submit"} disabled={form.formState.isSubmitting}>
+            {mode === "create" ? "Publish Post" : "Save Changes"}
           </Button>
-        </CardFooter>
-      </Card>
-    </FormWrapper>
+        </FormWrapper>
+      </PageContent>
+    </PageShell>
   );
 }

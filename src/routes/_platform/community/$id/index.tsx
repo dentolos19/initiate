@@ -3,26 +3,29 @@ import { EditIcon, HeartIcon, ShareIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import LoadingSpinner from "#/components/loading-spinner";
+import Loading from "#/components/loading";
+import { Avatar, AvatarFallback } from "#/components/ui/avatar";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/components/ui/card";
 import { RichViewer } from "#/components/ui/custom/rich";
+import Empty from "#/components/ui/empty";
+import { PageShell } from "#/components/ui/page";
 import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/lib/backend/client";
 import { CommunityPost } from "#/lib/backend/connectors/community";
 import Link, { useParams } from "#/lib/navigation";
-import { useSession } from "#/lib/providers/session";
-import { cn, formatDateTime } from "#/lib/utils";
+import { useRequireUser, useSession } from "#/lib/providers/session";
+import { cn, formatAmount, formatCount, formatDate } from "#/lib/utils";
 import CommentSection from "#/routes/_platform/community/$id/-components/comment-section";
 import ProposalSection from "#/routes/_platform/community/$id/-components/proposal-section";
-import UserProfile from "#/routes/_platform/community/$id/-components/user-profile";
+import { sharePost } from "#/routes/_platform/community/-components/share-post";
 
 export const Route = createFileRoute("/_platform/community/$id/")({ component: Page });
 
 function Page() {
   const backend = useBackend();
   const params = useParams();
+  const requireUser = useRequireUser();
   const session = useSession();
 
   const id = params.id as string;
@@ -30,162 +33,133 @@ function Page() {
   const [loading, setLoading] = useState<boolean>(true);
   const [post, setPost] = useState<CommunityPost>();
 
-  const [isLiked, setIsLiked] = useState<boolean>(false);
-  const [likeCount, setLikeCount] = useState<number>(post?.likes || 0);
-
   async function handleLike() {
-    if (!post) return;
+    if (!post || !requireUser()) return;
 
-    if (isLiked) {
-      await backend.community
-        .unlikePost(post.id)
-        .then(() => {
-          setIsLiked(false);
-          setLikeCount((prev) => Math.max(0, prev - 1));
-          toast.success("You've unliked this post!");
-        })
-        .catch((error: Error) => {
-          console.error(error);
-          toast.error(error.message);
-        });
-    } else {
-      await backend.community
-        .likePost(post.id)
-        .then(() => {
-          setIsLiked(true);
-          setLikeCount((prev) => prev + 1);
-          toast.success("You've liked this post!");
-        })
-        .catch((error: Error) => {
-          console.error(error);
-          toast.error(error.message);
-        });
-    }
-  }
-
-  async function handleShare() {
-    if (!post) return;
-
-    const shareUrl = `${window.location.origin}/community/${post.id}`;
-    const shareText = `${post.title} – Check out this post`;
-
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: post.title,
-          text: shareText,
-          url: shareUrl,
-        });
-        toast.success("Post shared successfully.");
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") return;
-        console.error(error);
-        toast.error(error instanceof Error ? error.message : "Could not share the post.");
-      }
-    } else {
-      try {
-        await navigator.clipboard.writeText(shareUrl);
-        toast.success("Link copied to clipboard.");
-      } catch (error) {
-        console.error(error);
-        toast.error(error instanceof Error ? error.message : "Could not copy the post link.");
-      }
+    const liked = !post.liked;
+    try {
+      await (liked ? backend.community.likePost(post.id) : backend.community.unlikePost(post.id));
+      setPost({ ...post, liked, likes: post.likes + (liked ? 1 : -1) });
+    } catch (error) {
+      console.error(error);
+      toast.error(error instanceof Error ? error.message : "Could not update your like.");
     }
   }
 
   useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setPost(undefined);
     backend.community
       .getPost(id)
       .then((post) => {
-        setPost(post);
-        setIsLiked(post.liked);
-        setLikeCount(post.likes);
+        if (active) setPost(post);
       })
-      .catch((error: Error) => {
-        console.error(error);
-        toast.error(error.message);
-      })
+      .catch(console.error)
       .finally(() => {
-        setLoading(false);
+        if (active) setLoading(false);
       });
+    return () => {
+      active = false;
+    };
   }, [id, backend.community]);
 
-  if (loading) {
+  if (loading) return <Loading />;
+
+  if (!post) {
     return (
-      <div className={"my-20"}>
-        <LoadingSpinner />
-      </div>
+      <Empty page title={"Post not found"} description={"It may have been deleted, or the link may be wrong."}>
+        <Button asChild>
+          <Link href={"/community"}>Go to Community</Link>
+        </Button>
+      </Empty>
     );
   }
 
-  if (!post) {
-    return <div className={"my-20 text-center"}>Post not found.</div>;
-  }
-
   return (
-    <div className={"flex w-full gap-4 p-4 max-lg:flex-col"}>
-      {/* Content */}
-      <div className={"min-w-0 flex-1 space-y-4"}>
-        {/* Post Content */}
-        <Card>
-          <CardHeader className={"border-b"}>
-            {(post.type !== "general" || post.tags.length > 0) && (
-              <div className={"flex flex-wrap gap-2"}>
-                {post.type === "problem" && <Badge>Problem Statement</Badge>}
-                {post.tags.map((tag) => (
-                  <Badge key={tag} variant={"outline"}>
-                    {tag}
-                  </Badge>
-                ))}
-              </div>
-            )}
-            <CardTitle className={"text-2xl"}>
-              <h1 className="text-balance break-words">{post.title}</h1>
-            </CardTitle>
-            <CardDescription>{formatDateTime(post.createdAt)}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <RichViewer content={post.content} />
-          </CardContent>
-        </Card>
-
-        {/* Proposal Section */}
-        {post.type === "problem" && <ProposalSection data={post} />}
-
-        {/* Comment Section */}
-        <CommentSection data={post} />
-      </div>
-
-      {/* Sidebar */}
-      <div className={"space-y-4 lg:w-80"}>
-        {/* Post Details */}
-        <Card className={"gap-0 overflow-hidden p-0"}>
-          <ImageWrapper className={"h-auto w-full"} src={post.imageUrl} alt={post.title} />
-          <div className={"p-4"}>
-            <div className={"grid grid-cols-2 gap-2"}>
-              <Button aria-pressed={isLiked} variant={"outline"} size={"sm"} onClick={handleLike}>
-                <HeartIcon className={cn(isLiked && "fill-red-400 text-red-400")} />
-                <span>{likeCount} Likes</span>
-              </Button>
-              <Button variant={"outline"} size={"sm"} onClick={handleShare}>
-                <ShareIcon />
-                <span>Share</span>
-              </Button>
-              {post.user.id === session.user?.id && (
-                <Button className={"col-span-2"} variant={"outline"} size={"sm"} asChild>
-                  <Link href={`/community/manage/${post.id}`}>
-                    <EditIcon />
-                    <span>Edit</span>
-                  </Link>
-                </Button>
-              )}
+    <PageShell>
+      <article className={"border-b px-4 py-6 sm:px-6"}>
+        <div className={"max-w-prose"}>
+          <h1 className={"text-2xl leading-tight font-bold tracking-tight text-balance break-words sm:text-3xl"}>
+            {post.title}
+          </h1>
+          <div className={"mt-4 flex items-center gap-3"}>
+            <Avatar className={"size-10"}>
+              <ImageWrapper src={post.user.imageUrl} avatar />
+              <AvatarFallback>{post.user.firstName[0]}</AvatarFallback>
+            </Avatar>
+            <div className={"min-w-0 text-sm"}>
+              <Link className={"font-medium hover:underline"} href={`/users/${post.user.id}`}>
+                {post.user.fullName}
+              </Link>
+              <p className={"text-muted-foreground"}>
+                {[formatDate(post.createdAt), post.user.tagline].filter(Boolean).join(", ")}
+              </p>
             </div>
           </div>
-        </Card>
 
-        {/* User Profile */}
-        <UserProfile data={post.user} />
-      </div>
-    </div>
+          {(post.type === "problem" || post.tags.length > 0) && (
+            <div className={"mt-4 flex flex-wrap gap-1.5"}>
+              {post.type === "problem" && <Badge>Problem Statement</Badge>}
+              {post.tags.map((tag) => (
+                <Link key={tag} href={`/community?topic=${encodeURIComponent(tag)}`}>
+                  <Badge variant={"outline"} className={"hover:bg-accent"}>
+                    {tag}
+                  </Badge>
+                </Link>
+              ))}
+            </div>
+          )}
+
+          {post.type === "problem" && (!!post.budget || post.deadline) && (
+            <dl className={"mt-5 flex flex-wrap gap-x-10 gap-y-3 border-y py-3 text-sm"}>
+              {!!post.budget && (
+                <div>
+                  <dt className={"text-muted-foreground"}>Budget</dt>
+                  <dd className={"mt-0.5 text-lg font-semibold tabular-nums"}>
+                    {formatAmount(post.budget * 100, "usd")}
+                  </dd>
+                </div>
+              )}
+              {post.deadline && (
+                <div>
+                  <dt className={"text-muted-foreground"}>Needed By</dt>
+                  <dd className={"mt-0.5 text-lg font-semibold"}>{formatDate(post.deadline)}</dd>
+                </div>
+              )}
+            </dl>
+          )}
+
+          {post.imageUrl && (
+            <ImageWrapper className={"mt-5 max-h-96 w-full rounded-lg border"} src={post.imageUrl} alt={""} />
+          )}
+          <div className={"mt-5"}>
+            <RichViewer content={post.content} />
+          </div>
+
+          <div className={"mt-6 flex flex-wrap gap-2"}>
+            <Button aria-pressed={post.liked} variant={"outline"} onClick={handleLike}>
+              <HeartIcon className={cn(post.liked && "fill-primary text-primary")} />
+              <span>{formatCount(post.likes, "like")}</span>
+            </Button>
+            <Button variant={"outline"} onClick={() => sharePost(post)}>
+              <ShareIcon />
+              <span>Share</span>
+            </Button>
+            {post.user.id === session.user?.id && (
+              <Button variant={"outline"} asChild>
+                <Link href={`/community/manage/${post.id}`}>
+                  <EditIcon />
+                  <span>Edit Post</span>
+                </Link>
+              </Button>
+            )}
+          </div>
+        </div>
+      </article>
+
+      {post.type === "problem" && <ProposalSection data={post} />}
+      <CommentSection data={post} />
+    </PageShell>
   );
 }

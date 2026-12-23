@@ -1,19 +1,20 @@
-import { SearchIcon, XIcon } from "lucide-react";
+import { SearchIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import LoadingSpinner from "#/components/loading-spinner";
-import { Badge } from "#/components/ui/badge";
+import Loading from "#/components/loading";
 import { Button } from "#/components/ui/button";
+import Empty from "#/components/ui/empty";
 import { Input } from "#/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import useBackend from "#/lib/backend/client";
 import { ResourceGrant } from "#/lib/backend/schema";
+import { formatCount } from "#/lib/utils";
 import GrantCard from "#/routes/_platform/resources/-components/grant-card";
 
 export default function GrantsTab() {
   const backend = useBackend();
   const [grants, setGrants] = useState<ResourceGrant[]>([]);
-  const [filteredGrants, setFilteredGrants] = useState<ResourceGrant[]>([]);
+  const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [locationFilter, setLocationFilter] = useState("all");
@@ -26,9 +27,9 @@ export default function GrantsTab() {
       try {
         const data = await backend.resources.getGrants();
         setGrants(data);
-        setFilteredGrants(data);
       } catch (error) {
         console.error("Failed to fetch grants:", error);
+        setFailed(true);
       } finally {
         setLoading(false);
       }
@@ -37,129 +38,84 @@ export default function GrantsTab() {
     fetchGrants();
   }, [backend.resources]);
 
-  // Filter and search logic
-  useEffect(() => {
-    let filtered = grants;
-
-    // Search filter (includes location in search)
-    if (searchQuery.trim()) {
-      const query = searchQuery.toLowerCase();
-      filtered = filtered.filter(
-        (grant) =>
-          grant.name.toLowerCase().includes(query) ||
-          grant.provider.toLowerCase().includes(query) ||
-          grant.description?.toLowerCase().includes(query) ||
-          grant.location?.toLowerCase().includes(query) ||
-          grant.grant?.toLowerCase().includes(query),
-      );
-    }
-
-    // Location filter
-    if (locationFilter !== "all") {
-      filtered = filtered.filter((grant) => grant.location === locationFilter);
-    }
-
-    setFilteredGrants(filtered);
-  }, [grants, searchQuery, locationFilter]);
+  const query = searchQuery.trim().toLowerCase();
+  const filteredGrants = grants.filter(
+    (grant) =>
+      (locationFilter === "all" || grant.location === locationFilter) &&
+      (!query ||
+        [grant.name, grant.provider, grant.description, grant.location, grant.grant].some((text) =>
+          text?.toLowerCase().includes(query),
+        )),
+  );
 
   const clearFilters = () => {
     setSearchQuery("");
     setLocationFilter("all");
   };
 
-  const hasActiveFilters = searchQuery.trim() || locationFilter !== "all";
+  const hasActiveFilters = !!query || locationFilter !== "all";
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-16">
-        <LoadingSpinner />
-      </div>
-    );
+  if (loading) return <Loading />;
+
+  if (failed) {
+    return <Empty title={"Grants could not load"} description={"Check your connection, then refresh the page."} />;
   }
 
+  if (grants.length === 0) return <Empty title={"No grants yet"} />;
+
   return (
-    <div className="space-y-6">
-      {/* Simple Search and Filter Bar */}
-      <div className="flex flex-col gap-4 sm:flex-row">
-        {/* Search Input */}
-        <div className="relative flex-1">
-          <SearchIcon className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 transform text-muted-foreground" />
+    <>
+      <div className={"flex flex-wrap items-center gap-2 border-b px-4 py-3 sm:px-6"}>
+        <div className={"relative flex-1 max-sm:basis-full sm:max-w-sm"}>
+          <SearchIcon
+            aria-hidden={"true"}
+            className={"absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"}
+          />
           <Input
-            aria-label="Search Grants"
-            placeholder="Search grants by name, provider, location, description, or funding…"
+            aria-label={"Search Grants"}
+            className={"pl-9"}
+            placeholder={"Search grants…"}
+            type={"search"}
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10"
+            onChange={(event) => setSearchQuery(event.target.value)}
           />
         </div>
-
-        {/* Location Filter */}
-        <div className="min-w-[200px]">
-          <Select value={locationFilter} onValueChange={setLocationFilter}>
-            <SelectTrigger aria-label="Location">
-              <SelectValue placeholder="All locations" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All locations</SelectItem>
-              {uniqueLocations.map((location) => (
-                <SelectItem key={location} value={location!}>
-                  {location}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        {/* Clear Filters */}
+        <Select value={locationFilter} onValueChange={setLocationFilter}>
+          <SelectTrigger aria-label={"Location"} className={"w-44 max-sm:flex-1"}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={"all"}>All Locations</SelectItem>
+            {uniqueLocations.map((location) => (
+              <SelectItem key={location} value={location!}>
+                {location}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         {hasActiveFilters && (
-          <Button variant="outline" onClick={clearFilters}>
-            <XIcon className="mr-1 h-4 w-4" />
+          <Button variant={"ghost"} onClick={clearFilters}>
             Clear
           </Button>
         )}
+        <p className={"text-sm text-muted-foreground sm:ml-auto"} aria-live={"polite"}>
+          {formatCount(filteredGrants.length, "grant")}
+        </p>
       </div>
 
-      {/* Results Info */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <h2 className="text-xl font-semibold">
-            {filteredGrants.length} grant{filteredGrants.length !== 1 ? "s" : ""}
-            {hasActiveFilters ? " found" : " available"}
-          </h2>
-
-          {/* Active Filter Badges */}
-          <div className="flex gap-2">
-            {searchQuery.trim() && <Badge variant="secondary">Search: "{searchQuery}"</Badge>}
-            {locationFilter !== "all" && <Badge variant="secondary">{locationFilter}</Badge>}
-          </div>
-        </div>
-      </div>
-
-      {/* FULL WIDTH Grants List */}
-      <div className="space-y-4">
-        {filteredGrants.map((grant: ResourceGrant) => (
-          <div key={grant.id} className="w-full">
-            <GrantCard grant={grant} />
-          </div>
-        ))}
-      </div>
-
-      {/* No Results */}
-      {filteredGrants.length === 0 && !loading && (
-        <div className="py-16 text-center">
-          {hasActiveFilters ? (
-            <div className="space-y-3">
-              <p className="text-lg text-muted-foreground">No grants match your search</p>
-              <Button variant="outline" onClick={clearFilters}>
-                <XIcon className="mr-2 h-4 w-4" />
-                Clear filters
-              </Button>
-            </div>
-          ) : (
-            <p className="text-lg text-muted-foreground">No grants available yet.</p>
-          )}
-        </div>
+      {filteredGrants.length > 0 ? (
+        <ul className={"divide-y"}>
+          {filteredGrants.map((grant) => (
+            <GrantCard key={grant.id} grant={grant} />
+          ))}
+        </ul>
+      ) : (
+        <Empty title={"No grants match your search"}>
+          <Button variant={"outline"} onClick={clearFilters}>
+            Clear Filters
+          </Button>
+        </Empty>
       )}
-    </div>
+    </>
   );
 }

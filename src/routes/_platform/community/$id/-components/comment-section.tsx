@@ -1,17 +1,16 @@
-import { SendIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import LoadingSpinner from "#/components/loading-spinner";
-import { Avatar, AvatarFallback } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
-import { Card, CardContent, CardHeader } from "#/components/ui/card";
+import { Skeleton } from "#/components/ui/skeleton";
 import { Textarea } from "#/components/ui/textarea";
-import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/lib/backend/client";
 import { CommunityComment, CommunityPost } from "#/lib/backend/connectors/community";
+import Link from "#/lib/navigation";
 import { usePrompt } from "#/lib/providers/prompt";
 import { useSession } from "#/lib/providers/session";
+import { formatCount } from "#/lib/utils";
+import Section from "#/routes/_platform/-components/section";
 import CommentItems from "#/routes/_platform/community/$id/-components/comment-items";
 
 export default function CommentSection(props: { data: CommunityPost }) {
@@ -52,10 +51,9 @@ export default function CommentSection(props: { data: CommunityPost }) {
       const newTopComment = await backend.community.postComment(props.data.id, comment.trim());
       setComments((prev) => [newTopComment, ...prev]);
       setNewComment("");
-      toast.success("Comment posted successfully");
     } catch (error) {
       console.error("Failed to post comment:", error);
-      toast.error("Failed to post comment");
+      toast.error("Could not post your comment.");
     } finally {
       setPostingComment(false);
     }
@@ -79,10 +77,10 @@ export default function CommentSection(props: { data: CommunityPost }) {
       };
 
       setComments((prev) => removeCommentRecursive(prev, commentId));
-      toast.success("Deleted comment");
+      toast.success("Comment deleted.");
     } catch (error) {
       console.error("Failed to delete comment", error);
-      toast.error("Failed to delete comment");
+      toast.error("Could not delete your comment.");
     }
   }
 
@@ -102,61 +100,65 @@ export default function CommentSection(props: { data: CommunityPost }) {
       });
   }, [backend.community, props.data.id]);
 
+  const total = comments.reduce(function count(sum: number, comment): number {
+    return (comment.replies ?? []).reduce(count, sum + 1);
+  }, 0);
+
   return (
-    <Card>
-      <CardHeader className={"flex items-center gap-2"}>
-        <Avatar>
-          <ImageWrapper src={user?.imageUrl} avatar />
-          <AvatarFallback>{user?.firstName[0] ?? "?"}</AvatarFallback>
-        </Avatar>
-        <Textarea
-          className={"min-h-8 flex-1 resize-none"}
-          aria-label="Comment"
-          placeholder={user ? "Write a comment…" : "Sign in to write a comment."}
-          disabled={postingComment || !user}
-          value={comment}
-          onKeyDown={(e) => {
-            if (e.key !== "Enter" || e.shiftKey) return;
-            e.preventDefault();
-            handleComment();
-          }}
-          onChange={(e) => setNewComment(e.target.value)}
-        />
-        <Button
-          aria-label="Post Comment"
-          size="icon"
-          disabled={postingComment || !comment.trim()}
-          onClick={handleComment}
-        >
-          <SendIcon />
-        </Button>
-      </CardHeader>
-      <CardContent>
-        {/* Loading */}
-        {loading && (
-          <div className={"my-5"}>
-            <LoadingSpinner />
-          </div>
-        )}
+    <div id={"comments"}>
+      <Section title={"Comments"} description={total > 0 ? formatCount(total, "comment") : undefined}>
+        <div className={"max-w-prose"}>
+          {user ? (
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handleComment();
+              }}
+            >
+              <Textarea
+                aria-label={"Comment"}
+                className={"min-h-20"}
+                disabled={postingComment}
+                placeholder={"Write a comment…"}
+                value={comment}
+                onChange={(event) => setNewComment(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return;
+                  event.preventDefault();
+                  void handleComment();
+                }}
+              />
+              <Button className={"mt-2"} type={"submit"} disabled={postingComment || !comment.trim()}>
+                {postingComment ? "Posting…" : "Post Comment"}
+              </Button>
+            </form>
+          ) : (
+            <p className={"text-sm text-muted-foreground"}>
+              <Link
+                className={"font-medium text-primary hover:underline"}
+                href={`/auth?redirect=${encodeURIComponent(`/community/${props.data.id}`)}`}
+              >
+                Sign in
+              </Link>{" "}
+              to write a comment.
+            </p>
+          )}
 
-        {/* No Items */}
-        {!loading && comments.length === 0 && (
-          <div className={"my-5 text-center"}>
-            <p className={"text-sm text-muted-foreground"}>No comments yet.</p>
+          <div className={"mt-6"}>
+            {loading && <Skeleton className={"h-20 w-full"} />}
+            {!loading && comments.length === 0 && <p className={"text-sm text-muted-foreground"}>No comments yet.</p>}
+            {comments.length > 0 && (
+              <CommentItems
+                postId={props.data.id}
+                currentUser={user}
+                comments={comments}
+                onReplyAdded={handleReplyAdded}
+                onDeleteComment={handleDeleteComment}
+              />
+            )}
           </div>
-        )}
-
-        {/* With Items */}
-        {comments.length > 0 && (
-          <CommentItems
-            postId={props.data.id}
-            currentUser={user}
-            comments={comments}
-            onReplyAdded={handleReplyAdded}
-            onDeleteComment={handleDeleteComment}
-          />
-        )}
-      </CardContent>
-    </Card>
+        </div>
+      </Section>
+    </div>
   );
 }

@@ -23,5 +23,5 @@ function Layout(props: LayoutProps) {
     };
   }, [hideAdvisorButton, showAdvisorButton]);
 
-  return props.children;
+  return <main className={"contents"}>{props.children}</main>;
 }

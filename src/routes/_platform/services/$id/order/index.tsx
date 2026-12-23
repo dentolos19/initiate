@@ -1,30 +1,35 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createFileRoute } from "@tanstack/react-router";
-import { ArrowLeftIcon, ShoppingCartIcon } from "lucide-react";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import LoadingSpinner from "#/components/loading-spinner";
-import { Badge } from "#/components/ui/badge";
+import Loading from "#/components/loading";
 import { Button } from "#/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "#/components/ui/card";
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "#/components/ui/form";
+import Empty from "#/components/ui/empty";
+import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "#/components/ui/form";
+import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import { Textarea } from "#/components/ui/textarea";
 import Form from "#/components/ui/wrappers/form";
 import Image from "#/components/ui/wrappers/image";
+import { getSession } from "#/lib/auth/auth.functions";
 import useBackend from "#/lib/backend/client";
 import { Service, ServicePlan } from "#/lib/backend/schema";
 import Link, { useParams, useRouter, useSearchParams } from "#/lib/navigation";
-import domains from "#/lib/store/domains";
-import { formatPrice, getLabel } from "#/lib/utils";
+import { formatPrice, formatPriceModel } from "#/lib/utils";
 
 const schema = z.object({
   instructions: z.string().optional(),
 });
 
-export const Route = createFileRoute("/_platform/services/$id/order/")({ component: Page });
+export const Route = createFileRoute("/_platform/services/$id/order/")({
+  beforeLoad: async ({ location }) => {
+    const session = await getSession();
+    if (!session) throw redirect({ href: `/auth?redirect=${encodeURIComponent(location.href)}` });
+  },
+  component: Page,
+});
 
 function Page() {
   const backend = useBackend();
@@ -44,7 +49,7 @@ function Page() {
     backend: typeof backend.service;
   }>();
 
-  const form = useForm({ resolver: zodResolver(schema) });
+  const form = useForm({ defaultValues: { instructions: "" }, resolver: zodResolver(schema) });
 
   function createSubmitHandler() {
     return form.handleSubmit(async (values) => {
@@ -66,10 +71,6 @@ function Page() {
           toast.error(error.message);
         });
     });
-  }
-
-  function handleCancel() {
-    router.push(`/services/${id}?planId=${planId}`);
   }
 
   useEffect(() => {
@@ -107,13 +108,11 @@ function Page() {
 
   if (!planId) {
     return (
-      <div className="my-20 px-4 text-center">
-        <h1 className="text-lg font-medium">No Plan Selected</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Choose a plan on the service page to order it.</p>
-        <Button asChild className="mt-6">
+      <Empty page title={"No plan selected"} description={"Choose a plan on the service page to order it."}>
+        <Button asChild>
           <Link href={`/services/${id}`}>Back to Service</Link>
         </Button>
-      </div>
+      </Empty>
     );
   }
 
@@ -123,107 +122,87 @@ function Page() {
     loadedSelection.planId !== planId ||
     loadedSelection.backend !== backend.service
   ) {
-    return (
-      <div className={"my-20"}>
-        <LoadingSpinner />
-      </div>
-    );
+    return <Loading />;
   }
 
   if (!service || !plan) {
-    return <div className={"my-20 text-center"}>Service or plan not found.</div>;
+    return (
+      <Empty page title={"This plan is not available"} description={"It may have changed since you opened the page."}>
+        <Button asChild>
+          <Link href={`/services/${id}`}>Back to Service</Link>
+        </Button>
+      </Empty>
+    );
   }
 
+  const submitting = form.formState.isSubmitting;
+
   return (
-    <Form className={"flex w-full gap-4 p-4 max-lg:flex-col sm:p-6"} form={form} onSubmit={createSubmitHandler()}>
-      {/* Left */}
-      <div className={"flex-1 space-y-4"}>
-        {/* Service Information */}
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <h1>Order Service</h1>
-            </CardTitle>
-            <CardDescription>Check the details before you pay.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className={"flex border bg-card"}>
-              <Image className={"aspect-square size-30"} src={service.imageUrl} alt={service.name} />
-              <div className={"flex flex-1 flex-col justify-between p-4"}>
-                <div>
-                  <h2 className={"text-lg font-bold"}>{service.name}</h2>
-                  <p className={"text-sm text-muted-foreground"}>{service.tagline || "No tagline available."}</p>
-                </div>
-                <div className={"flex gap-1"}>
-                  {service.tags.map((tag) => (
-                    <Badge key={tag} variant={"outline"}>
-                      {getLabel(domains, tag, tag)}
-                    </Badge>
-                  ))}
-                </div>
+    <PageShell>
+      <PageHeader>
+        <PageHeading>
+          <PageTitle>Order Service</PageTitle>
+          <PageDescription>Tell the provider what you need, then continue to payment.</PageDescription>
+        </PageHeading>
+      </PageHeader>
+      <Form className={"grid lg:grid-cols-[minmax(0,1fr)_22rem]"} form={form} onSubmit={createSubmitHandler()}>
+        <div className={"space-y-6 p-4 sm:p-6"}>
+          <div className={"flex items-center gap-4"}>
+            <Image className={"size-16 shrink-0 rounded-lg border"} src={service.imageUrl} alt={service.name} />
+            <div className={"min-w-0"}>
+              <h2 className={"font-semibold"}>{service.name}</h2>
+              {service.tagline && <p className={"text-sm text-muted-foreground"}>{service.tagline}</p>}
+            </div>
+          </div>
+
+          <FormField
+            control={form.control}
+            name={"instructions"}
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Instructions for the Provider (Optional)</FormLabel>
+                <FormControl>
+                  <Textarea {...field} className={"min-h-40"} disabled={submitting} />
+                </FormControl>
+                <FormDescription>
+                  Include dates, links, and anything the provider should know before starting.
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
+
+        <aside className={"border-t bg-muted/50 p-4 sm:p-6 lg:border-t-0 lg:border-l"}>
+          <h2 className={"text-lg font-semibold tracking-tight"}>Order Summary</h2>
+          <dl className={"mt-3 text-sm"}>
+            <div className={"flex justify-between gap-4 border-b py-3"}>
+              <dt className={"text-muted-foreground"}>Plan</dt>
+              <dd className={"text-right font-medium"}>{plan.name}</dd>
+            </div>
+            {plan.priceData && (
+              <div className={"flex justify-between gap-4 border-b py-3"}>
+                <dt className={"text-muted-foreground"}>Billing</dt>
+                <dd className={"text-right font-medium"}>{formatPriceModel(plan.priceData)}</dd>
               </div>
+            )}
+            <div className={"flex items-baseline justify-between gap-4 py-3"}>
+              <dt className={"font-medium"}>Price</dt>
+              <dd className={"text-right text-xl font-semibold tabular-nums"}>
+                {plan.priceData ? formatPrice(plan.priceData) : "Price on request"}
+              </dd>
             </div>
-          </CardContent>
-        </Card>
-
-        {/* Service Configuration */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Service Configuration</CardTitle>
-            <CardDescription>Configure your service options and review the pricing details.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <FormField
-              control={form.control}
-              name={"instructions"}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Instructions</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      value={field.value}
-                      placeholder={"I want this service to have…"}
-                      onChange={field.onChange}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Right */}
-      <div className={"lg:min-w-80"}>
-        <Card>
-          <CardHeader>
-            <CardTitle>Order Summary</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className={"flex justify-between"}>
-              <span className={"text-sm text-muted-foreground"}>{plan.name}</span>
-              <span className={"text-sm font-bold"}>{plan.priceData ? formatPrice(plan.priceData) : "Unknown"}</span>
-            </div>
-          </CardContent>
-          <CardFooter className={"flex-col gap-2"}>
-            <Button className={"w-full"} type={"submit"} variant={"default"} disabled={form.formState.isSubmitting}>
-              <ShoppingCartIcon />
-              <span>Continue to Payment</span>
+          </dl>
+          <div className={"mt-3 grid gap-2"}>
+            <Button size={"lg"} type={"submit"} disabled={submitting}>
+              {submitting ? "Creating Order…" : "Continue to Payment"}
             </Button>
-            <Button
-              className={"w-full"}
-              type={"button"}
-              variant={"outline"}
-              disabled={form.formState.isSubmitting}
-              onClick={handleCancel}
-            >
-              <ArrowLeftIcon />
-              <span>Back to Service</span>
+            <Button size={"lg"} variant={"ghost"} asChild>
+              <Link href={`/services/${id}`}>Back to Service</Link>
             </Button>
-          </CardFooter>
-        </Card>
-      </div>
-    </Form>
+          </div>
+        </aside>
+      </Form>
+    </PageShell>
   );
 }

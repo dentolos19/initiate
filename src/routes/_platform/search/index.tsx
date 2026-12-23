@@ -1,25 +1,26 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { EyeIcon, SparklesIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { SearchIcon } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
 import Markdown from "react-markdown";
 
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
-import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
-import { Skeleton } from "#/components/ui/skeleton";
+import Empty from "#/components/ui/empty";
+import { PageContent, PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/lib/backend/client";
-import { Service } from "#/lib/backend/schema";
+import { Organization, Service, User } from "#/lib/backend/schema";
 import Link, { useRouter, useSearchParams } from "#/lib/navigation";
 import { useAdvisor } from "#/lib/providers/advisor";
-import domains from "#/lib/store/domains";
-import { getLabel } from "#/lib/utils";
-import SearchOrganizations from "#/routes/_platform/search/-components/search-organization";
-import SearchServices from "#/routes/_platform/search/-components/search-services";
-import SearchUsers from "#/routes/_platform/search/-components/search-users";
+import OrganizationCard from "#/routes/_platform/-components/organization-card";
+import ServiceGrid, { ServiceGridSkeleton } from "#/routes/_platform/-components/service-grid";
+import UserCard from "#/routes/_platform/-components/user-card";
 
 export const Route = createFileRoute("/_platform/search/")({ component: Page });
+
+const tabs = ["services", "organizations", "users"] as const;
+
+type Results = { organizations: Organization[]; services: Service[]; users: User[] };
 
 function Page() {
   const backend = useBackend();
@@ -27,121 +28,179 @@ function Page() {
   const searchParams = useSearchParams();
   const { askAdvisor } = useAdvisor();
 
-  const query = searchParams.get("query") as string;
-  const tab = (searchParams.get("tab") as string) ?? "services";
+  const query = searchParams.get("query")?.trim() ?? "";
+  const tab = tabs.find((tab) => tab === searchParams.get("tab")) ?? "services";
 
-  const [serviceLoading, setServiceLoading] = useState<boolean>(false);
-  const [service, setService] = useState<Service>();
+  const [results, setResults] = useState<{ [Key in keyof Results]?: Results[Key] | "error" }>({});
+  const [suggestion, setSuggestion] = useState<Service>();
 
   function setTab(value: string) {
-    const newSearchParams = new URLSearchParams(searchParams);
-    newSearchParams.set("tab", value);
-
-    router.push(`?${newSearchParams.toString()}`);
-  }
-
-  function askAI(service: Service) {
-    askAdvisor(`Can you help me understand more about the service "${service.name}"?`);
+    const next = new URLSearchParams(searchParams);
+    next.set("tab", value);
+    router.replace(`?${next}`);
   }
 
   useEffect(() => {
+    setResults({});
     if (!query) return;
-    setServiceLoading(true);
+    let active = true;
+
+    function load<Key extends keyof Results>(key: Key, request: Promise<Results[Key]>) {
+      request
+        .catch((error) => {
+          console.error(error);
+          return "error" as const;
+        })
+        .then((loaded) => {
+          if (active) setResults((current) => ({ ...current, [key]: loaded }));
+        });
+    }
+
+    load("services", backend.service.searchServices(query));
+    load("organizations", backend.organization.searchOrganizations(query));
+    load("users", backend.user.searchUsers(query));
+    return () => {
+      active = false;
+    };
+  }, [backend.organization, backend.service, backend.user, query]);
+
+  useEffect(() => {
+    setSuggestion(undefined);
+    if (!query) return;
+    let active = true;
+    // Most searches have no close match, so a missing suggestion is not an error.
     backend.market
       .curateServices(query)
       .then((service) => {
-        setService(service);
+        if (active) setSuggestion(service);
       })
-      .catch(() => setService(undefined))
-      .finally(() => {
-        setServiceLoading(false);
-      });
-  }, [query, backend.market]);
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [backend.market, query]);
+
+  if (!query) {
+    return (
+      <Empty
+        page
+        icon={SearchIcon}
+        title={"Search Initiate"}
+        description={"Use the search bar above. You can describe a problem in your own words."}
+      >
+        <Button variant={"outline"} asChild>
+          <Link href={"/market"}>Browse the Market</Link>
+        </Button>
+      </Empty>
+    );
+  }
+
+  function count(key: keyof Results) {
+    const items = results[key];
+    return Array.isArray(items) ? <span className={"text-xs text-muted-foreground"}>{items.length}</span> : null;
+  }
 
   return (
-    <div className={"w-full space-y-2 p-4 sm:p-6"}>
-      <h1 className="sr-only">Search Results</h1>
-      {/* Curator Loading */}
-      {serviceLoading && (
-        <div className={"flex h-auto flex-col rounded-lg border-b bg-card md:h-40 md:flex-row"}>
-          <Skeleton className={"aspect-square h-40 w-full md:h-full md:w-auto"} />
-          <div className={"flex flex-1 flex-col justify-between p-4"}>
-            <div>
-              <Skeleton className={"mb-2 h-6 w-full max-w-80"} />
-              <Skeleton className={"mb-4 h-4 w-full max-w-40"} />
-            </div>
-            <div>
-              <Skeleton className={"h-8 w-full"} />
-            </div>
-          </div>
-        </div>
-      )}
+    <PageShell>
+      <PageHeader>
+        <PageHeading>
+          <PageTitle className={"break-words"}>{query}</PageTitle>
+          <PageDescription>Search results</PageDescription>
+        </PageHeading>
+      </PageHeader>
 
-      {/* Curated Result */}
-      {!serviceLoading && service && (
-        <div className={"flex flex-col overflow-hidden rounded-lg border bg-card md:flex-row"}>
-          <ImageWrapper className={"aspect-square h-auto w-full md:w-50"} src={service.imageUrl} alt={"Image"} />
-          <div className={"flex flex-1 flex-col justify-between gap-2 p-4"}>
-            <div className={"flex flex-col gap-4 lg:flex-row lg:justify-between"}>
-              <div className={"flex-1"}>
-                <h2 className={"mb-1 text-lg font-bold"}>{service.name}</h2>
-                <div className={"mb-2 flex flex-wrap gap-1"}>
-                  {service.tags.map((tag) => (
-                    <Badge key={tag} variant={"outline"}>
-                      {getLabel(domains, tag, tag || "Uncategorized")}
-                    </Badge>
-                  ))}
-                </div>
-                <p className={"text-muted-foreground"}>{service.tagline ?? "No tagline provided."}</p>
-              </div>
-              <div className={"flex flex-col gap-2 sm:flex-row lg:flex-col xl:flex-row"}>
-                <Button variant={"default"} onClick={() => askAI(service)} className={"w-full sm:w-auto"}>
-                  <SparklesIcon />
-                  <span>Ask AI</span>
-                </Button>
-                <Button variant={"outline"} asChild className={"w-full sm:w-auto"}>
-                  <Link href={`/services/${service.id}`}>
-                    <EyeIcon />
-                    <span>View Service</span>
-                  </Link>
-                </Button>
+      {suggestion && (
+        <section aria-labelledby={"suggestion-title"} className={"border-b bg-accent/40 px-4 py-5 sm:px-6"}>
+          <div className={"flex gap-4 max-md:flex-col md:items-center"}>
+            <ImageWrapper
+              className={"size-18 shrink-0 rounded-lg border sm:size-24"}
+              src={suggestion.imageUrl}
+              alt={suggestion.name}
+            />
+            <div className={"min-w-0 flex-1"}>
+              <p className={"text-sm text-muted-foreground"}>Suggested by the AI Advisor</p>
+              <h2 id={"suggestion-title"} className={"mt-0.5 text-lg font-semibold"}>
+                {suggestion.name}
+              </h2>
+              <div className={"prose prose-sm mt-1 max-w-prose dark:prose-invert"}>
+                <Markdown>{suggestion.summary ?? suggestion.tagline ?? ""}</Markdown>
               </div>
             </div>
-            <Alert>
-              <SparklesIcon />
-              <AlertTitle>I have curated this service for you!</AlertTitle>
-              <AlertDescription>
-                <div className={"prose prose-sm max-w-none dark:prose-invert"}>
-                  <Markdown>{service.summary}</Markdown>
-                </div>
-              </AlertDescription>
-            </Alert>
+            <div className={"flex shrink-0 flex-wrap gap-2"}>
+              <Button
+                variant={"outline"}
+                onClick={() => askAdvisor(`Can you help me understand more about the service "${suggestion.name}"?`)}
+              >
+                Ask About It
+              </Button>
+              <Button asChild>
+                <Link href={`/services/${suggestion.id}`}>View Service</Link>
+              </Button>
+            </div>
           </div>
-        </div>
+        </section>
       )}
 
-      <Tabs value={tab} onValueChange={(value) => setTab(value)}>
-        <TabsList className={"w-full border-b bg-card"}>
-          <TabsTrigger value={"services"}>Services</TabsTrigger>
-          <TabsTrigger value={"organizations"}>Organizations</TabsTrigger>
-          <TabsTrigger value={"users"}>Users</TabsTrigger>
+      <Tabs className={"gap-0"} value={tab} onValueChange={setTab}>
+        <TabsList variant={"line"} aria-label={"Result Type"}>
+          <TabsTrigger value={"services"}>Services {count("services")}</TabsTrigger>
+          <TabsTrigger value={"organizations"}>Organizations {count("organizations")}</TabsTrigger>
+          <TabsTrigger value={"users"}>People {count("users")}</TabsTrigger>
         </TabsList>
 
-        {/* Service Results */}
-        <TabsContent value={"services"}>
-          <SearchServices />
-        </TabsContent>
-
-        {/* Organizations Results */}
-        <TabsContent value={"organizations"}>
-          <SearchOrganizations />
-        </TabsContent>
-
-        {/* Users Results */}
-        <TabsContent value={"users"}>
-          <SearchUsers />
-        </TabsContent>
+        <PageContent>
+          <TabsContent value={"services"}>
+            <ResultList
+              empty={"No services match your search"}
+              items={results.services}
+              render={(services) => <ServiceGrid services={services} />}
+            />
+          </TabsContent>
+          <TabsContent value={"organizations"}>
+            <ResultList
+              empty={"No organizations match your search"}
+              items={results.organizations}
+              render={(organizations) => (
+                <div className={"grid gap-3 sm:grid-cols-2 xl:grid-cols-3"}>
+                  {organizations.map((organization) => (
+                    <OrganizationCard key={organization.id} data={organization} />
+                  ))}
+                </div>
+              )}
+            />
+          </TabsContent>
+          <TabsContent value={"users"}>
+            <ResultList
+              empty={"No people match your search"}
+              items={results.users}
+              render={(users) => (
+                <div className={"grid gap-3 sm:grid-cols-2 xl:grid-cols-3"}>
+                  {users.map((user) => (
+                    <UserCard key={user.id} data={user} />
+                  ))}
+                </div>
+              )}
+            />
+          </TabsContent>
+        </PageContent>
       </Tabs>
-    </div>
+    </PageShell>
   );
+}
+
+function ResultList<T>(props: { empty: string; items?: T[] | "error"; render: (items: T[]) => ReactNode }) {
+  if (!props.items) return <ServiceGridSkeleton />;
+  if (props.items === "error") {
+    return <Empty title={"This search did not work"} description={"Wait a moment, then try again."} />;
+  }
+  if (props.items.length === 0) {
+    return (
+      <Empty title={props.empty} description={"Try fewer words, or describe the problem instead."}>
+        <Button variant={"outline"} asChild>
+          <Link href={"/market"}>Browse the Market</Link>
+        </Button>
+      </Empty>
+    );
+  }
+  return props.render(props.items);
 }
