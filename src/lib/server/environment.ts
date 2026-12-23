@@ -22,7 +22,7 @@ export const TURNSTILE_SITE_KEY = process.env.TURNSTILE_SITE_KEY as string;
 
 // Cloudflare RealtimeKit
 export const REALTIMEKIT_APP_ID = process.env.REALTIMEKIT_APP_ID as string;
-export const REALTIMEKIT_PRESET_NAME = "group_call_host";
+export const REALTIMEKIT_PRESET_NAME = "member";
 
 // OpenRouter
 export const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY as string;

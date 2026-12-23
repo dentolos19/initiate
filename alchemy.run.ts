@@ -99,6 +99,19 @@ export const Queues = Effect.gen(function* () {
   };
 });
 
+/**
+ * The RealtimeKit app behind calls. Production owns it and its preset, and every other stage only looks it up, because
+ * Cloudflare has no API to delete an app that a stage leaves behind. The Worker names the preset in `environment.ts`.
+ * See decision 0009.
+ */
+export const Calls = Effect.gen(function* () {
+  const { stage } = yield* Stack;
+  if (stage !== productionStage) return Cloudflare.RealtimeKit.App.lookup({ name: workerName });
+  const app = yield* Cloudflare.RealtimeKit.App("Calls", { name: workerName });
+  yield* Cloudflare.RealtimeKit.Preset("Member", { appId: app.appId, name: "member" });
+  return app;
+});
+
 export const App = Cloudflare.Website.Vite(
   "App",
   Effect.gen(function* () {
@@ -106,6 +119,7 @@ export const App = Cloudflare.Website.Vite(
     const name = yield* names;
     const queues = yield* Queues;
     const captcha = yield* Captcha;
+    const calls = yield* Calls;
     const production = stage === productionStage;
     const development = process.env.ALCHEMY_DEV === "true";
     // The name on emails and OpenRouter requests, marked outside production so they are told apart.
@@ -134,12 +148,11 @@ export const App = Cloudflare.Website.Vite(
         BETTER_AUTH_URL: production
           ? [domain.name, ...domain.aliases].map((hostname) => `https://${hostname}`).join(",")
           : Cloudflare.Worker.URL,
-        // Calls: the app's own Cloudflare API token, never the deployment token, and the `initiate` RealtimeKit app,
-        // all read from secrets. Deployed stages fail to plan without them; local development runs without them and
-        // only calls fail. The shell's `CLOUDFLARE_ACCOUNT_ID` comes first and is the same account. See decision 0003.
+        // The app's own Cloudflare API token, never the deployment token. Deployed stages fail to plan without it; local
+        // development runs without it and only calls fail. See decision 0003.
         CLOUDFLARE_APP_TOKEN: development ? optional("CLOUDFLARE_APP_TOKEN") : secret("CLOUDFLARE_APP_TOKEN"),
-        CLOUDFLARE_ACCOUNT_ID: development ? optional("CLOUDFLARE_ACCOUNT_ID") : secret("CLOUDFLARE_ACCOUNT_ID"),
-        REALTIMEKIT_APP_ID: development ? optional("REALTIMEKIT_APP_ID") : secret("REALTIMEKIT_APP_ID"),
+        CLOUDFLARE_ACCOUNT_ID: calls.accountId,
+        REALTIMEKIT_APP_ID: calls.appId,
         EMAIL_FROM_ADDRESS: "apps@dennise.me",
         EMAIL_FROM_NAME: displayName,
         OPENROUTER_API_KEY: secret("OPENROUTER_API_KEY"),

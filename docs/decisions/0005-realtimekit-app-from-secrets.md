@@ -1,6 +1,6 @@
 # 0005. Read the RealtimeKit App From Secrets
 
-- Status: Accepted
+- Status: Superseded by 0009
 - Date: 2026-12-20
 - Supersedes: The `RealtimeKit.App` resource in [0002](0002-alchemy-and-infisical.md), and the derived app and local fallback in [0003](0003-app-cloudflare-token.md).
 
