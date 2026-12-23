@@ -51,31 +51,24 @@ export default function PlanDialog(props: {
 
   function createSubmitHandler() {
     return form.handleSubmit(async (data) => {
-      if (props.plan) {
-        await backend.service
-          .updateServicePlan(props.service.id, props.plan.id, data)
-          .then(() => {
-            toast.success("Plan saved successfully!");
-          })
-          .catch((error: Error) => {
-            toast.error(error.message);
-          });
-      } else {
-        await backend.service
-          .createServicePlan(props.service.id, {
+      try {
+        if (props.plan) {
+          await backend.service.updateServicePlan(props.service.id, props.plan.id, data);
+          toast.success("Plan saved.");
+        } else {
+          await backend.service.createServicePlan(props.service.id, {
             ...data,
             data: {
               type: data.type,
               currency: data.currency,
-              unit_amount: data.amount * 100,
+              unit_amount: Math.round(data.amount * 100),
             },
-          })
-          .then(() => {
-            toast.success("Plan created successfully!");
-          })
-          .catch((error: Error) => {
-            toast.error(error.message);
           });
+          toast.success("Plan created.");
+        }
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Could not save the plan.");
+        return;
       }
 
       props.reloadCallback?.();
@@ -86,14 +79,14 @@ export default function PlanDialog(props: {
   function createDeleteHandler() {
     return async () => {
       if (!props.plan) return;
-      await backend.service
-        .deleteServicePlan(props.service.id, props.plan.id)
-        .then(() => {
-          toast.success("Plan deleted successfully!");
-        })
-        .catch((error: Error) => {
-          toast.error(error.message);
-        });
+
+      try {
+        await backend.service.deleteServicePlan(props.service.id, props.plan.id);
+        toast.success("Plan deleted.");
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Could not delete the plan.");
+        return;
+      }
 
       props.reloadCallback?.();
       props.setOpen?.(false);
@@ -106,6 +99,7 @@ export default function PlanDialog(props: {
 
   useEffect(() => {
     if (!props.open) return;
+    const price = props.plan?.priceData;
     reset({
       id: props.plan?.id,
       name: props.plan?.name,
@@ -114,16 +108,7 @@ export default function PlanDialog(props: {
       default: props.plan?.default ?? false,
       type: props.plan?.priceData?.type ?? "one_time",
       currency: props.plan?.priceData?.currency ?? "sgd",
-      ...(() => {
-        switch (props.plan?.priceData?.type) {
-          case "one_time": {
-            return { amount: props.plan.priceData.unit_amount / 100 };
-          }
-          default: {
-            return { amount: 5 };
-          }
-        }
-      })(),
+      amount: price && "unit_amount" in price ? price.unit_amount / 100 : 5,
     });
   }, [props.open, props.plan, reset]);
 
@@ -185,16 +170,18 @@ export default function PlanDialog(props: {
               render={({ field, formState }) => (
                 <FormItem>
                   <FormLabel>Status</FormLabel>
-                  <FormControl>
-                    <Select value={field.value} disabled={formState.isSubmitting} onValueChange={field.onChange}>
+
+                  <Select value={field.value} disabled={formState.isSubmitting} onValueChange={field.onChange}>
+                    <FormControl>
                       <SelectTrigger className={"w-full"}>
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value={"active"}>Active</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </FormControl>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value={"active"}>Active</SelectItem>
+                    </SelectContent>
+                  </Select>
+
                   <FormMessage />
                 </FormItem>
               )}
