@@ -11,7 +11,14 @@ import {
   DialogTitle,
 } from "#/components/ui/dialog";
 import { Notification } from "#/lib/backend/connectors/notifications";
+import Link from "#/lib/navigation";
 import { formatDateTime } from "#/lib/utils";
+
+/** Names the page a notification is about. Anything outside the app gets no link. */
+function getAction(url?: string | null) {
+  if (url?.startsWith("/manage/invoices/")) return { label: "View Invoice", url };
+  if (url?.startsWith("/manage/")) return { label: "View Order", url };
+}
 
 export default function NotificationDialog({
   archived,
@@ -30,6 +37,8 @@ export default function NotificationDialog({
 }) {
   if (!notification) return null;
 
+  const action = getAction(notification.url);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={"sm:max-w-2xl"}>
@@ -45,6 +54,11 @@ export default function NotificationDialog({
             {archived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
             {archived ? "Move to Inbox" : "Archive"}
           </Button>
+          {action && (
+            <Button asChild>
+              <Link href={action.url}>{action.label}</Link>
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

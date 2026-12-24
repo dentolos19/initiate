@@ -1,6 +1,6 @@
 # Product Specifications
 
-Last updated: December 23, 2026.
+Last updated: December 24, 2026.
 
 Initiate is an AI-assisted marketplace and collaboration platform that helps small and medium-sized enterprises find, evaluate, buy, and implement AI and digital services from solution providers.
 
@@ -78,13 +78,13 @@ The provider journey begins with organization setup, then service and plan creat
 | Marketplace             | Service discovery, keyword and semantic search, profile-based recommendations, latest and popular listings, similar services, likes, reviews, and comparison for up to five services.             | Helps buyers build and evaluate a shortlist.                          |
 | AI advisor              | Text chat, conversation history, suggested prompts, summaries, and problem-statement improvement.                                                                                                 | Helps a buyer move from uncertainty to a clearer next action.         |
 | Service catalog         | Organization profiles, service pages, API, MCP, SaaS, and custom service types, plans, pricing, features, and publishing status.                                                                  | Gives providers a structured offer and buyers comparable information. |
-| Orders and delivery     | Order states, instructions, milestones, invoices, due dates, and buyer and provider workspaces.                                                                                                   | Carries a match into an accountable engagement.                       |
+| Orders and delivery     | Order states, the next step for each side, instructions, milestones, invoices, due dates, and buyer and provider workspaces.                                                                      | Carries a match into an accountable engagement.                       |
 | Payments                | Account balances, approved or declined payments, refunds, and invoice states.                                                                                                                     | Supports the transaction experience across the order lifecycle.       |
 | Messaging and calls     | Personal and organization rooms, real-time messages, attachments, conversation summaries, voice calls, video calls, and call history.                                                             | Keeps buyer and provider collaboration attached to the engagement.    |
 | Community               | Posts, topics, follows, comments, likes, problem statements, proposals, and proposal decisions.                                                                                                   | Lets demand emerge before a buyer knows which service to choose.      |
 | Resources               | Grants, documentation, application links, eligibility criteria, processes, and organization-specific AI grant analysis.                                                                           | Connects solution adoption with funding and implementation guidance.  |
 | Provider analytics      | Revenue, order count, and average paid order for a chosen period, all-time revenue, revenue by service, recent orders, and AI insights. Amounts in different currencies are never added together. | Helps providers understand marketplace performance.                   |
-| Notifications           | In-app and email notifications for order and platform activity.                                                                                                                                   | Keeps time-sensitive work moving.                                     |
+| Notifications           | In-app and email notifications for order and platform activity. In the app, an order update links to its order or invoice.                                                                        | Keeps time-sensitive work moving.                                     |
 
 ## Product Principles
 

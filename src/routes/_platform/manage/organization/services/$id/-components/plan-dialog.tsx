@@ -24,7 +24,7 @@ import { toMinorUnits } from "#/lib/utils";
 import PlanPricing from "#/routes/_platform/manage/organization/services/$id/-components/plan-pricing";
 
 const schema = z.object({
-  amount: z.number({ error: "Enter a price." }).min(0, "Enter a price of 0 or more."),
+  amount: z.number({ error: "Enter a price." }).positive("Enter a price above 0."),
   currency: z.string(),
   default: z.boolean(),
   description: z.string().optional(),

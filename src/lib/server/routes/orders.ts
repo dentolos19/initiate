@@ -176,6 +176,7 @@ orders.patch("/:id/status", async (c) => {
       await notification.queueNotification([order.user.id], {
         title: "Service Confirmed",
         description: `Your service "${orderName}" has been confirmed and will start soon.`,
+        url: `/manage/orders/${order.id}`,
         content: ServiceConfirmedMail({
           userName: order.user ? `${order.user.firstName} ${order.user.lastName ?? ""}`.trim() : "Unknown",
           serviceName: orderName,
@@ -195,6 +196,7 @@ orders.patch("/:id/status", async (c) => {
       await notification.queueNotification([provider.id], {
         title: "Service Order Confirmed",
         description: `A service order for "${orderName}" has been confirmed.`,
+        url: `/manage/organization/orders/${order.id}`,
         content: `A service order has been confirmed by ${order.user ? `${order.user.firstName} ${order.user.lastName ?? ""}`.trim() : "Unknown"} for the service "${orderName}". The order ID is ${order.id}. Please prepare to start the service as soon as possible.`,
       });
     }
@@ -205,6 +207,7 @@ orders.patch("/:id/status", async (c) => {
       await notification.queueNotification([order.user.id], {
         title: "Service Completed",
         description: `Your service "${orderName}" has been completed successfully!`,
+        url: `/manage/orders/${order.id}`,
         content: ServiceCompletedMail({
           userName: `${order.user.firstName} ${order.user.lastName ?? ""}`.trim(),
           serviceName: orderName,
@@ -223,6 +226,7 @@ orders.patch("/:id/status", async (c) => {
       await notification.queueNotification([provider.id], {
         title: "Service Order Completed",
         description: `A service order for "${orderName}" has been completed.`,
+        url: `/manage/organization/orders/${order.id}`,
         content: `A service order has been completed by ${order.user ? `${order.user.firstName} ${order.user.lastName ?? ""}`.trim() : "Unknown"} for the service "${orderName}". The order ID is ${order.id}.`,
       });
     }
@@ -238,6 +242,7 @@ orders.patch("/:id/status", async (c) => {
       await notification.queueNotification([order.user.id], {
         title: "Service Order Cancelled",
         description: `Your service order for "${orderName}" has been cancelled.`,
+        url: `/manage/orders/${order.id}`,
         content: ServiceCancelledMail({
           userName: `${order.user.firstName} ${order.user.lastName ?? ""}`.trim(),
           serviceName: orderName,
@@ -253,6 +258,7 @@ orders.patch("/:id/status", async (c) => {
       await notification.queueNotification([provider.id], {
         title: "Service Order Cancelled",
         description: `A service order for "${orderName}" has been cancelled.`,
+        url: `/manage/organization/orders/${order.id}`,
         content: `A service order has been cancelled by ${order.user ? `${order.user.firstName} ${order.user.lastName ?? ""}`.trim() : "Unknown"} for the service "${orderName}". The order ID is ${order.id}. Please update your records accordingly.`,
       });
     }

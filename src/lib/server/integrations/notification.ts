@@ -12,6 +12,8 @@ export type NotificationMessage = {
     title: string;
     description?: string;
     content?: string;
+    /** The page in the app that this is about, such as `/manage/orders/<id>`. */
+    url?: string;
   };
 };
 
@@ -34,6 +36,7 @@ export async function deliverNotification(env: Env, database: AppDatabase, messa
         title: message.data.title,
         description: message.data.description,
         content: message.data.content,
+        url: message.data.url,
         type: "general",
       })),
     );

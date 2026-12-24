@@ -30,7 +30,7 @@ export default function ServiceOrderedUserMail(props: {
           <strong>Order Date:</strong> {props.orderDate}
         </p>
         <p style={{ margin: "8px 0", color: "#34495e" }}>
-          <strong>Amount:</strong> ${props.amount}
+          <strong>Amount:</strong> {props.amount}
         </p>
         {props.estimatedCompletion && (
           <p style={{ margin: "8px 0", color: "#34495e" }}>

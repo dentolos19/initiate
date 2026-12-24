@@ -9,6 +9,7 @@ import { createPaymentReference, ensurePaymentAccount } from "#/lib/server/lib/p
 import { priceSchema } from "#/lib/server/lib/schema.js";
 import { findVisibleService } from "#/lib/server/lib/service-access.js";
 import { getOrganization, getUser } from "#/lib/server/lib/utils.js";
+import { formatAmount } from "#/lib/utils.js";
 
 const servicePlans = new Hono();
 
@@ -213,19 +214,21 @@ servicePlans.post("/:serviceId/plans/:planId/order", async (c) => {
   await notification.queueNotification([user.id], {
     title: "Service Order Created",
     description: `Your order for "${service.name}" is ready for payment.`,
+    url: `/manage/invoices/${invoice.id}`,
     content: ServiceOrderedUserMail({
       userName: `${user.firstName} ${user.lastName ?? ""}`.trim(),
       serviceName: service.name,
       serviceProvider: service.organization.name,
       orderDate: new Date().toLocaleDateString(),
       orderNumber: order.id,
-      amount: (plan.amount / 100).toFixed(2),
+      amount: formatAmount(plan.amount, plan.currency),
       estimatedCompletion: undefined,
     }),
   });
   await notification.queueNotification([service.organization.id], {
     title: "New Service Order",
     description: `An order was created for "${service.name}".`,
+    url: `/manage/organization/orders/${order.id}`,
     content: `A new order was created by ${user.firstName} ${user.lastName ?? ""}. The order ID is ${order.id}.`,
   });
 

@@ -8,8 +8,21 @@ import { database, insertEmbedding } from "#/lib/server/integrations/database.js
 import { indexEmbeddings } from "#/lib/server/lib/embeddings.js";
 import { getUser } from "#/lib/server/lib/utils.js";
 import { createLimitMiddleware } from "#/lib/server/middlewares.js";
+import { toWebUrl } from "#/lib/utils.js";
 
 const resources = new Hono();
+
+const linkMessage = "Enter a web address that starts with https://.";
+const linkSchema = z
+  .string()
+  .max(2000)
+  .refine((address) => !address.trim() || toWebUrl(address) !== undefined, linkMessage)
+  .optional();
+
+/** Says which field is wrong only for links, since the editor already checks the rest. */
+function describeProblem(error: z.ZodError) {
+  return error.issues.some((issue) => issue.message === linkMessage) ? linkMessage : "Invalid request body.";
+}
 
 const grantSchema = z.object({
   name: z.string().min(1).max(300),
@@ -19,8 +32,8 @@ const grantSchema = z.object({
   grant: z.string().max(300).optional(),
   criteria: z.array(z.string().max(2000)).max(100).default([]),
   process: z.array(z.string().max(2000)).max(100).default([]),
-  websiteUrl: z.string().max(2000).optional(),
-  applyUrl: z.string().max(2000).optional(),
+  websiteUrl: linkSchema,
+  applyUrl: linkSchema,
   providerEmail: z.string().max(300).optional(),
   providerPhone: z.string().max(100).optional(),
   deadlineAt: z
@@ -54,8 +67,8 @@ async function requireAdmin(c: Context) {
 resources.post("/grants", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   await requireAdmin(c);
 
-  const { success, data } = grantSchema.safeParse(await c.req.json());
-  if (!success) return c.json({ message: "Invalid request body." }, 400);
+  const { success, data, error } = grantSchema.safeParse(await c.req.json());
+  if (!success) return c.json({ message: describeProblem(error) }, 400);
 
   const { confirmation: _confirmation, deadlineAt, ...grantData } = data;
   const [grant] = await database
@@ -77,8 +90,8 @@ resources.get("/grants", async (c) => {
 resources.put("/grants/:id", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   await requireAdmin(c);
 
-  const { success, data } = grantSchema.safeParse(await c.req.json());
-  if (!success) return c.json({ message: "Invalid request body." }, 400);
+  const { success, data, error } = grantSchema.safeParse(await c.req.json());
+  if (!success) return c.json({ message: describeProblem(error) }, 400);
 
   const { confirmation: _confirmation, deadlineAt, ...grantData } = data;
   const [grant] = await database

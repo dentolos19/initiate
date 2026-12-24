@@ -50,7 +50,7 @@ const miniflare = new Miniflare({
 });
 let bindings: Env;
 let database: AppDatabase;
-const queued: { audience: string[]; data: { content?: string } }[] = [];
+const queued: { audience: string[]; data: { content?: string; url?: string } }[] = [];
 const app = new Hono<{ Bindings: Env }>();
 
 app.onError(handleError);
@@ -462,6 +462,23 @@ describe("requests", () => {
     expect(await status(null, "/ai/enhance-problem", "POST", { content: "Help" })).toBe(401);
   });
 
+  test("grants keep only links that open a web page", async () => {
+    const grant = { confirmation: "confirm", name: "Linked Grant", provider: "Office" };
+    for (const link of ["javascript:alert(1)", "data:text/html,<p>Hi</p>", "https://"]) {
+      expect(`${link} ${await status("admin", "/resources/grants", "POST", { ...grant, applyUrl: link })}`).toBe(
+        `${link} 400`,
+      );
+      expect(`${link} ${await status("admin", "/resources/grants", "POST", { ...grant, websiteUrl: link })}`).toBe(
+        `${link} 400`,
+      );
+    }
+    for (const link of ["", "example.com/apply", "https://example.com/apply"]) {
+      expect(`${link} ${await status("admin", "/resources/grants", "POST", { ...grant, applyUrl: link })}`).toBe(
+        `${link} 200`,
+      );
+    }
+  });
+
   test("editing a post without a deadline keeps its existing deadline", async () => {
     const deadline = Date.UTC(2027, 5, 1);
     await bindings.DATABASE.prepare(
@@ -515,7 +532,44 @@ describe("requests", () => {
   });
 });
 
+describe("search", () => {
+  test("finds a service by its category, whatever the case", async () => {
+    await bindings.DATABASE.prepare("UPDATE services SET tags = ? WHERE id IN ('live', 'draft')")
+      .bind(JSON.stringify(["customer-service", "Automation"]))
+      .run();
+    const find = async (query: string) => {
+      const response = await request(null, `/service/search?query=${encodeURIComponent(query)}`);
+      return ((await response.json()) as { id: string }[]).map((service) => service.id);
+    };
+    expect(await find("automation")).toEqual(["live"]);
+    expect(await find("Customer Service")).toEqual(["live"]);
+    // The brackets and quotes that store the list are not part of any category.
+    expect(await find('["')).toEqual([]);
+  });
+});
+
 describe("notifications", () => {
+  test("open the invoice to pay for the buyer, and the order for the seller", async () => {
+    queued.length = 0;
+    const response = await request("buyer", "/service/live/plans/live-plan/order", "POST", {});
+    const { invoice, order } = (await response.json()) as { invoice: { id: string }; order: { id: string } };
+    expect(queued.map((message) => message.data.url)).toEqual([
+      `/manage/invoices/${invoice.id}`,
+      `/manage/organization/orders/${order.id}`,
+    ]);
+    // The plan costs SGD 5, which is not $5.
+    expect(queued[0].data.content?.replaceAll("\u00a0", " ")).toContain("SGD 5");
+
+    const environment = { EMAIL: { send: async () => {} } } as unknown as Env;
+    await deliverNotification(environment, database, {
+      audience: ["buyer"],
+      data: { title: "Linked", url: `/manage/invoices/${invoice.id}` },
+    });
+    expect(
+      await bindings.DATABASE.prepare("SELECT url FROM user_notifications WHERE title = 'Linked'").first("url"),
+    ).toBe(`/manage/invoices/${invoice.id}`);
+  });
+
   test("escape names that users chose", async () => {
     queued.length = 0;
     expect(await status("buyer", "/service/live/plans/live-plan/order", "POST", {})).toBe(200);
