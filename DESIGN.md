@@ -21,7 +21,7 @@ The interface is compact without feeling cramped. Blue marks actions and selecte
 ## Framework
 
 - [shadcn/ui](https://ui.shadcn.com) with the `new-york` style on [Radix UI](https://www.radix-ui.com) primitives. See [`components.json`](components.json). Generated primitives live in [`src/components/ui/`](src/components/ui).
-- Tailwind CSS 4 with `tw-animate-css`, `tailwindcss-motion`, and `@tailwindcss/typography`. Tokens are OKLCH CSS variables in [`src/styles.css`](src/styles.css), with dark values under `.dark`; there is no Tailwind config file.
+- Tailwind CSS 4 with `tw-animate-css` and `@tailwindcss/typography`. Tokens are OKLCH CSS variables in [`src/styles.css`](src/styles.css), with dark values under `.dark`; there is no Tailwind config file.
 - Icons come from `lucide-react`, charts from ECharts, and toasts from Sonner.
 
 ## Colors
@@ -134,10 +134,10 @@ Borders are one pixel and use the semantic rule color for the active theme. Avoi
 ### Shared States
 
 - **Loading, Error, And Not Found**: The router falls back to [`loading.tsx`](src/components/loading.tsx), [`error.tsx`](src/components/error.tsx), and [`not-found.tsx`](src/components/not-found.tsx). They work without the app's providers, since the root route can fail before those mount.
-- **Requests**: Load page data with [`useRequest`](src/lib/hooks/use-request.ts). It returns `loading`, `failed`, and `reload`, so every page can show a skeleton, a plain error, and a way to try again.
+- **Requests**: Load page data with [`useRequest`](src/hooks/use-request.ts). It returns `loading`, `failed`, and `reload`, so every page can show a skeleton, a plain error, and a way to try again.
 - **Empty And Failed**: Use [`empty.tsx`](src/components/ui/empty.tsx) with one title, one sentence, and the next action.
 - **Amounts**: Format money with `formatAmount`, and totals with `sumByCurrency` and `formatSums`. Never add two currencies together.
-- **Confirmations**: Ask through `confirm` from [`usePrompt`](src/lib/providers/prompt.tsx) before a destructive action, and name the action on its button. Never use `window.confirm`.
+- **Confirmations**: Ask through `confirm` from [`usePrompt`](src/components/providers/prompt.tsx) before a destructive action, and name the action on its button. Never use `window.confirm`.
 
 ### Buttons
 

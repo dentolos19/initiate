@@ -26,9 +26,13 @@
 | Durable Object    | `Messenger` on the Worker    | `Messenger` on the stage's Worker    |
 | Domains           | Both custom domains          | The stage's `workers.dev` URL        |
 
-The `production` stage adopted the resources deployed before Alchemy under these names, keeping their data, and now tracks them in state. The stack no longer adopts by default; pass `--adopt` (`just deploy --adopt`) only to recover from lost state. The App is a new Worker, `initiate-app`, which replaced the `initiate` Worker that the `cf` CLI deployed; never give it the name of a live Worker, since `--adopt` would take it over. The `production` stage owns the `initiate` RealtimeKit app and its `member` preset. Every other stage looks the app up by name and shares it, so `production` must be deployed first. Cloudflare has no API to delete an app: `just destroy` only forgets it, and it is deleted in the dashboard. See [ADR 0009](../decisions/0009-realtimekit-in-alchemy.md).
+Production's names are its live data, so keep them unchanged. The `production` stage also owns the `initiate` RealtimeKit app and its `member` preset. Every other stage looks the app up by name and shares it, so `production` must be deployed first. Cloudflare has no API to delete an app: `just destroy` only forgets it, and it is deleted in the dashboard. See [ADR 0009](../decisions/0009-realtimekit-in-alchemy.md).
 
-Deployed stages keep their state in Cloudflare, in the `initiate-state` Worker, so CI and every machine with the Cloudflare credentials share it. Secrets stored in state are encrypted with `ALCHEMY_PASSWORD`; keep it in a password manager, since losing it loses access to them. The deployment token needs access to Workers Scripts, D1, R2, Vectorize, Queues, Workflows, Turnstile, Realtime, and the Workers routes and custom domains of the `dennise.me` and `initiate.global` zones.
+## State
+
+Deployed stages keep their state in Cloudflare, in the `denizen-state` Worker at `state.dennise.me`, which the Denizen repository deploys and every project shares. CI and every machine with the Cloudflare credentials use the same state. Secrets in it are encrypted with `ALCHEMY_PASSWORD`; keep it in a password manager, since losing it loses access to them.
+
+If the state is ever lost, `just deploy --adopt` takes over the existing resources by name. Never give the App the name of another live Worker, since `--adopt` would take that one over.
 
 ## Secrets
 
@@ -38,7 +42,7 @@ Application secrets live in the `initiate` project in [Infisical](https://infisi
 - `CLOUDFLARE_APP_TOKEN` is the app's own Cloudflare API token, which the Worker uses for every Cloudflare API it calls, currently RealtimeKit. It holds only the permissions those calls need, today the account's Realtime permission; add a permission in the dashboard when a feature needs one. Never use the deployment token here. A deployed stage fails to plan without it. See [ADR 0003](../decisions/0003-app-cloudflare-token.md).
 - `REALTIMEKIT_APP_ID` and `CLOUDFLARE_ACCOUNT_ID` are not secrets. The stack binds them from the RealtimeKit app.
 
-Supply `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `ALCHEMY_PASSWORD` through the process environment. Locally, connect a machine identity once with `bunx alchemy profile edit --add Infisical`, or export an `INFISICAL_TOKEN`.
+Supply `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `ALCHEMY_PASSWORD` through the process environment. The deployment token needs access to Workers Scripts, D1, R2, Vectorize, Queues, Workflows, Turnstile, Realtime, and the Workers routes and custom domains of the `dennise.me` and `initiate.global` zones. Locally, connect a machine identity once with `bunx alchemy profile edit --add Infisical`, or export an `INFISICAL_TOKEN`.
 
 ## Automatic Deployment
 
@@ -72,11 +76,11 @@ Give each new rate limit binding in the account its own namespace ID. When a lim
 
 ## Search Index
 
-Vectorize filters only on indexed metadata. The `AggregatedMetadataIndex` resource indexes `aggregated`, which no search filters on today. Vectors written before a metadata index exists are not indexed for it, so after the first deploy that creates it, re-write every vector by running the Synchronizer workflow once: sign in as an admin and `POST /api/admin/synchronize`. It re-embeds every service, user, and organization into the index.
+To write every service, user, and organization into the index again, sign in as an admin and send `POST /api/admin/synchronize`, which runs the Synchronizer workflow. Do this after changing the embedding model, and after adding a metadata index, because Vectorize filters only find vectors written after their metadata index exists. The `aggregated` metadata index is deployed, but no search filters on it today.
 
 ## Data
 
 - Migrations run on every deploy, before the new Worker version serves traffic, so keep each migration compatible with the running version.
-- Alchemy records applied migrations in `__alchemy_migrations`. The `d1_migrations` table holds the history written by the `cf` CLI; Alchemy copies it once on the first deploy and never writes to it again. See [ADR 0002](../decisions/0002-alchemy-and-infisical.md).
+- Alchemy records applied migrations in the `__alchemy_migrations` table.
 - Before a risky migration, export the stage's database from the D1 dashboard, and use D1 Time Travel to restore it to an earlier point when a release corrupts data.
 - Vectorize, R2, and Durable Object data are not versioned. Destroying a stage deletes its index, bucket, and objects.

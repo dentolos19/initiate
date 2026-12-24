@@ -9,7 +9,7 @@
 
 ## Decision
 
-An upload can name the room it belongs to. The API checks that the uploader takes part in the room and stores the room ID in the object's R2 metadata. [`src/lib/server/lib/asset-access.ts`](../../src/lib/server/lib/asset-access.ts) then answers 404 to anyone without access to that room, and the response is never cached. Uploads without a room stay public.
+An upload can name the room it belongs to. The API checks that the uploader takes part in the room and stores the room ID in the object's R2 metadata. [`src/lib/server/access/assets.ts`](../../src/lib/server/access/assets.ts) then answers 404 to anyone without access to that room, and the response is never cached. Uploads without a room stay public.
 
 ### Alternatives Considered
 

@@ -26,7 +26,7 @@ Community posts, descriptions, and notifications are stored as HTML. Render them
 
 ## Checks
 
-- `just check` runs lint fixes, formatting, and type checks with Bun. It can rewrite files.
-- `just test` runs the suites in `tests/*.test.ts`. They use in-memory Miniflare D1 databases or `bun:sqlite` with the migrations applied, so they need no services.
+- `just check` runs lint fixes, formatting, and type checks with Bun. It can rewrite files. It needs the route tree in `src/routeTree.gen.ts`, which `just setup`, `just start`, and `bun x tsr generate` write.
+- `just test` runs the suites in `tests/*.test.ts`. They use in-memory Miniflare D1 databases or `bun:sqlite` with the migrations applied, so they need no services. Run one file with `bun test tests/<topic>.test.ts`. [`tests/helpers/`](../../tests/helpers) holds the shared test app and bindings.
 - `just secure` runs the [security checks](security-checks.md).
 - The [Quality Gate](../../.github/workflows/test.yml) runs `just check` and `just test` on pull requests and before every deployment.
