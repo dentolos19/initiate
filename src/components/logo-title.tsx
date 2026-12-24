@@ -6,11 +6,11 @@ import { cn } from "#/lib/utils";
 export default function LogoTitle({ className, ...props }: Omit<ComponentProps<"img">, "src" | "alt">) {
   return (
     <>
-      <img {...props} className={cn("block dark:hidden", className)} src={"/assets/title-dark.png"} alt={"Initiate"} />
+      <img {...props} className={cn("block dark:hidden", className)} src={"/assets/title-dark.svg"} alt={"Initiate"} />
       <img
         {...props}
         className={cn("hidden dark:block", className)}
-        src={"/assets/title-light.png"}
+        src={"/assets/title-light.svg"}
         alt={"Initiate"}
         loading={"lazy"}
       />

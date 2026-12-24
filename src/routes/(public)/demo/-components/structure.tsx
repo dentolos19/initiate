@@ -41,7 +41,7 @@ export default function Structure() {
         <div className={"z-10 flex items-center justify-center"}>
           <div className={"flex flex-col items-center justify-center gap-4"}>
             <Avatar ref={centerRef} className={"size-16"}>
-              <AvatarImage src={"/assets/logo.png"} />
+              <AvatarImage src={"/icon.svg"} />
               <AvatarFallback>I</AvatarFallback>
             </Avatar>
             <div className={"font-medium"}>Initiate</div>
@@ -50,21 +50,21 @@ export default function Structure() {
         <div className={"z-10 flex justify-between md:flex-col"}>
           <div className={"flex items-center gap-4 max-md:flex-col"}>
             <Avatar ref={them1Ref} className={"size-16"}>
-              <AvatarImage src={"/assets/logo.png"} />
+              <AvatarImage src={"/icon.svg"} />
               <AvatarFallback>A</AvatarFallback>
             </Avatar>
             <div className={"font-medium"}>Startups</div>
           </div>
           <div className={"flex items-center gap-4 max-md:flex-col"}>
             <Avatar ref={them2Ref} className={"size-16"}>
-              <AvatarImage src={"/assets/logo.png"} />
+              <AvatarImage src={"/icon.svg"} />
               <AvatarFallback>B</AvatarFallback>
             </Avatar>
             <div className={"font-medium"}>Businesses</div>
           </div>
           <div className={"flex items-center gap-4 max-md:flex-col"}>
             <Avatar ref={them3Ref} className={"size-16"}>
-              <AvatarImage src={"/assets/logo.png"} />
+              <AvatarImage src={"/icon.svg"} />
               <AvatarFallback>C</AvatarFallback>
             </Avatar>
             <div className={"font-medium"}>Partners</div>

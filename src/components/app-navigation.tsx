@@ -93,8 +93,8 @@ export default function AppNavigation({ className, ...props }: ComponentProps<"h
           }
           to="/"
         >
-          <img className={"size-10 object-contain dark:hidden"} src={"/assets/logo-dark.png"} alt={""} />
-          <img className={"hidden size-10 object-contain dark:block"} src={"/assets/logo-light.png"} alt={""} />
+          <img className={"size-10 object-contain dark:hidden"} src={"/assets/logo-dark.svg"} alt={""} />
+          <img className={"hidden size-10 object-contain dark:block"} src={"/assets/logo-light.svg"} alt={""} />
         </Link>
         <nav aria-label={"Main"} className={"flex gap-1"}>
           {pages.map((item) => (
