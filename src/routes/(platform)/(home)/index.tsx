@@ -220,6 +220,16 @@ function Page() {
           title={"Find Grants and Guides"}
         />
       </nav>
+
+      <footer
+        className={
+          "flex flex-wrap items-center gap-x-6 border-t py-3 pr-24 pl-4 text-sm text-muted-foreground sm:pl-6 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:underline-offset-4 [&_a]:hover:text-foreground [&_a]:hover:underline"
+        }
+      >
+        <span>© {new Date().getFullYear()} Dennise Catolos</span>
+        <a href="https://dennise.me/privacy">Privacy Policy</a>
+        <a href="https://dennise.me/terms">Terms of Service</a>
+      </footer>
     </div>
   );
 }

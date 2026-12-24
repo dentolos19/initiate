@@ -157,6 +157,29 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
                 : "Checking that you're human…"}
             </p>
           )}
+          {isSignUp && (
+            <p className={"text-center text-sm text-muted-foreground"}>
+              By creating an account, you agree to the{" "}
+              <a
+                className="text-primary underline underline-offset-4 hover:no-underline"
+                href="https://dennise.me/terms"
+                rel="noopener"
+                target="_blank"
+              >
+                Terms of Service
+              </a>{" "}
+              and{" "}
+              <a
+                className="text-primary underline underline-offset-4 hover:no-underline"
+                href="https://dennise.me/privacy"
+                rel="noopener"
+                target="_blank"
+              >
+                Privacy Policy
+              </a>
+              .
+            </p>
+          )}
         </div>
       </form>
 
