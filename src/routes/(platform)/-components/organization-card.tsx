@@ -1,20 +1,18 @@
 import { Link } from "@tanstack/react-router";
-import { ComponentProps } from "react";
 
 import ImageWrapper from "#/components/ui/image-wrapper";
 import VerifiedBadge from "#/components/verified-badge";
 import { Organization } from "#/lib/client/schema";
 import industries from "#/lib/options/industries";
-import { cn, formatCount, getLabel } from "#/lib/utils";
+import { formatCount, getLabel } from "#/lib/utils";
 
-export default function OrganizationCard(props: ComponentProps<"div"> & { data: Organization }) {
+export default function OrganizationCard(props: { data: Organization }) {
   const organization = props.data;
   return (
     <Link
-      className={cn(
-        "flex min-w-0 items-center gap-4 rounded-lg border bg-card p-4 transition-colors hover:border-primary hover:bg-accent/40",
-        props.className,
-      )}
+      className={
+        "flex min-w-0 items-center gap-4 rounded-lg border bg-card p-4 transition-colors hover:border-primary hover:bg-accent/40"
+      }
       to="/organizations/$id"
       params={{ id: organization.id }}
     >

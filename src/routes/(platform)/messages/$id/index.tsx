@@ -17,7 +17,7 @@ import useSearchParams from "#/hooks/use-search-params";
 import { Attachment, Message, MessageRoom, messageSchema } from "#/lib/client/messages";
 import { RealtimeKitRoom } from "#/lib/client/realtimekit";
 import { useMessagesContext } from "#/routes/(platform)/messages/-components/messages-context";
-import { formatDay, getFullName, getRoomPeer } from "#/routes/(platform)/messages/-components/rooms";
+import { formatDay, getPersonName, getRoomPeer } from "#/routes/(platform)/messages/-components/rooms";
 
 import { CallButtons } from "./-components/call-buttons";
 import { CallInterface } from "./-components/call-interface";
@@ -201,14 +201,7 @@ function Conversation({ context, roomId }: { context: "organization" | "personal
   }
 
   if (call) {
-    return (
-      <CallInterface
-        callType={call.type}
-        realtimeKitRoom={call.room}
-        roomId={roomId}
-        onCallEnd={() => setCall(undefined)}
-      />
-    );
+    return <CallInterface callType={call.type} realtimeKitRoom={call.room} onCallEnd={() => setCall(undefined)} />;
   }
 
   const peer = getRoomPeer(room, context, userId);
@@ -298,7 +291,7 @@ function Conversation({ context, roomId }: { context: "organization" | "personal
                   <MessageItem
                     author={
                       hasOrganization && !mine && isNewAuthor && message.user && message.userId !== peer.id
-                        ? getFullName(message.user)
+                        ? getPersonName(message.user)
                         : undefined
                     }
                     message={message}

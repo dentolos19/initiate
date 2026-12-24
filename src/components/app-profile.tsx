@@ -44,9 +44,7 @@ export default function AppProfile() {
     if (!user) return;
     backend.user
       .getUserOrganizations()
-      .then((organizations) => {
-        setOrganizations(organizations);
-      })
+      .then(setOrganizations)
       .catch((error: Error) => {
         console.error(error);
         toast.error(error.message);

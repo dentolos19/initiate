@@ -1,5 +1,4 @@
 import { MessagesSquareIcon } from "lucide-react";
-import type { ReactNode } from "react";
 
 import Empty from "#/components/ui/empty";
 import { Skeleton } from "#/components/ui/skeleton";
@@ -7,7 +6,8 @@ import type { CommunityPost } from "#/lib/client/community";
 import PostCard from "#/routes/(platform)/community/-components/post-card";
 
 export default function PostList(props: {
-  empty: { action?: ReactNode; description?: string; title: string };
+  /** What to say when there are no posts. */
+  empty: string;
   loading: boolean;
   posts: CommunityPost[];
 }) {
@@ -26,11 +26,7 @@ export default function PostList(props: {
   }
 
   if (props.posts.length === 0) {
-    return (
-      <Empty icon={MessagesSquareIcon} title={props.empty.title} description={props.empty.description}>
-        {props.empty.action}
-      </Empty>
-    );
+    return <Empty icon={MessagesSquareIcon} title={props.empty} />;
   }
 
   return props.posts.map((post) => <PostCard key={post.id} post={post} />);

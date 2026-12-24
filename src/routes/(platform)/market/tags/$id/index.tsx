@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import PathLink from "#/components/path-link";
@@ -15,13 +15,15 @@ import ServiceGrid, { ServiceGridSkeleton } from "#/routes/(platform)/-component
 
 export const Route = createFileRoute("/(platform)/market/tags/$id/")({ component: Page });
 
+const pageSize = 24;
+
 function Page() {
   const backend = useBackend();
   const params = Route.useParams();
   const navigate = useNavigate();
   const searchParams = useSearchParams();
 
-  const tagId = params.id as string;
+  const tagId = params.id;
   const tagData = domains.find((domain) => domain.value === tagId);
   const currentPage = parseInt(searchParams.get("page") || "1", 10);
 
@@ -29,30 +31,21 @@ function Page() {
   const [services, setServices] = useState<Service[]>([]);
   const [hasMore, setHasMore] = useState<boolean>(false);
 
-  const loadServices = useCallback(
-    (page: number) => {
-      if (!tagId) {
-        setLoading(false);
-        return;
-      }
-
-      setLoading(true);
-      backend.market
-        .servicesByTag(tagId, page, 24) // Load 24 services per page for better grid layout
-        .then((services) => {
-          setServices(services);
-          setHasMore(services.length === 24); // If we get exactly 24, there might be more
-        })
-        .catch((error) => {
-          console.error(error);
-          toast.error(error.message);
-        })
-        .finally(() => {
-          setLoading(false);
-        });
-    },
-    [backend.market, tagId],
-  );
+  useEffect(() => {
+    setLoading(true);
+    backend.market
+      .servicesByTag(tagId, currentPage, pageSize)
+      .then((services) => {
+        setServices(services);
+        // A full page means there may be another one.
+        setHasMore(services.length === pageSize);
+      })
+      .catch((error: Error) => {
+        console.error(error);
+        toast.error(error.message);
+      })
+      .finally(() => setLoading(false));
+  }, [backend.market, currentPage, tagId]);
 
   function handlePageChange(newPage: number) {
     const params = new URLSearchParams(searchParams.toString());
@@ -64,14 +57,7 @@ function Page() {
     navigate({ href: `/market/tags/${tagId}?${params.toString()}` });
   }
 
-  useEffect(() => {
-    loadServices(currentPage);
-  }, [currentPage, loadServices]);
-
-  const label =
-    tagData?.label ||
-    getLabel(domains, tagId, tagId.charAt(0).toUpperCase() + tagId.slice(1).replace(/-/g, " ")) ||
-    "Category";
+  const label = getLabel(domains, tagId, tagId.charAt(0).toUpperCase() + tagId.slice(1).replace(/-/g, " "));
 
   return (
     <PageShell>

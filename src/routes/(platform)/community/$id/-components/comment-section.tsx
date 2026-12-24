@@ -13,6 +13,20 @@ import { formatCount } from "#/lib/utils";
 import Section from "#/routes/(platform)/-components/section";
 import CommentItems from "#/routes/(platform)/community/$id/-components/comment-items";
 
+function addReply(comments: CommunityComment[], parentId: string, reply: CommunityComment): CommunityComment[] {
+  return comments.map((comment) =>
+    comment.id === parentId
+      ? { ...comment, replies: [reply, ...(comment.replies ?? [])] }
+      : { ...comment, replies: comment.replies && addReply(comment.replies, parentId, reply) },
+  );
+}
+
+function removeComment(comments: CommunityComment[], commentId: string): CommunityComment[] {
+  return comments
+    .filter((comment) => comment.id !== commentId)
+    .map((comment) => ({ ...comment, replies: comment.replies && removeComment(comment.replies, commentId) }));
+}
+
 export default function CommentSection(props: { data: CommunityPost }) {
   const backend = useBackend();
   const { user } = useSession();
@@ -23,24 +37,8 @@ export default function CommentSection(props: { data: CommunityPost }) {
   const [comments, setComments] = useState<CommunityComment[]>([]);
   const [postingComment, setPostingComment] = useState(false);
 
-  async function handleReplyAdded(parentId: string, reply: CommunityComment) {
-    function addReplyRecursive(list: CommunityComment[]): CommunityComment[] {
-      return list.map((c) => {
-        if (c.id === parentId) {
-          return {
-            ...c,
-            replies: c.replies ? [reply, ...c.replies] : [reply],
-          };
-        } else if (c.replies && c.replies.length > 0) {
-          return {
-            ...c,
-            replies: addReplyRecursive(c.replies),
-          };
-        }
-        return c;
-      });
-    }
-    setComments((prev) => addReplyRecursive(prev));
+  function handleReplyAdded(parentId: string, reply: CommunityComment) {
+    setComments((comments) => addReply(comments, parentId, reply));
   }
 
   async function handleComment() {
@@ -64,19 +62,7 @@ export default function CommentSection(props: { data: CommunityPost }) {
 
     try {
       await backend.community.deleteComment(commentId);
-
-      const removeCommentRecursive = (list: CommunityComment[], id: string): CommunityComment[] => {
-        return list
-          .map((comment) => {
-            if (comment.replies && comment.replies.length > 0) {
-              comment.replies = removeCommentRecursive(comment.replies, id);
-            }
-            return comment;
-          })
-          .filter((comment) => comment.id !== id);
-      };
-
-      setComments((prev) => removeCommentRecursive(prev, commentId));
+      setComments((comments) => removeComment(comments, commentId));
       toast.success("Comment deleted.");
     } catch (error) {
       console.error("Failed to delete comment", error);

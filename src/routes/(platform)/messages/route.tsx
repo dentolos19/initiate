@@ -1,20 +1,17 @@
-import { createFileRoute, Outlet, redirect, useLocation, useNavigate, useParams } from "@tanstack/react-router";
+import { createFileRoute, Outlet, useLocation, useNavigate, useParams } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 
 import { useAdvisor } from "#/components/providers/advisor";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import useSearchParams from "#/hooks/use-search-params";
-import { getSession } from "#/lib/auth/auth.functions";
+import { requireSession } from "#/lib/auth/guard";
 import { cn } from "#/lib/utils";
 import CallHistory from "#/routes/(platform)/messages/-components/call-history";
 import { MessagesContext } from "#/routes/(platform)/messages/-components/messages-context";
 import RoomList from "#/routes/(platform)/messages/-components/room-list";
 
 export const Route = createFileRoute("/(platform)/messages")({
-  beforeLoad: async ({ location }) => {
-    const session = await getSession();
-    if (!session) throw redirect({ href: `/auth?redirect=${encodeURIComponent(location.href)}` });
-  },
+  beforeLoad: requireSession,
   component: Layout,
 });
 
@@ -40,9 +37,7 @@ function Layout() {
 
   useEffect(() => {
     hideAdvisorButton();
-    return () => {
-      showAdvisorButton();
-    };
+    return showAdvisorButton;
   }, [hideAdvisorButton, showAdvisorButton]);
 
   // An open conversation brings its own page heading.

@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -22,7 +22,7 @@ import { RichEditor } from "#/components/ui/rich-editor";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import useBackend from "#/hooks/use-backend";
 import useSearchParams from "#/hooks/use-search-params";
-import { getSession } from "#/lib/auth/auth.functions";
+import { requireSession } from "#/lib/auth/guard";
 import type { CommunityPost } from "#/lib/client/community";
 import { Organization } from "#/lib/client/schema";
 import { notifyLoading } from "#/lib/utils";
@@ -36,10 +36,7 @@ const schema = z.object({
 });
 
 export const Route = createFileRoute("/(platform)/community/$id/offer/")({
-  beforeLoad: async ({ location }) => {
-    const session = await getSession();
-    if (!session) throw redirect({ href: `/auth?redirect=${encodeURIComponent(location.href)}` });
-  },
+  beforeLoad: requireSession,
   component: Page,
 });
 
@@ -51,7 +48,7 @@ function Page() {
   const form = useForm({ resolver: zodResolver(schema) });
   const { reset, setValue } = form;
 
-  const postId = params.id as string;
+  const postId = params.id;
   const proposalId = searchParams.get("edit");
   const mode = proposalId ? "update" : "create";
 

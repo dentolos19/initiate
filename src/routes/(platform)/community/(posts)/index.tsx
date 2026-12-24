@@ -140,11 +140,7 @@ function Page() {
             </div>
           )}
         </PageHeader>
-        <PostList
-          loading={loading}
-          posts={posts}
-          empty={{ title: topic ? `No posts about ${topic} yet` : feed.empty }}
-        />
+        <PostList loading={loading} posts={posts} empty={topic ? `No posts about ${topic} yet` : feed.empty} />
       </div>
       <aside className={"border-l max-xl:hidden"}>
         <div className={"sticky top-0"}>

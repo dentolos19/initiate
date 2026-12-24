@@ -50,7 +50,7 @@ function Page() {
         </PageHeading>
         {action}
       </PageHeader>
-      <PostList loading={loading} posts={posts} empty={{ title: "No problems posted yet" }} />
+      <PostList loading={loading} posts={posts} empty={"No problems posted yet"} />
     </PageShell>
   );
 }

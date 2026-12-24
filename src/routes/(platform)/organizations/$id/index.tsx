@@ -25,7 +25,7 @@ function Page() {
   const requireUser = useRequireUser();
   const navigate = useNavigate();
 
-  const id = params.id as string;
+  const id = params.id;
 
   const [loading, setLoading] = useState<boolean>(true);
   const [organization, setOrganization] = useState<Organization>();

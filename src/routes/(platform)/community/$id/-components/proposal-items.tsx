@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { EditIcon, FileTextIcon, MoreHorizontalIcon, TrashIcon } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
 import { toast } from "sonner";
 
 import { usePrompt } from "#/components/providers/prompt";
@@ -18,38 +18,24 @@ import { RichViewer } from "#/components/ui/rich-viewer";
 import { Skeleton } from "#/components/ui/skeleton";
 import StatusBadge from "#/components/ui/status-badge";
 import useBackend from "#/hooks/use-backend";
+import { useRequest } from "#/hooks/use-request";
 import { CommunityProposal } from "#/lib/client/community";
 import { formatAmount, formatCount, formatDate, notifyLoading } from "#/lib/utils";
 
-export default function ProposalItems(props: { isProblemOwner?: boolean; problemId: string }) {
-  const { isProblemOwner = false, problemId } = props;
+export default function ProposalItems({ isProblemOwner, problemId }: { isProblemOwner: boolean; problemId: string }) {
   const backend = useBackend();
   const { user } = useSession();
   const navigate = useNavigate();
   const { confirm } = usePrompt();
 
-  const [proposals, setProposals] = useState<CommunityProposal[]>([]);
-  const [status, setStatus] = useState<"error" | "loading" | "ready">("loading");
-
-  const loadProposals = useCallback(async () => {
-    try {
-      setProposals(await backend.community.getProposals(problemId));
-      setStatus("ready");
-    } catch (error) {
-      console.error("Error loading proposals:", error);
-      setStatus("error");
-    }
-  }, [backend.community, problemId]);
-
-  useEffect(() => {
-    void loadProposals();
-  }, [loadProposals]);
+  const load = useCallback(() => backend.community.getProposals(problemId), [backend.community, problemId]);
+  const { data: proposals, failed, reload } = useRequest(load);
 
   async function run(message: string, action: Promise<unknown>, success: string) {
     try {
       await notifyLoading(message, action);
       toast.success(success);
-      await loadProposals();
+      reload();
     } catch (error) {
       console.error(error);
       toast.error(error instanceof Error ? error.message : "Could not update the proposal.");
@@ -79,17 +65,17 @@ export default function ProposalItems(props: { isProblemOwner?: boolean; problem
     await run("Deleting proposal…", backend.community.deleteProposal(proposal.id), "Proposal deleted.");
   }
 
-  if (status === "loading") return <Skeleton className={"h-40 w-full"} />;
-
-  if (status === "error") {
+  if (failed) {
     return (
       <Empty className={"py-8"} title={"Proposals could not load"}>
-        <Button variant={"outline"} onClick={() => void loadProposals()}>
+        <Button variant={"outline"} onClick={reload}>
           Try Again
         </Button>
       </Empty>
     );
   }
+
+  if (!proposals) return <Skeleton className={"h-40 w-full"} />;
 
   if (proposals.length === 0) {
     return (

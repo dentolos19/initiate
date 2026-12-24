@@ -9,10 +9,10 @@ import type { RealtimeKitRoom } from "#/lib/client/realtimekit";
 interface CallButtonsProps {
   roomId: string;
   onCallStart: (callType: "voice" | "video", realtimeKitRoom: RealtimeKitRoom) => void;
-  disabled?: boolean;
+  disabled: boolean;
 }
 
-export function CallButtons({ roomId, onCallStart, disabled = false }: CallButtonsProps) {
+export function CallButtons({ roomId, onCallStart, disabled }: CallButtonsProps) {
   const backend = useBackend();
   const [isConnecting, setIsConnecting] = useState(false);
 

@@ -1,6 +1,5 @@
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { BuildingIcon } from "lucide-react";
-import type { PropsWithChildren } from "react";
 
 import Loading from "#/components/loading";
 import { useSession } from "#/components/providers/session";
@@ -10,13 +9,6 @@ import Empty from "#/components/ui/empty";
 export const Route = createFileRoute("/(platform)/manage/organization")({ component: RouteLayout });
 
 function RouteLayout() {
-  return (
-    <Layout>
-      <Outlet />
-    </Layout>
-  );
-}
-function Layout(props: PropsWithChildren) {
   const { loading, organization } = useSession();
 
   if (loading) {
@@ -40,5 +32,5 @@ function Layout(props: PropsWithChildren) {
     );
   }
 
-  return props.children;
+  return <Outlet />;
 }

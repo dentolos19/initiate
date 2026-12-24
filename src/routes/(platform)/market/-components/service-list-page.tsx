@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
 
 import { Button } from "#/components/ui/button";
 import Empty from "#/components/ui/empty";
 import { PageContent, PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
+import { useRequest } from "#/hooks/use-request";
 import { Service } from "#/lib/client/schema";
 import ServiceGrid, { ServiceGridSkeleton } from "#/routes/(platform)/-components/service-grid";
 
@@ -14,27 +14,7 @@ export default function ServiceListPage(props: {
   load: () => Promise<Service[]>;
   title: string;
 }) {
-  const { load } = props;
-  const [status, setStatus] = useState<"error" | "loading" | "ready">("loading");
-  const [services, setServices] = useState<Service[]>([]);
-
-  useEffect(() => {
-    let active = true;
-    setStatus("loading");
-    load()
-      .then((services) => {
-        if (!active) return;
-        setServices(services);
-        setStatus("ready");
-      })
-      .catch((error) => {
-        console.error(error);
-        if (active) setStatus("error");
-      });
-    return () => {
-      active = false;
-    };
-  }, [load]);
+  const { data: services, failed, loading } = useRequest(props.load);
 
   return (
     <PageShell>
@@ -49,12 +29,12 @@ export default function ServiceListPage(props: {
       </PageHeader>
       <PageContent>
         <h2 className={"sr-only"}>Services</h2>
-        {status === "loading" && <ServiceGridSkeleton count={8} />}
-        {status === "error" && (
+        {loading && <ServiceGridSkeleton count={8} />}
+        {failed && (
           <Empty title={"Services could not load"} description={"Check your connection, then refresh the page."} />
         )}
-        {status === "ready" && services.length === 0 && <Empty title={"No services yet"} />}
-        {status === "ready" && services.length > 0 && <ServiceGrid hideSimilarityScore services={services} />}
+        {services?.length === 0 && <Empty title={"No services yet"} />}
+        {!!services?.length && <ServiceGrid hideSimilarityScore services={services} />}
       </PageContent>
     </PageShell>
   );

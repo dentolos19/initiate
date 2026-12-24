@@ -25,7 +25,7 @@ function Page() {
   const navigate = useNavigate();
   const params = Route.useParams();
 
-  const id = params.id as string;
+  const id = params.id;
   const mode = id === "create" ? "create" : "edit";
 
   const { organization } = useSession();

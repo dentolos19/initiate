@@ -1,7 +1,6 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { MessageCircleIcon } from "lucide-react";
 import { useCallback } from "react";
-import { toast } from "sonner";
 
 import PathLink from "#/components/path-link";
 import { useSession } from "#/components/providers/session";
@@ -26,7 +25,8 @@ import { useRequest } from "#/hooks/use-request";
 import { useStateUrl } from "#/hooks/use-state-url";
 import { Order } from "#/lib/client/orders";
 import { OrderStatus } from "#/lib/client/schema";
-import { formatDate, getOrderTitle } from "#/lib/utils";
+import { formatDate, getFullName, getOrderTitle } from "#/lib/utils";
+import useOrderConversation from "#/routes/(platform)/manage/-components/use-order-conversation";
 
 const filters = [
   { label: "All", value: "all" },
@@ -55,7 +55,7 @@ const copy = {
 /** Lists orders for the person who placed them, or for the organization that fulfills them. */
 export default function OrderList({ side }: { side: "buyer" | "seller" }) {
   const backend = useBackend();
-  const navigate = useNavigate();
+  const { openConversation } = useOrderConversation(side);
   const { organization } = useSession();
   const [filter, setFilter] = useStateUrl("filter", "all");
   const text = copy[side];
@@ -79,37 +79,11 @@ export default function OrderList({ side }: { side: "buyer" | "seller" }) {
   );
   const statistics = useRequest(loadStatistics);
 
-  const handleContact = async (order: Order) => {
-    try {
-      if (side === "seller") {
-        if (!order.userId || !organizationId) return;
-        const room = await backend.messages.createRoom(order.userId, organizationId);
-        navigate({
-          to: "/messages/$id",
-          params: { id: room.id },
-          search: { context: "organization", act: "organization" },
-        });
-        return;
-      }
-      if (!order.organization) return;
-      const room = await backend.messages.createOrganizationRoom(order.organization.id);
-      navigate({ to: "/messages/$id", params: { id: room.id } });
-    } catch (error) {
-      console.error("Failed to open the conversation.", error);
-      toast.error(error instanceof Error ? error.message : "We couldn't open the conversation.");
-    }
-  };
-
   const getPeer = (order: Order) => {
     if (side === "buyer") {
       return order.organization && { name: order.organization.name, url: `/organizations/${order.organization.id}` };
     }
-    return (
-      order.user && {
-        name: [order.user.firstName, order.user.lastName].filter(Boolean).join(" "),
-        url: `/users/${order.user.id}`,
-      }
-    );
+    return order.user && { name: getFullName(order.user), url: `/users/${order.user.id}` };
   };
 
   return (
@@ -214,7 +188,13 @@ export default function OrderList({ side }: { side: "buyer" | "seller" }) {
                             View Order
                           </PathLink>
                         </Button>
-                        <Button size={"sm"} variant={"ghost"} onClick={() => handleContact(order)}>
+                        <Button
+                          size={"sm"}
+                          variant={"ghost"}
+                          onClick={() =>
+                            openConversation(order.userId, side === "seller" ? organizationId : order.organization?.id)
+                          }
+                        >
                           <MessageCircleIcon />
                           Message
                         </Button>

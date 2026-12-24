@@ -1,37 +1,20 @@
-import { useParams } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useCallback } from "react";
 
 import useBackend from "#/hooks/use-backend";
-import { Service } from "#/lib/client/schema";
+import { useRequest } from "#/hooks/use-request";
 import Section from "#/routes/(platform)/-components/section";
 import ServiceGrid, { ServiceGridSkeleton } from "#/routes/(platform)/-components/service-grid";
 
-export default function SimilarSection() {
+export default function SimilarSection({ serviceId }: { serviceId: string }) {
   const backend = useBackend();
-  const params = useParams({ strict: false });
 
-  const id = params.id as string;
+  const load = useCallback(async () => {
+    const services = await backend.service.similarServices(serviceId);
+    return services.filter((service) => service.id !== serviceId).slice(0, 4);
+  }, [backend.service, serviceId]);
+  const { data: services, loading } = useRequest(load);
 
-  const [services, setServices] = useState<Service[]>();
-
-  useEffect(() => {
-    let active = true;
-    setServices(undefined);
-    backend.service
-      .similarServices(id)
-      .then((services) => {
-        if (active) setServices(services.filter((service) => service.id !== id).slice(0, 4));
-      })
-      .catch((error: Error) => {
-        console.error(error);
-        if (active) setServices([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, [backend.service, id]);
-
-  if (services?.length === 0) return null;
+  if (!loading && !services?.length) return null;
 
   return (
     <Section title={"Similar Services"}>

@@ -1,6 +1,5 @@
 import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
-import type { PropsWithChildren } from "react";
 
 import Loading from "#/components/loading";
 import { useSession } from "#/components/providers/session";
@@ -8,13 +7,6 @@ import { useSession } from "#/components/providers/session";
 export const Route = createFileRoute("/(platform)/manage/platform")({ component: RouteLayout });
 
 function RouteLayout() {
-  return (
-    <Layout>
-      <Outlet />
-    </Layout>
-  );
-}
-function Layout(props: PropsWithChildren) {
   const navigate = useNavigate();
   const { loading, user } = useSession();
 
@@ -32,5 +24,5 @@ function Layout(props: PropsWithChildren) {
     return null;
   }
 
-  return props.children;
+  return <Outlet />;
 }

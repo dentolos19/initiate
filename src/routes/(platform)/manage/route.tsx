@@ -1,4 +1,4 @@
-import { createFileRoute, Link, Outlet, redirect, useLocation } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useLocation } from "@tanstack/react-router";
 import {
   AppWindowIcon,
   BarChart3Icon,
@@ -18,7 +18,6 @@ import {
   UsersIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { PropsWithChildren } from "react";
 import { toast } from "sonner";
 
 import Loading from "#/components/loading";
@@ -52,7 +51,7 @@ import {
 } from "#/components/ui/sidebar";
 import useBackend from "#/hooks/use-backend";
 import { useIsMobile } from "#/hooks/use-mobile";
-import { getSession } from "#/lib/auth/auth.functions";
+import { requireSession } from "#/lib/auth/guard";
 import { Organization } from "#/lib/client/schema";
 
 const userLinks = [
@@ -134,7 +133,7 @@ const platformLinks = [
   },
 ];
 
-function NestedLayout(props: PropsWithChildren) {
+function SidebarLayout() {
   const backend = useBackend();
   const session = useSession();
   const pathname = useLocation({ select: (location) => location.pathname });
@@ -143,6 +142,12 @@ function NestedLayout(props: PropsWithChildren) {
   const isMobile = useIsMobile();
 
   const [organizations, setOrganizations] = useState<Organization[]>([]);
+
+  const groups = [
+    { label: "User", links: userLinks },
+    ...(session.organization ? [{ label: "Organization", links: organizationLinks }] : []),
+    ...(session.user?.type === "admin" ? [{ label: "Platform", links: platformLinks }] : []),
+  ];
 
   // The longest match wins, so an order's page still marks "My Orders" in the menu.
   const active = [...userLinks, ...organizationLinks, ...platformLinks]
@@ -153,9 +158,7 @@ function NestedLayout(props: PropsWithChildren) {
     if (!session.user) return;
     backend.user
       .getUserOrganizations()
-      .then((organizations) => {
-        setOrganizations(organizations);
-      })
+      .then(setOrganizations)
       .catch((error: Error) => {
         console.error(error);
         toast.error(error.message);
@@ -180,29 +183,12 @@ function NestedLayout(props: PropsWithChildren) {
           </SidebarMenu>
         </SidebarHeader>
         <SidebarContent>
-          <SidebarGroup>
-            <SidebarGroupLabel>User</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {userLinks.map((item) => (
-                  <SidebarMenuItem key={item.name}>
-                    <SidebarMenuButton tooltip={item.name} isActive={item === active} asChild>
-                      <PathLink href={item.url}>
-                        <item.icon />
-                        <span>{item.name}</span>
-                      </PathLink>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-          {session.organization && (
-            <SidebarGroup>
-              <SidebarGroupLabel>Organization</SidebarGroupLabel>
+          {groups.map((group) => (
+            <SidebarGroup key={group.label}>
+              <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu>
-                  {organizationLinks.map((item) => (
+                  {group.links.map((item) => (
                     <SidebarMenuItem key={item.name}>
                       <SidebarMenuButton tooltip={item.name} isActive={item === active} asChild>
                         <PathLink href={item.url}>
@@ -215,26 +201,7 @@ function NestedLayout(props: PropsWithChildren) {
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
-          )}
-          {session.user?.type === "admin" && (
-            <SidebarGroup>
-              <SidebarGroupLabel>Platform</SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {platformLinks.map((item) => (
-                    <SidebarMenuItem key={item.name}>
-                      <SidebarMenuButton tooltip={item.name} isActive={item === active} asChild>
-                        <PathLink href={item.url}>
-                          <item.icon />
-                          <span>{item.name}</span>
-                        </PathLink>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          )}
+          ))}
         </SidebarContent>
         <SidebarFooter>
           <SidebarMenu>
@@ -244,7 +211,7 @@ function NestedLayout(props: PropsWithChildren) {
                   <DropdownMenuTrigger asChild>
                     <SidebarMenuButton size={"lg"}>
                       <Avatar className={"size-8 rounded-md"}>
-                        <AvatarImage src={session.organization?.imageUrl} />
+                        <AvatarImage src={session.organization.imageUrl} />
                         <AvatarFallback>{session.organization.name[0]}</AvatarFallback>
                       </Avatar>
                       <div className={"truncate font-medium"}>{session.organization.name}</div>
@@ -290,31 +257,21 @@ function NestedLayout(props: PropsWithChildren) {
       </Sidebar>
       <div className={"flex min-w-0 flex-1 flex-col"}>
         <SectionMenu label={active?.name ?? "Manage"} />
-        {props.children}
+        <Outlet />
       </div>
     </>
   );
 }
 
 export const Route = createFileRoute("/(platform)/manage")({
-  beforeLoad: async ({ location }) => {
-    const session = await getSession();
-    if (!session) throw redirect({ href: `/auth?redirect=${encodeURIComponent(location.href)}` });
-  },
+  beforeLoad: requireSession,
   component: RouteLayout,
 });
 
 function RouteLayout() {
   return (
-    <Layout>
-      <Outlet />
-    </Layout>
-  );
-}
-function Layout(props: PropsWithChildren) {
-  return (
     <SidebarProvider className={"size-full min-h-0"}>
-      <NestedLayout {...props} />
+      <SidebarLayout />
     </SidebarProvider>
   );
 }

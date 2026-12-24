@@ -10,7 +10,7 @@ import useBackend from "#/hooks/use-backend";
 import type { MessageRoom } from "#/lib/client/messages";
 import { RealtimeKitCallHistory } from "#/lib/client/realtimekit";
 import { cn } from "#/lib/utils";
-import { formatShortDate, getFullName } from "#/routes/(platform)/messages/-components/rooms";
+import { formatShortDate, getPersonName } from "#/routes/(platform)/messages/-components/rooms";
 
 type Call = RealtimeKitCallHistory["calls"][number];
 
@@ -55,16 +55,16 @@ export default function CallHistory() {
   function getPeerName(call: Call) {
     const room = call.messageRoomId ? rooms.get(call.messageRoomId) : undefined;
     const user = room?.users?.find((participant) => participant.user.id !== session.user?.id)?.user;
-    if (user) return getFullName(user);
+    if (user) return getPersonName(user);
 
     const organization = room?.organizations?.find(
       (participant) => participant.organization.id !== session.organization?.id,
     )?.organization;
     if (organization) return organization.name;
 
-    if (call.initiatorId !== session.user?.id) return getFullName(call.initiator);
+    if (call.initiatorId !== session.user?.id) return getPersonName(call.initiator);
     const other = call.participants.find((participant) => participant.userId !== session.user?.id)?.user;
-    return getFullName(other ?? call.initiator);
+    return getPersonName(other ?? call.initiator);
   }
 
   if (failed) {

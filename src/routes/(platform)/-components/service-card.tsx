@@ -1,21 +1,19 @@
 import { Link } from "@tanstack/react-router";
-import { ComponentProps } from "react";
 
 import { Badge } from "#/components/ui/badge";
 import ImageWrapper from "#/components/ui/image-wrapper";
 import VerifiedBadge from "#/components/verified-badge";
 import { Service } from "#/lib/client/schema";
 import domains from "#/lib/options/domains";
-import { cn, formatCount, formatPrice, getLabel } from "#/lib/utils";
+import { formatCount, formatPrice, getLabel } from "#/lib/utils";
 
-export default function ServiceCard(props: ComponentProps<"div"> & { data: Service; hideSimilarityScore?: boolean }) {
+export default function ServiceCard(props: { data: Service; hideSimilarityScore?: boolean }) {
   const service = props.data;
   return (
     <Link
-      className={cn(
-        "flex min-w-0 flex-col overflow-hidden rounded-lg border bg-card transition-colors hover:border-primary hover:bg-accent/40",
-        props.className,
-      )}
+      className={
+        "flex min-w-0 flex-col overflow-hidden rounded-lg border bg-card transition-colors hover:border-primary hover:bg-accent/40"
+      }
       to="/services/$id"
       params={{ id: service.id }}
     >

@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { MapPinIcon, MessageCircleIcon, UserPlusIcon } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
 import { toast } from "sonner";
 
 import Loading from "#/components/loading";
@@ -12,8 +12,7 @@ import { RichViewer } from "#/components/ui/rich-viewer";
 import StatusBadge from "#/components/ui/status-badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import useBackend from "#/hooks/use-backend";
-import { CommunityPost, CommunityProposal } from "#/lib/client/community";
-import { User } from "#/lib/client/schema";
+import { useRequest } from "#/hooks/use-request";
 import { formatAmount, formatCount, formatDate } from "#/lib/utils";
 import ProfileHeader from "#/routes/(platform)/-components/profile-header";
 import Section from "#/routes/(platform)/-components/section";
@@ -27,14 +26,14 @@ function Page() {
   const requireUser = useRequireUser();
   const navigate = useNavigate();
 
-  const id = params.id as string;
+  const id = params.id;
 
-  const [loading, setLoading] = useState<boolean>(true);
-  const [user, setUser] = useState<User>();
-  const [posts, setPosts] = useState<CommunityPost[]>([]);
-  const [proposals, setProposals] = useState<CommunityProposal[]>([]);
-  const [postsLoading, setPostsLoading] = useState<boolean>(false);
-  const [proposalsLoading, setProposalsLoading] = useState<boolean>(false);
+  const loadUser = useCallback(() => backend.user.getUser(id), [backend.user, id]);
+  const loadPosts = useCallback(() => backend.user.getUserPosts(id, 1, 10), [backend.user, id]);
+  const loadProposals = useCallback(() => backend.user.getUserProposals(id, 1, 10), [backend.user, id]);
+  const { data: user, loading, setData: setUser } = useRequest(loadUser);
+  const { data: posts, loading: postsLoading } = useRequest(loadPosts);
+  const { data: proposals, loading: proposalsLoading } = useRequest(loadProposals);
 
   async function handleFollow() {
     if (!user || !requireUser()) return;
@@ -58,46 +57,6 @@ function Page() {
       toast.error(error instanceof Error ? error.message : "Could not start a conversation.");
     }
   }
-
-  const loadUserPosts = useCallback(async () => {
-    setPostsLoading(true);
-    try {
-      const userPosts = await backend.user.getUserPosts(id, 1, 10);
-      setPosts(userPosts);
-    } catch (error) {
-      console.error("Failed to load user posts:", error);
-    } finally {
-      setPostsLoading(false);
-    }
-  }, [backend.user, id]);
-
-  const loadUserProposals = useCallback(async () => {
-    setProposalsLoading(true);
-    try {
-      const userProposals = await backend.user.getUserProposals(id, 1, 10);
-      setProposals(userProposals);
-    } catch (error) {
-      console.error("Failed to load user proposals:", error);
-    } finally {
-      setProposalsLoading(false);
-    }
-  }, [backend.user, id]);
-
-  useEffect(() => {
-    setLoading(true);
-    backend.user
-      .getUser(id)
-      .then((user) => {
-        setUser(user);
-        // Load posts and proposals after user is loaded
-        loadUserPosts();
-        loadUserProposals();
-      })
-      .catch(console.error)
-      .finally(() => {
-        setLoading(false);
-      });
-  }, [id, backend.user, loadUserPosts, loadUserProposals]);
 
   if (loading) {
     return <Loading />;
@@ -166,7 +125,7 @@ function Page() {
         <TabsContent value={"posts"}>
           {postsLoading ? (
             <Loading />
-          ) : posts.length > 0 ? (
+          ) : posts?.length ? (
             <ul className={"divide-y"}>
               {posts.map((post) => (
                 <li key={post.id}>
@@ -198,7 +157,7 @@ function Page() {
         <TabsContent value={"proposals"}>
           {proposalsLoading ? (
             <Loading />
-          ) : proposals.length > 0 ? (
+          ) : proposals?.length ? (
             <ul className={"divide-y"}>
               {proposals.map((proposal) => (
                 <li key={proposal.id} className={"px-4 py-4 sm:px-6"}>
@@ -212,7 +171,7 @@ function Page() {
                   <div className={"mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground"}>
                     <span>{formatDate(proposal.createdAt)}</span>
                     {!!proposal.duration && <span>{formatCount(proposal.duration, "day")}</span>}
-                    {!!proposal.cost && <span>{formatAmount(proposal.cost * 100, "sgd")}</span>}
+                    {!!proposal.cost && <span>{formatAmount(proposal.cost * 100, "usd")}</span>}
                   </div>
                 </li>
               ))}

@@ -1,15 +1,13 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { MessageCircleIcon } from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
 
 import { Button } from "#/components/ui/button";
 import { Detail, Details } from "#/components/ui/details";
 import { RichViewer } from "#/components/ui/rich-viewer";
-import useBackend from "#/hooks/use-backend";
 import { Order } from "#/lib/client/orders";
-import { formatDate, formatDateTime, formatPrice } from "#/lib/utils";
+import { formatDate, formatDateTime, formatPrice, getFullName } from "#/lib/utils";
 import OrderNextStep from "#/routes/(platform)/manage/-components/order-next-step";
+import useOrderConversation from "#/routes/(platform)/manage/-components/use-order-conversation";
 
 export default function OrderOverview({
   order,
@@ -20,36 +18,11 @@ export default function OrderOverview({
   side: "buyer" | "seller";
   onOpenTab: (tab: string) => void;
 }) {
-  const backend = useBackend();
-  const navigate = useNavigate();
-  const [opening, setOpening] = useState(false);
+  const { openConversation, opening } = useOrderConversation(side);
 
   // An order made from a proposal has no service, so the organization comes from the order itself.
   const organization = order.organization ?? order.service?.organization;
-  const buyer = order.user && [order.user.firstName, order.user.lastName].filter(Boolean).join(" ");
   const canMessage = side === "buyer" ? !!organization : !!order.userId && !!organization;
-
-  const handleMessage = async () => {
-    if (!organization) return;
-    setOpening(true);
-    try {
-      if (side === "buyer") {
-        const room = await backend.messages.createOrganizationRoom(organization.id);
-        navigate({ to: "/messages/$id", params: { id: room.id } });
-      } else if (order.userId) {
-        const room = await backend.messages.createRoom(order.userId, organization.id);
-        navigate({
-          to: "/messages/$id",
-          params: { id: room.id },
-          search: { context: "organization", act: "organization" },
-        });
-      }
-    } catch (error) {
-      console.error("Failed to open the conversation.", error);
-      toast.error(error instanceof Error ? error.message : "We couldn't open the conversation.");
-      setOpening(false);
-    }
-  };
 
   return (
     <>
@@ -84,7 +57,7 @@ export default function OrderOverview({
               )}
               {side === "seller" && order.user && (
                 <Link className={"hover:underline"} to="/users/$id" params={{ id: order.user.id }}>
-                  {buyer}
+                  {getFullName(order.user)}
                 </Link>
               )}
               {(side === "buyer" ? !organization : !order.user) && "Not available"}
@@ -109,7 +82,12 @@ export default function OrderOverview({
             </Detail>
           </Details>
           {canMessage && (
-            <Button className={"mt-5 w-full"} disabled={opening} variant={"outline"} onClick={handleMessage}>
+            <Button
+              className={"mt-5 w-full"}
+              disabled={opening}
+              variant={"outline"}
+              onClick={() => openConversation(order.userId, organization?.id)}
+            >
               <MessageCircleIcon />
               {side === "buyer" ? "Message Seller" : "Message Buyer"}
             </Button>

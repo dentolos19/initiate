@@ -1,32 +1,13 @@
-import { useEffect, useState } from "react";
-
 import Loading from "#/components/loading";
 import Empty from "#/components/ui/empty";
 import { RichViewer } from "#/components/ui/rich-viewer";
 import useBackend from "#/hooks/use-backend";
-import { ResourceDocumentation } from "#/lib/client/schema";
+import { useRequest } from "#/hooks/use-request";
 import { formatDate } from "#/lib/utils";
 
 export default function DocumentationTab() {
   const backend = useBackend();
-  const [docs, setDocs] = useState<ResourceDocumentation[]>();
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    backend.resources
-      .getDocumentation()
-      .then((docs) => {
-        if (active) setDocs(docs);
-      })
-      .catch((error) => {
-        console.error("Failed to fetch documentation:", error);
-        if (active) setFailed(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [backend.resources]);
+  const { data: docs, failed } = useRequest(backend.resources.getDocumentation);
 
   if (failed) {
     return <Empty title={"Guides could not load"} description={"Check your connection, then refresh the page."} />;

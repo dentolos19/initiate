@@ -25,7 +25,7 @@ function Page() {
   const requireUser = useRequireUser();
   const navigate = useNavigate();
 
-  const id = params.id as string;
+  const id = params.id;
 
   const [loading, setLoading] = useState<boolean>(true);
   const [service, setService] = useState<Service>();
@@ -241,7 +241,7 @@ function Page() {
             source={"Only people who ordered this service can review it."}
             subject={"service"}
           />
-          <SimilarSection />
+          <SimilarSection serviceId={service.id} />
         </div>
       </div>
     </div>

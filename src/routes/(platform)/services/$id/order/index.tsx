@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -22,7 +22,7 @@ import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "
 import { Textarea } from "#/components/ui/textarea";
 import useBackend from "#/hooks/use-backend";
 import useSearchParams from "#/hooks/use-search-params";
-import { getSession } from "#/lib/auth/auth.functions";
+import { requireSession } from "#/lib/auth/guard";
 import { Service, ServicePlan } from "#/lib/client/schema";
 import { formatPrice, formatPriceModel } from "#/lib/utils";
 
@@ -31,10 +31,7 @@ const schema = z.object({
 });
 
 export const Route = createFileRoute("/(platform)/services/$id/order/")({
-  beforeLoad: async ({ location }) => {
-    const session = await getSession();
-    if (!session) throw redirect({ href: `/auth?redirect=${encodeURIComponent(location.href)}` });
-  },
+  beforeLoad: requireSession,
   component: Page,
 });
 
@@ -44,7 +41,7 @@ function Page() {
   const params = Route.useParams();
   const searchParams = useSearchParams();
 
-  const id = params.id as string;
+  const id = params.id;
   const planId = searchParams.get("planId") || undefined;
 
   const [loading, setLoading] = useState<boolean>(true);

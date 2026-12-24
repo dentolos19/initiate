@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { EditIcon, HeartIcon, ShareIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback } from "react";
 import { toast } from "sonner";
 
 import Loading from "#/components/loading";
@@ -13,7 +13,7 @@ import ImageWrapper from "#/components/ui/image-wrapper";
 import { PageShell } from "#/components/ui/page";
 import { RichViewer } from "#/components/ui/rich-viewer";
 import useBackend from "#/hooks/use-backend";
-import { CommunityPost } from "#/lib/client/community";
+import { useRequest } from "#/hooks/use-request";
 import { cn, formatAmount, formatCount, formatDate } from "#/lib/utils";
 import CommentSection from "#/routes/(platform)/community/$id/-components/comment-section";
 import ProposalSection from "#/routes/(platform)/community/$id/-components/proposal-section";
@@ -27,10 +27,10 @@ function Page() {
   const requireUser = useRequireUser();
   const session = useSession();
 
-  const id = params.id as string;
+  const id = params.id;
 
-  const [loading, setLoading] = useState<boolean>(true);
-  const [post, setPost] = useState<CommunityPost>();
+  const load = useCallback(() => backend.community.getPost(id), [backend.community, id]);
+  const { data: post, loading, setData: setPost } = useRequest(load);
 
   async function handleLike() {
     if (!post || !requireUser()) return;
@@ -44,24 +44,6 @@ function Page() {
       toast.error(error instanceof Error ? error.message : "Could not update your like.");
     }
   }
-
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setPost(undefined);
-    backend.community
-      .getPost(id)
-      .then((post) => {
-        if (active) setPost(post);
-      })
-      .catch(console.error)
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [id, backend.community]);
 
   if (loading) return <Loading />;
 

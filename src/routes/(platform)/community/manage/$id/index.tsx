@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { LightbulbIcon, SparklesIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -20,7 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#
 import { Tags, TagsContent, TagsInput, TagsItem, TagsList, TagsTrigger, TagsValue } from "#/components/ui/tags";
 import useBackend from "#/hooks/use-backend";
 import useSearchParams from "#/hooks/use-search-params";
-import { getSession } from "#/lib/auth/auth.functions";
+import { requireSession } from "#/lib/auth/guard";
 import type { CommunityPost } from "#/lib/client/community";
 import topicsValues from "#/lib/options/topics";
 import { notifyLoading } from "#/lib/utils";
@@ -37,10 +37,7 @@ const schema = z.object({
 });
 
 export const Route = createFileRoute("/(platform)/community/manage/$id/")({
-  beforeLoad: async ({ location }) => {
-    const session = await getSession();
-    if (!session) throw redirect({ href: `/auth?redirect=${encodeURIComponent(location.href)}` });
-  },
+  beforeLoad: requireSession,
   component: Page,
 });
 
@@ -55,7 +52,7 @@ function Page() {
   const { confirm } = usePrompt();
   const advisor = useAdvisor();
 
-  const id = params.id as string;
+  const id = params.id;
   const mode = id === "new" ? "create" : "update";
   const type = form.watch("type");
   const initialType = searchParams.get("type") === "problem" ? "problem" : "general";

@@ -1,18 +1,16 @@
 import { Link } from "@tanstack/react-router";
-import { ComponentProps } from "react";
 
 import ImageWrapper from "#/components/ui/image-wrapper";
 import { User } from "#/lib/client/schema";
-import { cn, formatCount } from "#/lib/utils";
+import { formatCount } from "#/lib/utils";
 
-export default function UserCard(props: ComponentProps<"div"> & { data: User }) {
+export default function UserCard(props: { data: User }) {
   const user = props.data;
   return (
     <Link
-      className={cn(
-        "flex min-w-0 items-center gap-4 rounded-lg border bg-card p-4 transition-colors hover:border-primary hover:bg-accent/40",
-        props.className,
-      )}
+      className={
+        "flex min-w-0 items-center gap-4 rounded-lg border bg-card p-4 transition-colors hover:border-primary hover:bg-accent/40"
+      }
       to="/users/$id"
       params={{ id: user.id }}
     >

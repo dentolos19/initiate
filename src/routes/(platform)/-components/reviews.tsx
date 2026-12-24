@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { EditIcon, StarIcon, TrashIcon } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { usePrompt } from "#/components/providers/prompt";
@@ -10,6 +10,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
 import Empty from "#/components/ui/empty";
 import { Skeleton } from "#/components/ui/skeleton";
+import { useRequest } from "#/hooks/use-request";
 import { OrganizationReview, ServiceReview } from "#/lib/client/schema";
 import { formatCount, formatDate, notifyLoading } from "#/lib/utils";
 import ReviewDialog, { type ReviewValues } from "#/routes/(platform)/-components/review-dialog";
@@ -36,27 +37,18 @@ export default function Reviews(props: {
   const { organization, user } = useSession();
   const { confirm } = usePrompt();
 
-  const [status, setStatus] = useState<"error" | "loading" | "ready">("loading");
-  const [reviews, setReviews] = useState<Review[]>([]);
+  const { data, failed, loading, reload } = useRequest(actions.list);
+  const reviews = data ?? [];
+  const ready = !!data;
   const [dialogOpen, setDialogOpen] = useState<boolean>(false);
   const [editingReview, setEditingReview] = useState<Review>();
-
-  const loadReviews = useCallback(async () => {
-    try {
-      setReviews(await actions.list());
-      setStatus("ready");
-    } catch (error) {
-      console.error(error);
-      setStatus("error");
-    }
-  }, [actions]);
 
   async function deleteReview(reviewId: string) {
     if (!(await confirm("This cannot be undone.", "Delete Review?", "Delete"))) return;
     try {
       await notifyLoading("Deleting review…", actions.remove(reviewId));
       toast.success("Review deleted.");
-      await loadReviews();
+      reload();
     } catch (error) {
       console.error(error);
       toast.error(error instanceof Error ? error.message : "Could not delete your review.");
@@ -68,19 +60,14 @@ export default function Reviews(props: {
     setDialogOpen(true);
   }
 
-  useEffect(() => {
-    setStatus("loading");
-    void loadReviews();
-  }, [loadReviews]);
-
   // The page is still loading when a link to #reviews opens it, so the browser finds nothing to scroll to.
   useEffect(() => {
-    if (status === "ready" && window.location.hash === "#reviews") document.getElementById("reviews")?.scrollIntoView();
-  }, [status]);
+    if (ready && window.location.hash === "#reviews") document.getElementById("reviews")?.scrollIntoView();
+  }, [ready]);
 
   const average = reviews.reduce((total, review) => total + review.stars, 0) / (reviews.length || 1);
   const canReview =
-    status === "ready" &&
+    ready &&
     !!user &&
     organization?.id !== props.organizationId &&
     !reviews.some((review) => review.userId === user.id);
@@ -102,26 +89,24 @@ export default function Reviews(props: {
         )
       }
     >
-      {status === "loading" && (
+      {loading && (
         <div className={"space-y-3"} role={"status"} aria-label={"Loading reviews"}>
           <Skeleton className={"h-5 w-48"} />
           <Skeleton className={"h-16 w-full"} />
         </div>
       )}
 
-      {status === "error" && (
+      {failed && (
         <Empty className={"py-8"} title={"Reviews could not load"}>
-          <Button variant={"outline"} onClick={() => void loadReviews()}>
+          <Button variant={"outline"} onClick={reload}>
             Try Again
           </Button>
         </Empty>
       )}
 
-      {status === "ready" && reviews.length === 0 && (
-        <Empty className={"py-8"} icon={StarIcon} title={"No reviews yet"} />
-      )}
+      {ready && reviews.length === 0 && <Empty className={"py-8"} icon={StarIcon} title={"No reviews yet"} />}
 
-      {status === "ready" && reviews.length > 0 && (
+      {reviews.length > 0 && (
         <ul className={"-my-4 divide-y"}>
           {reviews.map((review) => (
             <li key={review.id} className={"flex gap-3 py-4"}>
@@ -175,7 +160,7 @@ export default function Reviews(props: {
           if (editingReview) await actions.update(editingReview.id, values);
           else await actions.create(values);
           toast.success(editingReview ? "Review updated." : "Review posted.");
-          await loadReviews();
+          reload();
         }}
       />
     </Section>

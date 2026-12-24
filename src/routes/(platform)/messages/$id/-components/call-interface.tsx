@@ -9,7 +9,6 @@ import useBackend from "#/hooks/use-backend";
 import type { RealtimeKitRoom } from "#/lib/client/realtimekit";
 
 interface CallInterfaceProps {
-  roomId: string;
   callType: "voice" | "video";
   realtimeKitRoom: RealtimeKitRoom;
   onCallEnd: () => void;

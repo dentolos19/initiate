@@ -9,7 +9,6 @@ import {
   TagIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { PropsWithChildren } from "react";
 
 import { useSession } from "#/components/providers/session";
 import SectionMenu from "#/components/section-menu";
@@ -29,7 +28,7 @@ import {
 import useBackend from "#/hooks/use-backend";
 import { useStateUrl } from "#/hooks/use-state-url";
 
-function NestedLayout(props: PropsWithChildren) {
+function SidebarLayout() {
   const session = useSession();
   const pathname = useLocation({ select: (location) => location.pathname });
   const backend = useBackend();
@@ -166,7 +165,7 @@ function NestedLayout(props: PropsWithChildren) {
       </Sidebar>
       <div className={"flex min-w-0 flex-1 flex-col"}>
         <SectionMenu label={label} />
-        {props.children}
+        <Outlet />
       </div>
     </>
   );
@@ -176,15 +175,8 @@ export const Route = createFileRoute("/(platform)/community")({ component: Route
 
 function RouteLayout() {
   return (
-    <Layout>
-      <Outlet />
-    </Layout>
-  );
-}
-function Layout(props: PropsWithChildren) {
-  return (
     <SidebarProvider className={"size-full min-h-0"}>
-      <NestedLayout {...props} />
+      <SidebarLayout />
     </SidebarProvider>
   );
 }

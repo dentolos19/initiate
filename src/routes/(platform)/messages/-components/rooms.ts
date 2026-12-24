@@ -1,4 +1,5 @@
 import type { MessageRoom } from "#/lib/client/messages";
+import { getFullName } from "#/lib/utils";
 
 type Person = { firstName: string; lastName?: string | null };
 
@@ -10,15 +11,15 @@ function getDaysAgo(date: Date, now: Date) {
   return Math.round((startOfDay(now) - startOfDay(date)) / 86_400_000);
 }
 
-export function getFullName(person: Person) {
-  return [person.firstName, person.lastName].filter(Boolean).join(" ") || "Unknown User";
+export function getPersonName(person: Person) {
+  return getFullName(person) || "Unknown User";
 }
 
 /** Finds who a conversation is with. An organization's members all talk with the one buyer in the room. */
 export function getRoomPeer(room: MessageRoom, context: "organization" | "personal", userId: string | undefined) {
   const users = room.users?.map((participant) => participant.user) ?? [];
   const user = context === "organization" ? users[0] : users.find((item) => item.id !== userId);
-  if (user) return { id: user.id, imageUrl: user.imageUrl, name: getFullName(user) };
+  if (user) return { id: user.id, imageUrl: user.imageUrl, name: getPersonName(user) };
 
   const organization = room.organizations?.[0]?.organization;
   return {
