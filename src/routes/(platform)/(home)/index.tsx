@@ -10,17 +10,16 @@ import Empty from "#/components/ui/empty";
 import useBackend from "#/hooks/use-backend";
 import type { CommunityPost } from "#/lib/client/community";
 import type { Service } from "#/lib/client/schema";
-import domains from "#/lib/options/domains";
 import { homeHead } from "#/lib/seo";
 import { formatAmount } from "#/lib/utils";
-import ServiceChain from "#/routes/(platform)/(home)/-components/service-chain";
+import ProblemMatcher from "#/routes/(platform)/(home)/-components/problem-matcher";
 import Section from "#/routes/(platform)/-components/section";
 import ServiceGrid, { ServiceGridSkeleton } from "#/routes/(platform)/-components/service-grid";
 
 export const Route = createFileRoute("/(platform)/(home)/")({ component: Page, head: homeHead });
 
-// Real sentences show people that they can describe a problem instead of guessing a keyword.
-const examples = domains.slice(0, 4).map((domain) => domain.search);
+// Enough services to fill the problems on this page.
+const SERVICE_LIMIT = 30;
 
 function Page() {
   const backend = useBackend();
@@ -43,7 +42,7 @@ function Page() {
   useEffect(() => {
     let active = true;
     setFailed(false);
-    Promise.all([backend.service.popularServices(), backend.service.latestServices()])
+    Promise.all([backend.service.popularServices(1, SERVICE_LIMIT), backend.service.latestServices()])
       .then(([popular, latest]) => {
         if (!active) return;
         setPopularServices(popular);
@@ -76,76 +75,60 @@ function Page() {
         </div>
       )}
 
-      <section
-        aria-labelledby={"home-title"}
-        className={
-          "grid items-center gap-x-12 overflow-hidden bg-brand px-4 py-12 text-brand-foreground sm:px-6 sm:py-14 lg:grid-cols-[minmax(0,48rem)_minmax(30rem,1fr)]"
-        }
-      >
-        <div>
+      <section aria-labelledby={"home-title"} className={"border-b"}>
+        <div
+          className={
+            "grid gap-x-16 gap-y-6 px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-end"
+          }
+        >
           <h1
             id={"home-title"}
-            className={"max-w-2xl text-4xl leading-[1.08] font-bold tracking-[-0.03em] text-balance sm:text-5xl"}
+            className={
+              "max-w-2xl text-4xl leading-[1.05] font-semibold tracking-[-0.035em] text-balance sm:text-5xl xl:text-6xl"
+            }
           >
             What does your business need help with?
           </h1>
-          <p className={"mt-4 max-w-lg text-pretty text-brand-foreground/80 sm:text-lg"}>
-            Describe the problem in your own words and find AI and software services that fit.
-          </p>
-
-          <form
-            className={
-              "mt-8 flex items-center rounded-xl bg-brand-foreground p-1.5 text-brand focus-within:ring-[3px] focus-within:ring-ring"
-            }
-            aria-label={"Find a Service"}
-            role={"search"}
-            onSubmit={handleSearch}
-          >
-            <SearchIcon aria-hidden={"true"} className={"ml-3 size-5 shrink-0 max-sm:hidden"} />
-            <input
-              aria-label={"Describe What You Need"}
+          <div>
+            <p className={"max-w-lg text-pretty text-muted-foreground sm:text-lg"}>
+              Describe the problem in your own words and find AI and software services that fit.
+            </p>
+            <form
               className={
-                "h-12 min-w-0 flex-1 bg-transparent px-3 text-base font-medium outline-none placeholder:font-normal placeholder:text-brand/65"
+                "mt-5 flex items-center rounded-xl border border-input bg-card p-1.5 transition-[border-color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50"
               }
-              enterKeyHint={"search"}
-              name={"query"}
-              placeholder={"Answer customers faster…"}
-              type={"search"}
-            />
-            <Button className={"h-12 px-5 text-base sm:px-7"} type={"submit"}>
-              Search
-            </Button>
-          </form>
-
-          <ul className={"mt-4 flex flex-wrap gap-x-5 text-sm"}>
-            {examples.map((example) => (
-              <li key={example}>
-                <Link
-                  className={
-                    "inline-flex min-h-9 items-center text-brand-foreground/80 underline decoration-brand-foreground/35 underline-offset-4 transition-colors hover:text-brand-foreground hover:decoration-brand-foreground pointer-coarse:min-h-11"
-                  }
-                  to="/search"
-                  search={{ query: example }}
-                >
-                  {example.replace(/\.$/, "")}
-                </Link>
-              </li>
-            ))}
-          </ul>
-
-          <p className={"mt-5 text-sm text-brand-foreground/80"}>
-            Not sure where to start?{" "}
-            <button
-              type={"button"}
-              className={"font-semibold text-brand-foreground underline-offset-4 hover:underline"}
-              onClick={showAdvisorPopover}
+              aria-label={"Find a Service"}
+              role={"search"}
+              onSubmit={handleSearch}
             >
-              Ask the Advisor
-            </button>
-          </p>
+              <SearchIcon aria-hidden={"true"} className={"ml-3 size-5 shrink-0 text-muted-foreground max-sm:hidden"} />
+              <input
+                aria-label={"Describe What You Need"}
+                className={
+                  "h-11 min-w-0 flex-1 bg-transparent px-3 text-base outline-none placeholder:text-muted-foreground"
+                }
+                enterKeyHint={"search"}
+                name={"query"}
+                placeholder={"Answer customers faster…"}
+                type={"search"}
+              />
+              <Button className={"h-11 px-5 sm:px-6"} type={"submit"}>
+                Search
+              </Button>
+            </form>
+            <p className={"mt-3 text-sm text-muted-foreground"}>
+              Not sure where to start?{" "}
+              <button
+                type={"button"}
+                className={"font-medium text-primary underline-offset-4 hover:underline"}
+                onClick={showAdvisorPopover}
+              >
+                Ask the Advisor
+              </button>
+            </p>
+          </div>
         </div>
-
-        <ServiceChain services={popularServices} />
+        {!failed && <ProblemMatcher services={popularServices} />}
       </section>
 
       {failed ? (
@@ -159,10 +142,7 @@ function Page() {
           </Button>
         </Empty>
       ) : (
-        <>
-          <ServiceShelf href={"/market/popular"} services={popularServices} title={"Popular Services"} />
-          <ServiceShelf href={"/market/latest"} services={latestServices} title={"New Services"} />
-        </>
+        <ServiceShelf href={"/market/latest"} services={latestServices} title={"New Services"} />
       )}
 
       {problems.length > 0 && (

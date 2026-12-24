@@ -10,7 +10,7 @@ Initiate is a workspace. Pages read as one continuous canvas for scanning, compa
 ## Colors
 
 - Blue means action, focus, and selection, and nothing else. Do not add accent colors, gradients, or glass effects to management pages.
-- `brand` and `brand-foreground` are the logo's teal and cream. They fill the home page's opening band and nothing else.
+- The home page is on the page background too. Its color comes from the pictures of the services.
 - Red marks deletion, irreversible actions, and errors. Green, amber, and red may show a state, but never fill large areas.
 - Use `text-primary` and `text-destructive` for colored text, never the fill colors. They have their own tokens that meet WCAG AA in both themes.
 
@@ -34,7 +34,7 @@ Initiate is a workspace. Pages read as one continuous canvas for scanning, compa
 - Content in the page flow has no shadow. Shadows mark temporary layers, such as menus, dialogs, and toolbars, which also keep a border. The top navigation has a very small one.
 - Controls use the medium radius, and cards and dialogs the large one. Only avatars and status dots are round.
 - Hover changes a background or border. Never lift or scale a card, and never use `transition-all`; name the properties that change.
-- Keep motion short, and respect reduced-motion preferences.
+- Keep motion short, and respect reduced-motion preferences. Pages fade into each other with a view transition, set in [`src/styles.css`](src/styles.css).
 
 ## Components
 

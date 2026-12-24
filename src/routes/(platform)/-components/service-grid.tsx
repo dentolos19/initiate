@@ -22,7 +22,7 @@ export function ServiceGridSkeleton(props: { count?: number }) {
   return (
     <div className={grid} role={"status"} aria-label={"Loading services"}>
       {Array.from({ length: props.count ?? 4 }, (_, index) => (
-        <Skeleton key={index} className={"aspect-[4/5] rounded-lg"} />
+        <Skeleton key={index} className={"aspect-[5/4] rounded-lg"} />
       ))}
     </div>
   );
