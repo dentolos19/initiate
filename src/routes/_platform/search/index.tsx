@@ -29,11 +29,18 @@ function Page() {
   const { askAdvisor } = useAdvisor();
 
   const query = searchParams.get("query")?.trim() ?? "";
-  const tab = tabs.find((tab) => tab === searchParams.get("tab")) ?? "services";
 
   const [attempt, setAttempt] = useState(0);
   const [results, setResults] = useState<{ [Key in keyof Results]?: Results[Key] | "error" }>({});
   const [suggestion, setSuggestion] = useState<Service>();
+
+  // Without a choice in the link, open the first kind of result that has something to show.
+  const settled = tabs.every((key) => results[key]);
+  const tab =
+    tabs.find((key) => key === searchParams.get("tab")) ??
+    (settled ? tabs.find((key) => results[key] === "error" || results[key]?.length) : undefined) ??
+    "services";
+  const nothing = tabs.every((key) => results[key] !== "error" && results[key]?.length === 0);
 
   function setTab(value: string) {
     const next = new URLSearchParams(searchParams);
@@ -142,52 +149,68 @@ function Page() {
         </section>
       )}
 
-      <Tabs className={"gap-0"} value={tab} onValueChange={setTab}>
-        <TabsList variant={"line"} aria-label={"Result Type"}>
-          <TabsTrigger value={"services"}>Services {count("services")}</TabsTrigger>
-          <TabsTrigger value={"organizations"}>Organizations {count("organizations")}</TabsTrigger>
-          <TabsTrigger value={"users"}>People {count("users")}</TabsTrigger>
-        </TabsList>
+      {nothing ? (
+        <Empty
+          description={"Tell the Advisor more about it, or post the problem so providers can come to you."}
+          icon={SearchIcon}
+          title={"Nothing matches yet"}
+        >
+          <Button onClick={() => askAdvisor(query)}>Ask the Advisor</Button>
+          <Button variant={"outline"} asChild>
+            <Link href={"/community/manage/new?type=problem"}>Post a Problem</Link>
+          </Button>
+          <Button variant={"ghost"} asChild>
+            <Link href={"/market"}>Browse the Market</Link>
+          </Button>
+        </Empty>
+      ) : (
+        <Tabs className={"gap-0"} value={tab} onValueChange={setTab}>
+          <TabsList variant={"line"} aria-label={"Result Type"}>
+            <TabsTrigger value={"services"}>Services {count("services")}</TabsTrigger>
+            <TabsTrigger value={"organizations"}>Organizations {count("organizations")}</TabsTrigger>
+            <TabsTrigger value={"users"}>People {count("users")}</TabsTrigger>
+          </TabsList>
 
-        <PageContent>
-          <TabsContent value={"services"}>
-            <ResultList
-              empty={"No services match your search"}
-              items={results.services}
-              onRetry={() => setAttempt((value) => value + 1)}
-              render={(services) => <ServiceGrid services={services} />}
-            />
-          </TabsContent>
-          <TabsContent value={"organizations"}>
-            <ResultList
-              empty={"No organizations match your search"}
-              items={results.organizations}
-              onRetry={() => setAttempt((value) => value + 1)}
-              render={(organizations) => (
-                <div className={"grid gap-3 sm:grid-cols-2 xl:grid-cols-3"}>
-                  {organizations.map((organization) => (
-                    <OrganizationCard key={organization.id} data={organization} />
-                  ))}
-                </div>
-              )}
-            />
-          </TabsContent>
-          <TabsContent value={"users"}>
-            <ResultList
-              empty={"No people match your search"}
-              items={results.users}
-              onRetry={() => setAttempt((value) => value + 1)}
-              render={(users) => (
-                <div className={"grid gap-3 sm:grid-cols-2 xl:grid-cols-3"}>
-                  {users.map((user) => (
-                    <UserCard key={user.id} data={user} />
-                  ))}
-                </div>
-              )}
-            />
-          </TabsContent>
-        </PageContent>
-      </Tabs>
+          <PageContent>
+            <TabsContent value={"services"}>
+              <ResultList
+                empty={"No services match your search"}
+                items={results.services}
+                onRetry={() => setAttempt((value) => value + 1)}
+                render={(services) => <ServiceGrid services={services} />}
+              />
+            </TabsContent>
+            <TabsContent value={"organizations"}>
+              <ResultList
+                empty={"No organizations match your search"}
+                items={results.organizations}
+                onRetry={() => setAttempt((value) => value + 1)}
+                render={(organizations) => (
+                  <div className={"grid gap-3 sm:grid-cols-2 xl:grid-cols-3"}>
+                    {organizations.map((organization) => (
+                      <OrganizationCard key={organization.id} data={organization} />
+                    ))}
+                  </div>
+                )}
+              />
+            </TabsContent>
+            <TabsContent value={"users"}>
+              <ResultList
+                empty={"No people match your search"}
+                items={results.users}
+                onRetry={() => setAttempt((value) => value + 1)}
+                render={(users) => (
+                  <div className={"grid gap-3 sm:grid-cols-2 xl:grid-cols-3"}>
+                    {users.map((user) => (
+                      <UserCard key={user.id} data={user} />
+                    ))}
+                  </div>
+                )}
+              />
+            </TabsContent>
+          </PageContent>
+        </Tabs>
+      )}
     </PageShell>
   );
 }

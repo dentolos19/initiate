@@ -126,6 +126,7 @@ export const serviceSchema = z.object({
 
   // Optional
   summary: z.string().nullish(),
+  /** How close the meaning is to the search. A match on the words themselves is exactly 1, which is not a score. */
   similarity: z.number().default(0),
 });
 

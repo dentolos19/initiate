@@ -31,7 +31,7 @@ export default function ServiceStack(props: ComponentProps<"a"> & { data: Servic
           </span>
           <span className={"text-muted-foreground"}>{formatCount(service.orders, "order")}</span>
           <span className={"text-muted-foreground"}>{formatCount(service.likes, "like")}</span>
-          {service.similarity > 0 && (
+          {service.similarity > 0 && service.similarity < 1 && (
             <span className={"text-muted-foreground"}>{(service.similarity * 100).toFixed(0)}% match</span>
           )}
         </div>

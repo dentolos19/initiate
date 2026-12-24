@@ -41,6 +41,12 @@ function contains(columns: SQLiteColumn[], query: string) {
   return or(...columns.map((column) => sql`instr(lower(${column}), lower(${query})) > 0`));
 }
 
+/** Matches a category by its name or by the way it is stored: "Customer Service" also finds `customer-service`. */
+function hasTag(tags: SQLiteColumn, query: string) {
+  const slug = query.toLowerCase().replaceAll(/\s+/g, "-");
+  return sql`exists (select 1 from json_each(${tags}) where lower(value) in (${query.toLowerCase()}, ${slug}))`;
+}
+
 export function forceSerializable<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj));
 }
@@ -100,7 +106,8 @@ export async function searchServices(context: Context, rawQuery: string, page: n
     limit: candidateLimit,
     where: {
       status: "published",
-      RAW: (service) => contains([service.name, service.description, service.tagline], query)!,
+      RAW: (service) =>
+        or(contains([service.name, service.description, service.tagline], query), hasTag(service.tags, query))!,
     },
     extras: serviceCountExtras,
     with: {
