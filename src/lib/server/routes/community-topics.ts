@@ -1,11 +1,11 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 
-import { database } from "#/lib/database/database.server.js";
-import { communityPostCountExtras, publicOrganization, publicUser } from "#/lib/database/query-fragments.js";
-import { communityFollow, communityLike, communityPost } from "#/lib/database/schema.js";
-import { getAuth } from "#/lib/server/integrations/auth.js";
-import { getPagination } from "#/lib/server/lib/utils.js";
+import { database } from "#/lib/database/database.server";
+import { communityPostCountExtras, publicOrganization, publicUser } from "#/lib/database/query-fragments";
+import { communityFollow, communityLike, communityPost } from "#/lib/database/schema";
+import { getAuth } from "#/lib/server/auth";
+import { getPagination } from "#/lib/server/utils";
 
 const communityTopics = new Hono();
 

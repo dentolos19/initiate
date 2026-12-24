@@ -1,12 +1,12 @@
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 
-import { createDatabase } from "#/lib/database/database.server.js";
-import { HttpError, logError } from "#/lib/http.server.js";
-import { withinLimit } from "#/lib/rate-limit.server.js";
-import { createAuth } from "#/lib/server/integrations/auth.js";
-import { resolveOrganizationAccess } from "#/lib/server/lib/organization-access.js";
-import { getCallerKey } from "#/lib/server/lib/utils.js";
+import { createDatabase } from "#/lib/database/database.server";
+import { HttpError, logError } from "#/lib/http.server";
+import { withinLimit } from "#/lib/rate-limit.server";
+import { resolveOrganizationAccess } from "#/lib/server/access/organizations";
+import { createAuth } from "#/lib/server/auth";
+import { getCallerKey } from "#/lib/server/utils";
 
 export function createSessionMiddleware() {
   return createMiddleware<{ Bindings: Env }>(async (c, next) => {

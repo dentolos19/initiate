@@ -1,9 +1,9 @@
 import type { Context } from "hono";
 
-import type { createDatabase } from "#/lib/database/database.server.js";
-import type { RequestAuth } from "#/lib/server/integrations/auth.js";
-import type { createBucketClient } from "#/lib/server/integrations/bucket.js";
-import type { createNotificationClient } from "#/lib/server/integrations/notification.js";
+import type { createDatabase } from "#/lib/database/database.server";
+import type { RequestAuth } from "#/lib/server/auth";
+import type { createBucketClient } from "#/lib/server/integrations/bucket";
+import type { createNotificationClient } from "#/lib/server/integrations/notification";
 
 declare module "hono" {
   interface ContextVariableMap {

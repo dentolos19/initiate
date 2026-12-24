@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 
-import { organization, service, user } from "#/lib/database/schema.js";
-import { getAuth } from "#/lib/server/integrations/auth.js";
+import { organization, service, user } from "#/lib/database/schema";
+import { getAuth } from "#/lib/server/auth";
 
 const admin = new Hono<{ Bindings: Env }>();
 

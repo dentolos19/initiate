@@ -1,36 +1,36 @@
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 
-import { createDatabase, runWithDatabase } from "#/lib/database/database.server.js";
+import { createDatabase, runWithDatabase } from "#/lib/database/database.server";
 // Routes
-import { createBucketClient } from "#/lib/server/integrations/bucket.js";
-import { createNotificationClient } from "#/lib/server/integrations/notification.js";
-import { createSessionMiddleware, handleError } from "#/lib/server/middlewares.js";
-import admin from "#/lib/server/routes/admin.js";
-import aiChat from "#/lib/server/routes/ai-chat.js";
-import ai from "#/lib/server/routes/ai.js";
-import assets from "#/lib/server/routes/assets.js";
-import communityComments from "#/lib/server/routes/community-comments.js";
-import communityProblems from "#/lib/server/routes/community-problems.js";
-import communityTopics from "#/lib/server/routes/community-topics.js";
-import community from "#/lib/server/routes/community.js";
-import dashboard from "#/lib/server/routes/dashboard.js";
-import market from "#/lib/server/routes/market.js";
-import messages from "#/lib/server/routes/messages.js";
-import notifications from "#/lib/server/routes/notifications.js";
-import orderInvoices from "#/lib/server/routes/order-invoices.js";
-import orderMilestones from "#/lib/server/routes/order-milestones.js";
-import orders from "#/lib/server/routes/orders.js";
-import organizationReviews from "#/lib/server/routes/organization-review.js";
-import organizations from "#/lib/server/routes/organizations.js";
-import payments from "#/lib/server/routes/payments.js";
-import preferences from "#/lib/server/routes/preferences.js";
-import realtimekit from "#/lib/server/routes/realtimekit.js";
-import resources from "#/lib/server/routes/resources.js";
-import servicePlans from "#/lib/server/routes/service-plans.js";
-import serviceReviews from "#/lib/server/routes/service-reviews.js";
-import services from "#/lib/server/routes/services.js";
-import users from "#/lib/server/routes/users.js";
+import { createBucketClient } from "#/lib/server/integrations/bucket";
+import { createNotificationClient } from "#/lib/server/integrations/notification";
+import { createSessionMiddleware, handleError } from "#/lib/server/middlewares";
+import admin from "#/lib/server/routes/admin";
+import ai from "#/lib/server/routes/ai";
+import aiChat from "#/lib/server/routes/ai-chat";
+import assets from "#/lib/server/routes/assets";
+import community from "#/lib/server/routes/community";
+import communityComments from "#/lib/server/routes/community-comments";
+import communityProblems from "#/lib/server/routes/community-problems";
+import communityTopics from "#/lib/server/routes/community-topics";
+import dashboard from "#/lib/server/routes/dashboard";
+import market from "#/lib/server/routes/market";
+import messages from "#/lib/server/routes/messages";
+import notifications from "#/lib/server/routes/notifications";
+import orderInvoices from "#/lib/server/routes/order-invoices";
+import orderMilestones from "#/lib/server/routes/order-milestones";
+import orders from "#/lib/server/routes/orders";
+import organizationReviews from "#/lib/server/routes/organization-reviews";
+import organizations from "#/lib/server/routes/organizations";
+import payments from "#/lib/server/routes/payments";
+import preferences from "#/lib/server/routes/preferences";
+import realtimekit from "#/lib/server/routes/realtimekit";
+import resources from "#/lib/server/routes/resources";
+import servicePlans from "#/lib/server/routes/service-plans";
+import serviceReviews from "#/lib/server/routes/service-reviews";
+import services from "#/lib/server/routes/services";
+import users from "#/lib/server/routes/users";
 
 // Initialize Hono Application
 const app = new Hono<{ Bindings: Env }>();
@@ -96,7 +96,7 @@ app.route("/service", services);
 app.route("/user", users);
 
 // Cloudflare Exports
-export { Messenger } from "#/lib/server/integrations/cloudflare/messenger.js";
-export { Synchronizer } from "#/lib/server/integrations/cloudflare/synchronizer.js";
+export { Messenger } from "#/lib/server/integrations/cloudflare/messenger";
+export { Synchronizer } from "#/lib/server/integrations/cloudflare/synchronizer";
 
 export default app;

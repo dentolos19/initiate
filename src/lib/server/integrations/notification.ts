@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 
-import { notification } from "#/lib/database/schema.js";
-import { logError } from "#/lib/http.server.js";
-import { EMAIL_FROM_ADDRESS, EMAIL_FROM_NAME } from "#/lib/server/environment.js";
-import type { AppContext, AppDatabase } from "#/lib/server/types.js";
+import { notification } from "#/lib/database/schema";
+import { logError } from "#/lib/http.server";
+import { EMAIL_FROM_ADDRESS, EMAIL_FROM_NAME } from "#/lib/server/environment";
+import type { AppContext, AppDatabase } from "#/lib/server/types";
 
 export type NotificationMessage = {
   audience: string[];

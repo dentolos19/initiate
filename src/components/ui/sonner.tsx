@@ -1,6 +1,6 @@
 import { Toaster as Sonner, ToasterProps } from "sonner";
 
-import { useTheme } from "#/lib/providers/theme";
+import { useTheme } from "#/components/providers/theme";
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme();

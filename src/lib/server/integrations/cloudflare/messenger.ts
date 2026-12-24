@@ -1,14 +1,13 @@
 import { DurableObject } from "cloudflare:workers";
 import z from "zod";
 
-import { createDatabase } from "#/lib/database/database.server.js";
-import { publicUser } from "#/lib/database/query-fragments.js";
-import { message as messageTable } from "#/lib/database/schema.js";
-import { HttpError, logError } from "#/lib/http.server.js";
-import { ownedMessage } from "#/lib/server/lib/owned-message.js";
-import { canAccessRoom } from "#/lib/server/lib/room-access.js";
-import { attachmentSchema } from "#/lib/server/lib/schema.js";
-import type { AppDatabase } from "#/lib/server/types.js";
+import { createDatabase } from "#/lib/database/database.server";
+import { publicUser } from "#/lib/database/query-fragments";
+import { message as messageTable } from "#/lib/database/schema";
+import { HttpError, logError } from "#/lib/http.server";
+import { canAccessRoom, ownedMessage } from "#/lib/server/access/rooms";
+import { attachmentSchema } from "#/lib/server/schema";
+import type { AppDatabase } from "#/lib/server/types";
 
 const messageSchema = z.object({
   id: z.string().optional(),

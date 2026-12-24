@@ -1,4 +1,4 @@
-import { CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_APP_TOKEN, REALTIMEKIT_APP_ID } from "#/lib/server/environment.js";
+import { CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_APP_TOKEN, REALTIMEKIT_APP_ID } from "#/lib/server/environment";
 
 type ApiResult<T> = {
   success: boolean;

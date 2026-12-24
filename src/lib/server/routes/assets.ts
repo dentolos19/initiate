@@ -1,8 +1,8 @@
 import { Hono } from "hono";
 import { z } from "zod";
 
-import { canUseRoom, getAssetRoom } from "#/lib/server/lib/asset-access.js";
-import { createLimitMiddleware } from "#/lib/server/middlewares.js";
+import { canUseRoom, getAssetRoom } from "#/lib/server/access/assets";
+import { createLimitMiddleware } from "#/lib/server/middlewares";
 
 const assets = new Hono<{ Bindings: Env }>();
 

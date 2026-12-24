@@ -42,12 +42,12 @@ import {
 import { useEffect } from "react";
 import { toast } from "sonner";
 
+import { usePrompt } from "#/components/providers/prompt";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader } from "#/components/ui/card";
 import { Toggle } from "#/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
-import useBackend from "#/lib/backend/client";
-import { usePrompt } from "#/lib/providers/prompt";
+import useBackend from "#/hooks/use-backend";
 import { cn } from "#/lib/utils";
 
 interface RichEditorProps {

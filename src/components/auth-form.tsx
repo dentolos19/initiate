@@ -10,7 +10,7 @@ import { authClient } from "#/lib/auth/auth";
 import { getAuthDestination } from "#/lib/auth/redirect";
 import Link, { useSearchParams } from "#/lib/navigation";
 
-const authRoute = getRouteApi("/_standalone/auth");
+const authRoute = getRouteApi("/(public)/auth");
 
 export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   const { siteKey } = authRoute.useLoaderData();

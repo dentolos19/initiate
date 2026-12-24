@@ -2,9 +2,9 @@ import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 
-import { database } from "#/lib/database/database.server.js";
-import { user as userTable } from "#/lib/database/schema.js";
-import { getUser } from "#/lib/server/lib/utils.js";
+import { database } from "#/lib/database/database.server";
+import { user as userTable } from "#/lib/database/schema";
+import { getUser } from "#/lib/server/utils";
 
 const preferences = new Hono();
 

@@ -1,0 +1,18 @@
+import { createFileRoute } from "@tanstack/react-router";
+
+import InvoicesTab from "#/routes/(platform)/manage/(user)/orders/$id/-components/invoices-tab";
+import MilestonesTab from "#/routes/(platform)/manage/(user)/orders/$id/-components/milestones-tab";
+import OrderPage from "#/routes/(platform)/manage/-components/order-page";
+
+export const Route = createFileRoute("/(platform)/manage/(user)/orders/$id/")({ component: Page });
+
+function Page() {
+  return (
+    <OrderPage side={"buyer"}>
+      {(order) => ({
+        invoices: <InvoicesTab orderId={order.id} />,
+        milestones: <MilestonesTab orderId={order.id} />,
+      })}
+    </OrderPage>
+  );
+}

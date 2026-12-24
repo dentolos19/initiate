@@ -5,8 +5,8 @@ import { toast } from "sonner";
 import AdvisorChat from "#/components/advisor-chat";
 import { Button } from "#/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "#/components/ui/dialog";
-import useBackend from "#/lib/backend/client";
-import { useChatInternal } from "#/lib/hooks";
+import useBackend from "#/hooks/use-backend";
+import { useChat } from "#/hooks/use-chat";
 import { cn } from "#/lib/utils";
 
 export default function AdvisorDialog({
@@ -15,7 +15,7 @@ export default function AdvisorDialog({
   onSummaryGenerated,
   ...props
 }: ComponentProps<typeof Dialog> & {
-  data: ReturnType<typeof useChatInternal>;
+  data: ReturnType<typeof useChat>;
   onSummaryGenerated?: (summary: string) => void;
 }) {
   const backend = useBackend();

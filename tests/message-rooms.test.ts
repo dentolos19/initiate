@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
-import type { MessageRoom } from "#/lib/backend/connectors/messages";
-import { formatDay, formatShortDate, getRoomPeer } from "#/routes/_platform/messages/-components/rooms";
+import type { MessageRoom } from "#/lib/client/messages";
+import { formatDay, formatShortDate, getRoomPeer } from "#/routes/(platform)/messages/-components/rooms";
 
 const buyer = { firstName: "Ada", id: "buyer", lastName: "Lim" };
 const room = {

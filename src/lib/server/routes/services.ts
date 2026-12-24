@@ -2,17 +2,17 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 
-import { database, insertEmbedding, searchEmbeddings } from "#/lib/database/database.server.js";
-import { publicUser, serviceCountExtras } from "#/lib/database/query-fragments.js";
-import { service as serviceTable, serviceLike } from "#/lib/database/schema.js";
-import { logError } from "#/lib/http.server.js";
-import { withinLimit } from "#/lib/rate-limit.server.js";
-import { getAuth } from "#/lib/server/integrations/auth.js";
-import { aggregateEmbeddings, generateEmbeddings, indexEmbeddings } from "#/lib/server/lib/embeddings.js";
-import { createPaymentReference } from "#/lib/server/lib/payments.js";
-import { findVisibleService, getServiceAccess } from "#/lib/server/lib/service-access.js";
-import { getCallerKey, getOrganization, getPagination, getUser, searchServices } from "#/lib/server/lib/utils.js";
-import { createLimitMiddleware } from "#/lib/server/middlewares.js";
+import { database, insertEmbedding, searchEmbeddings } from "#/lib/database/database.server";
+import { publicUser, serviceCountExtras } from "#/lib/database/query-fragments";
+import { service as serviceTable, serviceLike } from "#/lib/database/schema";
+import { logError } from "#/lib/http.server";
+import { withinLimit } from "#/lib/rate-limit.server";
+import { findVisibleService, getServiceAccess } from "#/lib/server/access/services";
+import { getAuth } from "#/lib/server/auth";
+import { aggregateEmbeddings, generateEmbeddings, indexEmbeddings } from "#/lib/server/integrations/embeddings";
+import { createLimitMiddleware } from "#/lib/server/middlewares";
+import { createPaymentReference } from "#/lib/server/payments";
+import { getCallerKey, getOrganization, getPagination, getUser, searchServices } from "#/lib/server/utils";
 
 const services = new Hono<{ Bindings: Env }>();
 const serviceSchema = z.object({

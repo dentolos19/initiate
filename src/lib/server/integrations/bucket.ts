@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 
-import { asset } from "#/lib/database/schema.js";
-import { HttpError } from "#/lib/http.server.js";
-import type { AppContext } from "#/lib/server/types.js";
+import { asset } from "#/lib/database/schema";
+import { HttpError } from "#/lib/http.server";
+import type { AppContext } from "#/lib/server/types";
 
 function toHex(value: ArrayBuffer) {
   return Array.from(new Uint8Array(value), (byte) => byte.toString(16).padStart(2, "0")).join("");

@@ -2,16 +2,16 @@ import { Maximize2Icon } from "lucide-react";
 import { ComponentProps } from "react";
 
 import AdvisorChat from "#/components/advisor-chat";
+import { useAdvisor } from "#/components/providers/advisor";
 import { Button } from "#/components/ui/button";
 import { Popover, PopoverContent } from "#/components/ui/popover";
-import { useChatInternal } from "#/lib/hooks";
-import { useAdvisor } from "#/lib/providers/advisor";
+import { useChat } from "#/hooks/use-chat";
 
 export default function AdvisorPopover({
   children,
   data,
   ...props
-}: ComponentProps<typeof Popover> & { data: ReturnType<typeof useChatInternal> }) {
+}: ComponentProps<typeof Popover> & { data: ReturnType<typeof useChat> }) {
   const { showAdvisorDialog } = useAdvisor();
 
   return (

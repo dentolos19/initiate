@@ -1,9 +1,9 @@
 import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 
-import { database } from "#/lib/database/database.server.js";
-import { notification as notificationTable, organizationNotification } from "#/lib/database/schema.js";
-import { HttpError } from "#/lib/http.server.js";
+import { database } from "#/lib/database/database.server";
+import { notification as notificationTable, organizationNotification } from "#/lib/database/schema";
+import { HttpError } from "#/lib/http.server";
 
 const notifications = new Hono();
 

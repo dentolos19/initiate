@@ -2,11 +2,11 @@ import { generateObject, generateText } from "ai";
 import { Hono } from "hono";
 import z from "zod";
 
-import { database } from "#/lib/database/database.server.js";
-import { generationOptions } from "#/lib/server/integrations/ai.js";
-import { getAuth } from "#/lib/server/integrations/auth.js";
-import { getOrganizationId } from "#/lib/server/lib/utils.js";
-import { createLimitMiddleware } from "#/lib/server/middlewares.js";
+import { database } from "#/lib/database/database.server";
+import { getAuth } from "#/lib/server/auth";
+import { generationOptions } from "#/lib/server/integrations/ai";
+import { createLimitMiddleware } from "#/lib/server/middlewares";
+import { getOrganizationId } from "#/lib/server/utils";
 
 const ai = new Hono();
 

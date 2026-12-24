@@ -2,18 +2,18 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 
-import { database, insertEmbedding } from "#/lib/database/database.server.js";
+import { database, insertEmbedding } from "#/lib/database/database.server";
 import {
   organizationCountExtras,
   publicOrganization,
   publicUser,
   serviceCountExtras,
-} from "#/lib/database/query-fragments.js";
-import { order, organization as organizationTable, organizationLike } from "#/lib/database/schema.js";
-import { getAuth } from "#/lib/server/integrations/auth.js";
-import { indexEmbeddings } from "#/lib/server/lib/embeddings.js";
-import { checkMembership, getOrganizationId, getPagination, searchOrganizations } from "#/lib/server/lib/utils.js";
-import { createLimitMiddleware } from "#/lib/server/middlewares.js";
+} from "#/lib/database/query-fragments";
+import { order, organization as organizationTable, organizationLike } from "#/lib/database/schema";
+import { getAuth } from "#/lib/server/auth";
+import { indexEmbeddings } from "#/lib/server/integrations/embeddings";
+import { createLimitMiddleware } from "#/lib/server/middlewares";
+import { checkMembership, getOrganizationId, getPagination, searchOrganizations } from "#/lib/server/utils";
 
 const organizations = new Hono();
 

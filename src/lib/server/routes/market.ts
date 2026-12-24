@@ -3,13 +3,13 @@ import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import z from "zod";
 
-import { database, searchEmbeddings } from "#/lib/database/database.server.js";
-import { publicOrganization, serviceCountExtras } from "#/lib/database/query-fragments.js";
-import { generationOptions } from "#/lib/server/integrations/ai.js";
-import { getAuth } from "#/lib/server/integrations/auth.js";
-import { generateEmbedding } from "#/lib/server/lib/embeddings.js";
-import { getPagination, getUser } from "#/lib/server/lib/utils.js";
-import { createLimitMiddleware } from "#/lib/server/middlewares.js";
+import { database, searchEmbeddings } from "#/lib/database/database.server";
+import { publicOrganization, serviceCountExtras } from "#/lib/database/query-fragments";
+import { getAuth } from "#/lib/server/auth";
+import { generationOptions } from "#/lib/server/integrations/ai";
+import { generateEmbedding } from "#/lib/server/integrations/embeddings";
+import { createLimitMiddleware } from "#/lib/server/middlewares";
+import { getPagination, getUser } from "#/lib/server/utils";
 
 const market = new Hono();
 

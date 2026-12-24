@@ -2,13 +2,13 @@ import { and, eq, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 
-import { database } from "#/lib/database/database.server.js";
-import { call as callTable, callParticipant } from "#/lib/database/schema.js";
-import { REALTIMEKIT_PRESET_NAME } from "#/lib/server/environment.js";
-import { getAuth } from "#/lib/server/integrations/auth.js";
-import { realtimeKitRequest } from "#/lib/server/integrations/realtimekit.js";
-import { canAccessRoom } from "#/lib/server/lib/room-access.js";
-import { checkMembership } from "#/lib/server/lib/utils.js";
+import { database } from "#/lib/database/database.server";
+import { call as callTable, callParticipant } from "#/lib/database/schema";
+import { canAccessRoom } from "#/lib/server/access/rooms";
+import { getAuth } from "#/lib/server/auth";
+import { REALTIMEKIT_PRESET_NAME } from "#/lib/server/environment";
+import { realtimeKitRequest } from "#/lib/server/integrations/realtimekit";
+import { checkMembership } from "#/lib/server/utils";
 
 const realtimekit = new Hono();
 

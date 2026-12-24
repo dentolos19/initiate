@@ -2,14 +2,14 @@ import { and, eq, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import z from "zod";
 
-import { database } from "#/lib/database/database.server.js";
-import { order as orderTable, orderInvoice, servicePlan } from "#/lib/database/schema.js";
-import ServiceOrderedUserMail from "#/lib/server/components/service-ordered-user-mail.js";
-import { createPaymentReference, ensurePaymentAccount } from "#/lib/server/lib/payments.js";
-import { priceSchema } from "#/lib/server/lib/schema.js";
-import { findVisibleService } from "#/lib/server/lib/service-access.js";
-import { getOrganization, getUser } from "#/lib/server/lib/utils.js";
-import { formatAmount } from "#/lib/utils.js";
+import { database } from "#/lib/database/database.server";
+import { order as orderTable, orderInvoice, servicePlan } from "#/lib/database/schema";
+import { findVisibleService } from "#/lib/server/access/services";
+import ServiceOrderedUserMail from "#/lib/server/mails/ordered";
+import { createPaymentReference, ensurePaymentAccount } from "#/lib/server/payments";
+import { priceSchema } from "#/lib/server/schema";
+import { getOrganization, getUser } from "#/lib/server/utils";
+import { formatAmount } from "#/lib/utils";
 
 const servicePlans = new Hono();
 

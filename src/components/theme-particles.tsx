@@ -1,7 +1,7 @@
 import { ComponentProps } from "react";
 
+import { useTheme } from "#/components/providers/theme";
 import { Particles } from "#/components/ui/magic/particles";
-import { useTheme } from "#/lib/providers/theme";
 import { cn } from "#/lib/utils";
 
 export default function ThemeParticles(props: ComponentProps<typeof Particles>) {

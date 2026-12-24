@@ -1,9 +1,9 @@
 import { Badge } from "#/components/ui/badge";
-import invoiceStatus from "#/lib/store/invoice-status";
-import milestoneStatus from "#/lib/store/milestone-status";
-import orderStatus from "#/lib/store/order-status";
-import proposalStatus from "#/lib/store/proposal-status";
-import serviceStatus from "#/lib/store/service-status";
+import invoiceStatus from "#/lib/options/invoice-status";
+import milestoneStatus from "#/lib/options/milestone-status";
+import orderStatus from "#/lib/options/order-status";
+import proposalStatus from "#/lib/options/proposal-status";
+import serviceStatus from "#/lib/options/service-status";
 import { cn, getLabel } from "#/lib/utils";
 
 const stores = {

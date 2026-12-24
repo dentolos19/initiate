@@ -1,11 +1,6 @@
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 
-import {
-  OPENROUTER_API_KEY,
-  OPENROUTER_MODEL,
-  OPENROUTER_REFERER,
-  OPENROUTER_TITLE,
-} from "#/lib/server/environment.js";
+import { OPENROUTER_API_KEY, OPENROUTER_MODEL, OPENROUTER_REFERER, OPENROUTER_TITLE } from "#/lib/server/environment";
 
 export const attributionHeaders = {
   "HTTP-Referer": OPENROUTER_REFERER,

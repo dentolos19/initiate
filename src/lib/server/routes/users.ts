@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 
-import { database, insertEmbedding } from "#/lib/database/database.server.js";
+import { database, insertEmbedding } from "#/lib/database/database.server";
 import {
   communityPostCountExtras,
   organizationCountExtras,
@@ -10,13 +10,13 @@ import {
   publicUser,
   serviceCountExtras,
   userCountExtras,
-} from "#/lib/database/query-fragments.js";
-import { order, user as userTable, userFollow } from "#/lib/database/schema.js";
-import { sumByCurrency } from "#/lib/money.js";
-import { getAuth } from "#/lib/server/integrations/auth.js";
-import { indexEmbeddings } from "#/lib/server/lib/embeddings.js";
-import { getPagination, searchUsers } from "#/lib/server/lib/utils.js";
-import { createLimitMiddleware } from "#/lib/server/middlewares.js";
+} from "#/lib/database/query-fragments";
+import { order, user as userTable, userFollow } from "#/lib/database/schema";
+import { sumByCurrency } from "#/lib/money";
+import { getAuth } from "#/lib/server/auth";
+import { indexEmbeddings } from "#/lib/server/integrations/embeddings";
+import { createLimitMiddleware } from "#/lib/server/middlewares";
+import { getPagination, searchUsers } from "#/lib/server/utils";
 
 const users = new Hono();
 

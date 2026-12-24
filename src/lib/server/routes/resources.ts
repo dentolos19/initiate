@@ -2,13 +2,13 @@ import { eq } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 
-import { database, insertEmbedding } from "#/lib/database/database.server.js";
-import { resourceDocumentation, resourceGrant } from "#/lib/database/schema.js";
-import { HttpError } from "#/lib/http.server.js";
-import { indexEmbeddings } from "#/lib/server/lib/embeddings.js";
-import { getUser } from "#/lib/server/lib/utils.js";
-import { createLimitMiddleware } from "#/lib/server/middlewares.js";
-import { toWebUrl } from "#/lib/utils.js";
+import { database, insertEmbedding } from "#/lib/database/database.server";
+import { resourceDocumentation, resourceGrant } from "#/lib/database/schema";
+import { HttpError } from "#/lib/http.server";
+import { indexEmbeddings } from "#/lib/server/integrations/embeddings";
+import { createLimitMiddleware } from "#/lib/server/middlewares";
+import { getUser } from "#/lib/server/utils";
+import { toWebUrl } from "#/lib/utils";
 
 const resources = new Hono();
 

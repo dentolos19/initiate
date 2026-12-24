@@ -2,10 +2,10 @@ import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import z from "zod";
 
-import { database } from "#/lib/database/database.server.js";
-import { publicUser } from "#/lib/database/query-fragments.js";
-import { communityComment } from "#/lib/database/schema.js";
-import { getAuth } from "#/lib/server/integrations/auth.js";
+import { database } from "#/lib/database/database.server";
+import { publicUser } from "#/lib/database/query-fragments";
+import { communityComment } from "#/lib/database/schema";
+import { getAuth } from "#/lib/server/auth";
 
 const communityComments = new Hono();
 

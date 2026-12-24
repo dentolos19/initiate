@@ -3,7 +3,7 @@ import { env } from "cloudflare:workers";
 
 import { getAssetHeaders, getAssetId, getByteRange } from "#/lib/assets.server";
 import { createAuth } from "#/lib/auth/auth.server";
-import { canReadAsset } from "#/lib/server/lib/asset-access";
+import { canReadAsset } from "#/lib/server/access/assets";
 
 function canRead(object: R2Object, request: Request) {
   return canReadAsset(env.DATABASE, object, async () => {

@@ -1,10 +1,10 @@
 import { ReactNode } from "react";
 
+import AdvisorProvider from "#/components/providers/advisor";
+import { PromptProvider } from "#/components/providers/prompt";
+import SessionProvider from "#/components/providers/session";
+import ThemeProvider from "#/components/providers/theme";
 import { TooltipProvider } from "#/components/ui/tooltip";
-import AdvisorProvider from "#/lib/providers/advisor";
-import { PromptProvider } from "#/lib/providers/prompt";
-import SessionProvider from "#/lib/providers/session";
-import ThemeProvider from "#/lib/providers/theme";
 
 export default function AppProvider(props: { children?: ReactNode }) {
   return (

@@ -1,8 +1,8 @@
 import { WorkflowEntrypoint, type WorkflowEvent, WorkflowStep } from "cloudflare:workers";
 
-import { createDatabase, insertEmbedding } from "#/lib/database/database.server.js";
-import { aggregateEmbeddings, generateEmbeddings } from "#/lib/server/lib/embeddings.js";
-import { forceSerializable } from "#/lib/server/lib/utils.js";
+import { createDatabase, insertEmbedding } from "#/lib/database/database.server";
+import { aggregateEmbeddings, generateEmbeddings } from "#/lib/server/integrations/embeddings";
+import { forceSerializable } from "#/lib/server/utils";
 
 export class Synchronizer extends WorkflowEntrypoint<Env, unknown> {
   async run(event: Readonly<WorkflowEvent<unknown>>, step: WorkflowStep) {

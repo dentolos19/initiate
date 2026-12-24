@@ -3,15 +3,15 @@ import { and, eq, gte } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 
-import { database } from "#/lib/database/database.server.js";
-import { publicOrganization, serviceCountExtras } from "#/lib/database/query-fragments.js";
-import { order } from "#/lib/database/schema.js";
-import { logError } from "#/lib/http.server.js";
-import { sumByCurrency } from "#/lib/money.js";
-import { generationOptions } from "#/lib/server/integrations/ai.js";
-import { checkMembership, getOrganization, getUser } from "#/lib/server/lib/utils.js";
-import { createLimitMiddleware } from "#/lib/server/middlewares.js";
-import { getOrderTitle } from "#/lib/utils.js";
+import { database } from "#/lib/database/database.server";
+import { publicOrganization, serviceCountExtras } from "#/lib/database/query-fragments";
+import { order } from "#/lib/database/schema";
+import { logError } from "#/lib/http.server";
+import { sumByCurrency } from "#/lib/money";
+import { generationOptions } from "#/lib/server/integrations/ai";
+import { createLimitMiddleware } from "#/lib/server/middlewares";
+import { checkMembership, getOrganization, getUser } from "#/lib/server/utils";
+import { getOrderTitle } from "#/lib/utils";
 
 const dashboard = new Hono();
 

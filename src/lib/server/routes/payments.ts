@@ -2,18 +2,18 @@ import { and, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 
-import { database } from "#/lib/database/database.server.js";
-import { publicOrganization } from "#/lib/database/query-fragments.js";
+import { database } from "#/lib/database/database.server";
+import { publicOrganization } from "#/lib/database/query-fragments";
 import {
   orderInvoice,
   paymentBalanceTransaction,
   paymentCharge,
   paymentIntent,
   paymentRefund,
-} from "#/lib/database/schema.js";
-import { sumByCurrency } from "#/lib/money.js";
-import { createPaymentReference, ensurePaymentAccount } from "#/lib/server/lib/payments.js";
-import { checkMembership, getOrganization, getUser } from "#/lib/server/lib/utils.js";
+} from "#/lib/database/schema";
+import { sumByCurrency } from "#/lib/money";
+import { createPaymentReference, ensurePaymentAccount } from "#/lib/server/payments";
+import { checkMembership, getOrganization, getUser } from "#/lib/server/utils";
 
 const payments = new Hono();
 

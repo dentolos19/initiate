@@ -4,9 +4,9 @@ import { type ReactNode, useEffect, useRef } from "react";
 import AdvisorMessage from "#/components/advisor-message";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
-import { useChatInternal } from "#/lib/hooks";
+import { useChat } from "#/hooks/use-chat";
 
-type Chat = ReturnType<typeof useChatInternal>;
+type Chat = ReturnType<typeof useChat>;
 
 /** The conversation and its input, shared by the small window and the full dialog. */
 export default function AdvisorChat({

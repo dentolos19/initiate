@@ -13,6 +13,8 @@ import {
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { useSession } from "#/components/providers/session";
+import { useTheme } from "#/components/providers/theme";
 import { Avatar, AvatarFallback } from "#/components/ui/avatar";
 import {
   DropdownMenu,
@@ -26,11 +28,9 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
 import ImageWrapper from "#/components/ui/wrappers/image";
-import useBackend from "#/lib/backend/client";
-import { Organization } from "#/lib/backend/schema";
+import useBackend from "#/hooks/use-backend";
+import { Organization } from "#/lib/client/schema";
 import Link from "#/lib/navigation";
-import { useSession } from "#/lib/providers/session";
-import { useTheme } from "#/lib/providers/theme";
 
 export default function AppProfile() {
   const { resolvedTheme, setTheme } = useTheme();

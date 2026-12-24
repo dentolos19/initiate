@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { resolveOrganizationAccess } from "#/lib/server/lib/organization-access";
+import { resolveOrganizationAccess } from "#/lib/server/access/organizations";
 
 test("only a member may select an organization", async () => {
   const isMember = async (userId: string, organizationId: string) => userId === "alice" && organizationId === "own";

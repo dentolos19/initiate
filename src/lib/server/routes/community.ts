@@ -2,13 +2,13 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import z from "zod";
 
-import { database, insertEmbedding } from "#/lib/database/database.server.js";
-import { communityPostCountExtras, publicOrganization, publicUser } from "#/lib/database/query-fragments.js";
-import { communityLike, communityPost } from "#/lib/database/schema.js";
-import { getAuth } from "#/lib/server/integrations/auth.js";
-import { indexEmbeddings } from "#/lib/server/lib/embeddings.js";
-import { checkMembership, getPagination } from "#/lib/server/lib/utils.js";
-import { createLimitMiddleware } from "#/lib/server/middlewares.js";
+import { database, insertEmbedding } from "#/lib/database/database.server";
+import { communityPostCountExtras, publicOrganization, publicUser } from "#/lib/database/query-fragments";
+import { communityLike, communityPost } from "#/lib/database/schema";
+import { getAuth } from "#/lib/server/auth";
+import { indexEmbeddings } from "#/lib/server/integrations/embeddings";
+import { createLimitMiddleware } from "#/lib/server/middlewares";
+import { checkMembership, getPagination } from "#/lib/server/utils";
 
 const community = new Hono();
 

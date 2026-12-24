@@ -4,8 +4,7 @@ import { describe, expect, test } from "bun:test";
 import { drizzle } from "drizzle-orm/bun-sqlite";
 
 import { message } from "#/lib/database/schema";
-import { ownedMessage } from "#/lib/server/lib/owned-message";
-import { canAccessRoom, isSameOrigin } from "#/lib/server/lib/room-access";
+import { canAccessRoom, isSameOrigin, ownedMessage } from "#/lib/server/access/rooms";
 
 describe("room access", () => {
   const room = { users: [{ userId: "alice" }], organizations: [{ organizationId: "org" }] };

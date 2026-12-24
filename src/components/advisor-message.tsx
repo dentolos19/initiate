@@ -2,7 +2,7 @@ import { getToolName, isToolUIPart, type UIMessage as Message } from "ai";
 import Markdown from "react-markdown";
 
 import ImageWrapper from "#/components/ui/wrappers/image";
-import { Service, serviceSchema } from "#/lib/backend/schema";
+import { Service, serviceSchema } from "#/lib/client/schema";
 import Link from "#/lib/navigation";
 
 function ServiceResults({ services }: { services: Service[] }) {

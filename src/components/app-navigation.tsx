@@ -3,12 +3,12 @@ import { type ComponentProps, type FormEvent, useState } from "react";
 
 import AppProfile from "#/components/app-profile";
 import LogoTitle from "#/components/logo-title";
+import { useSession } from "#/components/providers/session";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "#/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
 import Link, { usePathname, useRouter, useSearchParams } from "#/lib/navigation";
-import { useSession } from "#/lib/providers/session";
 import { cn } from "#/lib/utils";
 
 const pages = [
