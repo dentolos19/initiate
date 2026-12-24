@@ -4,11 +4,12 @@ import { z } from "zod";
 
 import { database } from "#/lib/database/database.server";
 import { call as callTable, callParticipant } from "#/lib/database/schema";
+import { checkMembership } from "#/lib/server/access/organizations";
 import { canAccessRoom } from "#/lib/server/access/rooms";
 import { getAuth } from "#/lib/server/auth";
 import { REALTIMEKIT_PRESET_NAME } from "#/lib/server/environment";
 import { realtimeKitRequest } from "#/lib/server/integrations/realtimekit";
-import { checkMembership } from "#/lib/server/utils";
+import { getFullName } from "#/lib/utils";
 
 const realtimekit = new Hono();
 
@@ -27,7 +28,7 @@ const createRoomSchema = z.object({
 
 async function getDisplayName(userId: string) {
   const user = await database.query.user.findFirst({ where: { id: userId } });
-  return user ? `${user.firstName} ${user.lastName ?? ""}`.trim() : `User ${userId.slice(-4)}`;
+  return user ? getFullName(user) : `User ${userId.slice(-4)}`;
 }
 
 async function addOrRefreshParticipant(meetingId: string, userId: string, name: string) {

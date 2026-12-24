@@ -1,4 +1,5 @@
 import { type AppDatabase, createDatabase } from "#/lib/database/database.server";
+import { checkMembership } from "#/lib/server/access/organizations";
 import { canAccessRoom } from "#/lib/server/access/rooms";
 
 /** The room a file was shared in, or nothing for a public file such as a logo. */
@@ -17,9 +18,7 @@ export async function canUseRoom(database: AppDatabase, roomId: string, userId: 
   });
   if (!room) return false;
 
-  return canAccessRoom(room, userId, async (userId, organizationId) =>
-    Boolean(await database.query.authMember.findFirst({ where: { organizationId, userId }, columns: { id: true } })),
-  );
+  return canAccessRoom(room, userId, (userId, organizationId) => checkMembership(userId, organizationId, database));
 }
 
 /** Whether a caller may read a file. A file shared in a conversation is only for its participants. */

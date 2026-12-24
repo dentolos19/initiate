@@ -1,37 +1,18 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-
-import { Hono } from "hono";
-import { Miniflare } from "miniflare";
 
 import { type AppDatabase, createDatabase, runWithDatabase } from "#/lib/database/database.server";
 import orderInvoices from "#/lib/server/routes/order-invoices";
 
-const miniflare = new Miniflare({
-  workers: [
-    {
-      config: {
-        name: "invoice-state-test",
-        compatibilityDate: "2026-10-01",
-        manifest: {
-          mainModule: "index.js",
-          modules: { "index.js": { type: "esm", contents: "export default { fetch: () => new Response('ok') }" } },
-        },
-        env: { DATABASE: { type: "d1", id: "invoice-state-test" } },
-      },
-    },
-  ],
-});
+import { createTestApp } from "./helpers/app";
+import { startWorker } from "./helpers/bindings";
+
 let bindings: Env;
+let stop: () => Promise<void>;
 let database: AppDatabase;
 let racedDatabase: AppDatabase;
 let changedStatus: string | undefined;
-const app = new Hono<{ Bindings: Env }>();
-app.use("*", async (context, next) => {
-  context.set("auth", { userId: "provider", orgId: "provider-org" });
-  await next();
-});
+const app = createTestApp();
+
 app.route("/orders", orderInvoices);
 
 function request(path: string, method: string, body?: unknown, raceStatus?: string) {
@@ -41,7 +22,7 @@ function request(path: string, method: string, body?: unknown, raceStatus?: stri
       path,
       {
         method,
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Test-User": "provider", "X-Test-Org": "provider-org" },
         body: body === undefined ? undefined : JSON.stringify(body),
       },
       bindings,
@@ -50,7 +31,7 @@ function request(path: string, method: string, body?: unknown, raceStatus?: stri
 }
 
 beforeAll(async () => {
-  bindings = await miniflare.getBindings<Env>();
+  ({ bindings, stop } = await startWorker());
   database = createDatabase(bindings.DATABASE);
 
   // Change the invoice after its initial SELECT returns but before the handler writes it.
@@ -106,13 +87,6 @@ beforeAll(async () => {
   });
   racedDatabase = createDatabase(racingBinding);
 
-  const migrations = join(import.meta.dir, "../migrations");
-  for (const name of readdirSync(migrations).sort()) {
-    const sql = readFileSync(join(migrations, name, "migration.sql"), "utf8");
-    for (const statement of sql.split("--> statement-breakpoint")) {
-      if (statement.trim()) await bindings.DATABASE.prepare(statement).run();
-    }
-  }
   await bindings.DATABASE.batch([
     bindings.DATABASE.prepare("INSERT INTO users (id, firstName) VALUES ('buyer', 'Buyer'), ('provider', 'Provider')"),
     bindings.DATABASE.prepare("INSERT INTO organizations (id, name) VALUES ('provider-org', 'Provider')"),
@@ -127,7 +101,7 @@ beforeAll(async () => {
       VALUES ('invoice', 'order', 'buyer', 10000, 'draft', 'account', 'customer', 'reference')`),
   ]);
 });
-afterAll(async () => miniflare.dispose());
+afterAll(() => stop());
 
 describe("invoice state changes", () => {
   test("rejects stale edits, finalizations, and removals after the invoice changes", async () => {

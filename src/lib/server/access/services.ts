@@ -1,8 +1,8 @@
 import type { Context } from "hono";
 
 import { database } from "#/lib/database/database.server";
+import { checkMembership } from "#/lib/server/access/organizations";
 import { getAuth } from "#/lib/server/auth";
-import { checkMembership } from "#/lib/server/utils";
 
 /** Loads a service and whether the caller belongs to the organization that owns it. */
 export async function getServiceAccess(context: Context, id: string) {

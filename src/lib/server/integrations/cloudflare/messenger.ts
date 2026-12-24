@@ -1,13 +1,13 @@
 import { DurableObject } from "cloudflare:workers";
 import z from "zod";
 
-import { createDatabase } from "#/lib/database/database.server";
+import { type AppDatabase, createDatabase } from "#/lib/database/database.server";
 import { publicUser } from "#/lib/database/query-fragments";
 import { message as messageTable } from "#/lib/database/schema";
 import { HttpError, logError } from "#/lib/http.server";
+import { checkMembership } from "#/lib/server/access/organizations";
 import { canAccessRoom, ownedMessage } from "#/lib/server/access/rooms";
 import { attachmentSchema } from "#/lib/server/schema";
-import type { AppDatabase } from "#/lib/server/types";
 
 const messageSchema = z.object({
   id: z.string().optional(),
@@ -85,10 +85,8 @@ export class Messenger extends DurableObject<Env> {
       if (!room) {
         throw new HttpError(404, "Room not found.");
       }
-      const isMember = async (userId: string, organizationId: string) =>
-        Boolean(
-          await this.database.query.authMember.findFirst({ where: { userId, organizationId }, columns: { id: true } }),
-        );
+      const isMember = (userId: string, organizationId: string) =>
+        checkMembership(userId, organizationId, this.database);
       if (!(await canAccessRoom(room, identity.data.userId, isMember))) {
         socket.close(1008, "Room access revoked.");
         return;

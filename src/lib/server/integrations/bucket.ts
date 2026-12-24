@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 
+import { database } from "#/lib/database/database.server";
 import { asset } from "#/lib/database/schema";
 import { HttpError } from "#/lib/http.server";
 import type { AppContext } from "#/lib/server/types";
@@ -16,12 +17,7 @@ function toUrl(id: string, name?: string) {
 export function createBucketClient(context: AppContext) {
   return {
     uploadFile: async (file: File, roomId?: string) => {
-      const { database } = context.var.integrations;
-
-      const fileName = file.name;
       const fileType = file.type || "application/octet-stream";
-      const fileSize = file.size;
-
       const fileBuffer = await file.arrayBuffer();
       const checksum = await crypto.subtle.digest("SHA-256", fileBuffer);
       const fileHash = toHex(checksum);
@@ -30,7 +26,7 @@ export function createBucketClient(context: AppContext) {
       const object = await context.env.BUCKET.put(id, fileBuffer, {
         customMetadata: {
           hash: fileHash,
-          name: fileName,
+          name: file.name,
           type: fileType,
           ...(roomId && { room: roomId }),
         },
@@ -45,24 +41,22 @@ export function createBucketClient(context: AppContext) {
         .values({
           hash: fileHash,
           id,
-          name: fileName,
-          size: fileSize,
+          name: file.name,
+          size: file.size,
           type: fileType,
         })
         .returning();
 
       return {
         ...fileRecord,
-        url: toUrl(fileRecord.id, fileName),
+        url: toUrl(fileRecord.id, file.name),
       };
     },
 
     getFile: async (id: string, name?: string) => {
-      const { database } = context.var.integrations;
-
       let fileRecord = await database.query.asset.findFirst({
         where: {
-          id: id,
+          id,
         },
       });
 

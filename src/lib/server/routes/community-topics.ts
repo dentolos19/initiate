@@ -2,7 +2,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 
 import { database } from "#/lib/database/database.server";
-import { communityPostCountExtras, publicOrganization, publicUser } from "#/lib/database/query-fragments";
+import { postDetails, toPost } from "#/lib/database/query-fragments";
 import { communityFollow, communityLike, communityPost } from "#/lib/database/schema";
 import { getAuth } from "#/lib/server/auth";
 import { getPagination } from "#/lib/server/utils";
@@ -34,21 +34,11 @@ communityTopics.get("/topic/:topic", async (c) => {
         RAW: (post) => sql`exists (select 1 from json_each(${post.tags}) where value = ${topic})`,
       },
       offset: (page - 1) * limit,
-      limit: limit,
+      limit,
       orderBy: (post) => desc(sql`(select count(*) from ${communityLike} where ${communityLike.postId} = ${post.id})`),
-      extras: communityPostCountExtras,
-      with: {
-        user: publicUser,
-        organization: publicOrganization,
-        likes: auth?.userId ? { where: { userId: auth.userId } } : false,
-      },
+      ...postDetails(auth.userId),
     })
-  ).map((post) => ({
-    ...post,
-    comments: post.commentsCount,
-    likes: post.likesCount,
-    liked: (post.likes?.length ?? 0) > 0,
-  }));
+  ).map(toPost);
 
   return c.json(posts);
 });
@@ -58,7 +48,7 @@ communityTopics.post("/topic/:tag/follow", async (c) => {
   const auth = getAuth(c);
   const tag = c.req.param("tag");
 
-  if (!auth?.userId) return c.json({ message: "Unauthorized." }, 401);
+  if (!auth.userId) return c.json({ message: "Unauthorized." }, 401);
 
   if (tag.length > 100) return c.json({ message: "This topic is too long." }, 400);
 
@@ -77,7 +67,7 @@ communityTopics.post("/topic/:tag/unfollow", async (c) => {
   const auth = getAuth(c);
   const tag = c.req.param("tag");
 
-  if (!auth?.userId) return c.json({ message: "Unauthorized." }, 401);
+  if (!auth.userId) return c.json({ message: "Unauthorized." }, 401);
 
   // check if following
   const existingFollow = await database.query.communityFollow.findFirst({
@@ -99,7 +89,7 @@ communityTopics.post("/topic/:tag/unfollow", async (c) => {
 communityTopics.get("/me/following", async (c) => {
   const auth = getAuth(c);
 
-  if (!auth?.userId) return c.json({ message: "Unauthorized." }, 401);
+  if (!auth.userId) return c.json({ message: "Unauthorized." }, 401);
 
   const followedTags = await database.query.communityFollow.findMany({
     where: { userId: auth.userId },
@@ -116,7 +106,7 @@ communityTopics.get("/feed/following", async (c) => {
   const auth = getAuth(c);
   const { page, limit } = getPagination(c);
 
-  if (!auth?.userId) {
+  if (!auth.userId) {
     return c.json({ message: "Unauthorized." }, 401);
   }
 
@@ -139,27 +129,13 @@ communityTopics.get("/feed/following", async (c) => {
           sql`exists (select 1 from json_each(${post.tags}) where value in (select value from json_each(${JSON.stringify(tagsList)})))`,
       },
       offset: (page - 1) * limit,
-      limit: limit,
+      limit,
       orderBy: {
         createdAt: "desc",
       },
-      extras: communityPostCountExtras,
-      with: {
-        user: publicUser,
-        organization: publicOrganization,
-        likes: {
-          where: {
-            userId: auth.userId,
-          },
-        },
-      },
+      ...postDetails(auth.userId),
     })
-  ).map((post) => ({
-    ...post,
-    comments: post.commentsCount,
-    likes: post.likesCount,
-    liked: (post.likes?.length ?? 0) > 0,
-  }));
+  ).map(toPost);
 
   return c.json(posts);
 });
@@ -169,7 +145,7 @@ communityTopics.get("/topic/:tag/following-status", async (c) => {
   const auth = getAuth(c);
   const tag = c.req.param("tag");
 
-  if (!auth?.userId) {
+  if (!auth.userId) {
     return c.json({ following: false });
   }
 

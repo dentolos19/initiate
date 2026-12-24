@@ -14,7 +14,7 @@ communityComments.post("/:id/comments", async (c) => {
   const auth = getAuth(c);
   const postId = c.req.param("id");
 
-  if (!auth?.userId) {
+  if (!auth.userId) {
     return c.json({ message: "Unauthorized." }, 401);
   }
 
@@ -61,7 +61,7 @@ communityComments.post("/:id/comments/:commentId/reply", async (c) => {
   const postId = c.req.param("id");
   const commentId = c.req.param("commentId");
 
-  if (!auth?.userId) {
+  if (!auth.userId) {
     return c.json({ message: "Unauthorized." }, 401);
   }
 
@@ -117,7 +117,7 @@ communityComments.get("/:id/comments/thread", async (c) => {
 
   const comments = await database.query.communityComment.findMany({
     where: {
-      postId: postId,
+      postId,
     },
     with: {
       user: publicUser,
@@ -165,7 +165,7 @@ communityComments.put("/comments/:commentId", async (c) => {
   const auth = getAuth(c);
   const commentId = c.req.param("commentId");
 
-  if (!auth?.userId) {
+  if (!auth.userId) {
     return c.json({ message: "Unauthorized." }, 401);
   }
 
@@ -207,7 +207,7 @@ communityComments.delete("/:id/comments/:commentId", async (c) => {
   const auth = getAuth(c);
   const commentId = c.req.param("commentId");
 
-  if (!auth?.userId) {
+  if (!auth.userId) {
     return c.json({ message: "Unauthorized." }, 401);
   }
 

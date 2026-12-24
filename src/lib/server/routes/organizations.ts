@@ -1,21 +1,41 @@
 import { and, desc, eq, sql } from "drizzle-orm";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { z } from "zod";
 
 import { database, insertEmbedding } from "#/lib/database/database.server";
 import {
   organizationCountExtras,
+  organizationDetails,
   publicOrganization,
   publicUser,
-  serviceCountExtras,
+  serviceDetails,
+  toOrganization,
+  toService,
 } from "#/lib/database/query-fragments";
 import { order, organization as organizationTable, organizationLike } from "#/lib/database/schema";
+import { HttpError } from "#/lib/http.server";
+import { checkMembership } from "#/lib/server/access/organizations";
 import { getAuth } from "#/lib/server/auth";
 import { indexEmbeddings } from "#/lib/server/integrations/embeddings";
 import { createLimitMiddleware } from "#/lib/server/middlewares";
-import { checkMembership, getOrganizationId, getPagination, searchOrganizations } from "#/lib/server/utils";
+import { searchOrganizations } from "#/lib/server/search";
+import { getPagination } from "#/lib/server/utils";
 
 const organizations = new Hono();
+
+/** Resolves `current` to the organization the caller works in. */
+function resolveOrganizationId(c: Context, id: string) {
+  return (id === "current" && getAuth(c).orgId) || id;
+}
+
+/** Answers the organization's ID, and rejects anyone who is not its member. */
+async function getMemberOrganizationId(c: Context, id: string) {
+  const { userId } = getAuth(c);
+  if (!userId) throw new HttpError(401, "Please login.");
+  const organizationId = resolveOrganizationId(c, id);
+  if (await checkMembership(userId, organizationId)) return organizationId;
+  throw new HttpError(403, "You are not a member of this organization.");
+}
 
 // Search organizations
 organizations.get("/search", async (c) => {
@@ -39,22 +59,12 @@ organizations.get("/", async (c) => {
   if (query) return c.json(await searchOrganizations(c, query, page, limit));
 
   const organizations = await database.query.organization.findMany({
-    ...publicOrganization,
     offset: (page - 1) * limit,
-    limit: limit,
-    extras: organizationCountExtras,
-    with: {
-      likes: auth?.userId ? { where: { userId: auth.userId } } : false,
-    },
+    limit,
+    ...organizationDetails(auth.userId),
   });
 
-  return c.json(
-    organizations.map((organization) => ({
-      ...organization,
-      likes: organization.likesCount,
-      isLiked: (organization.likes?.length ?? 0) > 0,
-    })),
-  );
+  return c.json(organizations.map(toOrganization));
 });
 
 // Get popular organizations
@@ -64,23 +74,15 @@ organizations.get("/popular", async (c) => {
 
   const organizations = (
     await database.query.organization.findMany({
-      ...publicOrganization,
       offset: (page - 1) * limit,
-      limit: limit,
+      limit,
       orderBy: (organization) =>
         desc(
           sql`(select count(*) from ${organizationLike} where ${organizationLike.organizationId} = ${organization.id})`,
         ),
-      extras: organizationCountExtras,
-      with: {
-        likes: auth?.userId ? { where: { userId: auth.userId } } : false,
-      },
+      ...organizationDetails(auth.userId),
     })
-  ).map((organization) => ({
-    ...organization,
-    likes: organization.likesCount,
-    isLiked: (organization.likes?.length ?? 0) > 0,
-  }));
+  ).map(toOrganization);
 
   return c.json(organizations);
 });
@@ -89,22 +91,7 @@ organizations.get("/popular", async (c) => {
 organizations.put("/:id", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   const auth = getAuth(c);
 
-  if (!auth?.userId) {
-    return c.json({ message: "Please login." }, 401);
-  }
-
-  let id = c.req.param("id");
-
-  if (id === "current") {
-    const organizationId = getOrganizationId(c);
-    if (organizationId) id = organizationId;
-  }
-
-  const authorized = await checkMembership(auth.userId, id);
-
-  if (!authorized) {
-    return c.json({ message: "You are not a member of this organization." }, 403);
-  }
+  const id = await getMemberOrganizationId(c, c.req.param("id"));
 
   const body = await c.req.json();
 
@@ -127,12 +114,8 @@ organizations.put("/:id", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
 
   await database.update(organizationTable).set(data).where(eq(organizationTable.id, id));
   const organization = await database.query.organization.findFirst({
-    ...publicOrganization,
     where: { id },
-    extras: organizationCountExtras,
-    with: {
-      likes: auth?.userId ? { where: { userId: auth.userId } } : false,
-    },
+    ...organizationDetails(auth.userId),
   });
 
   await indexEmbeddings(
@@ -141,54 +124,32 @@ organizations.put("/:id", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
     organization!.description,
   );
 
-  return c.json({
-    ...organization!,
-    likes: organization!.likesCount,
-    isLiked: (organization!.likes?.length ?? 0) > 0,
-  });
+  return c.json(toOrganization(organization!));
 });
 
 // Get organization
 organizations.get("/:id", async (c) => {
-  let id = c.req.param("id");
-
-  if (id === "current") {
-    const organizationId = getOrganizationId(c);
-    if (organizationId) id = organizationId;
-  }
+  const id = resolveOrganizationId(c, c.req.param("id"));
 
   const auth = getAuth(c);
 
   const organization = await database.query.organization.findFirst({
-    ...publicOrganization,
     where: {
       id,
     },
-    extras: organizationCountExtras,
-    with: {
-      likes: auth?.userId ? { where: { userId: auth.userId } } : false,
-    },
+    ...organizationDetails(auth.userId),
   });
 
   if (!organization) return c.json({ message: "Organization not registered." }, 404);
 
-  return c.json({
-    ...organization,
-    likes: organization.likesCount,
-    isLiked: (organization.likes?.length ?? 0) > 0,
-  });
+  return c.json(toOrganization(organization));
 });
 
 // Get organization's services
 organizations.get("/:id/services", async (c) => {
   const auth = getAuth(c);
 
-  let id = c.req.param("id");
-
-  if (id === "current") {
-    const organizationId = getOrganizationId(c);
-    if (organizationId) id = organizationId;
-  }
+  const id = resolveOrganizationId(c, c.req.param("id"));
 
   // Only members see their organization's drafts.
   const member = auth.userId ? await checkMembership(auth.userId, id) : false;
@@ -201,61 +162,22 @@ organizations.get("/:id/services", async (c) => {
       },
       orderBy: { createdAt: "desc" },
       limit: 200,
-      extras: serviceCountExtras,
-      with: {
-        organization: {
-          columns: {
-            verified: true,
-          },
-        },
-        likes: auth?.userId ? { where: { userId: auth.userId } } : false,
-        plans: {
-          where: {
-            default: true,
-          },
-          limit: 1,
-        },
-      },
+      ...serviceDetails(auth.userId),
     })
-  ).map((service) => ({
-    ...service,
-    verified: service.organization?.verified ?? false,
-    plan: service.plans[0] ?? null,
-    orders: service.ordersCount,
-    likes: service.likesCount,
-    isLiked: (service.likes?.length ?? 0) > 0,
-  }));
+  ).map(toService);
 
   return c.json(services);
 });
 
 // Get organization's orders
 organizations.get("/:id/orders", async (c) => {
-  const auth = getAuth(c);
+  const id = await getMemberOrganizationId(c, c.req.param("id"));
 
-  if (!auth?.userId) {
-    return c.json({ message: "Please login." }, 401);
-  }
-
-  let id = c.req.param("id");
-
-  if (id === "current") {
-    const organizationId = getOrganizationId(c);
-    if (organizationId) id = organizationId;
-  }
-
-  const authorized = await checkMembership(auth.userId, id);
-
-  if (!authorized) {
-    return c.json({ message: "You are not a member of this organization." }, 403);
-  }
-
-  const filterValue = c.req.query("filter");
-  const filter = z.enum(["pending", "confirmed", "completed"]).safeParse(filterValue).success ? filterValue : undefined;
+  const filter = z.enum(["pending", "confirmed", "completed"]).safeParse(c.req.query("filter")).data;
 
   const orders = await database.query.order.findMany({
     where: {
-      organizationId: id, // Use direct organizationId field for better performance
+      organizationId: id,
       ...(filter ? { status: filter } : {}),
     },
     orderBy: {
@@ -274,24 +196,7 @@ organizations.get("/:id/orders", async (c) => {
 
 // Get organization's order statistics
 organizations.get("/:id/orders/statistics", async (c) => {
-  const auth = getAuth(c);
-
-  if (!auth?.userId) {
-    return c.json({ message: "Please login." }, 401);
-  }
-
-  let id = c.req.param("id");
-
-  if (id === "current") {
-    const organizationId = getOrganizationId(c);
-    if (organizationId) id = organizationId;
-  }
-
-  const authorized = await checkMembership(auth.userId, id);
-
-  if (!authorized) {
-    return c.json({ message: "You are not a member of this organization." }, 403);
-  }
+  const id = await getMemberOrganizationId(c, c.req.param("id"));
 
   const [totalOrders, pendingConfirmation, pendingCompletion, completedOrders] = await Promise.all([
     database.$count(order, eq(order.organizationId, id)),
@@ -312,7 +217,7 @@ organizations.get("/:id/orders/statistics", async (c) => {
 organizations.post("/:id/like", async (c) => {
   const auth = getAuth(c);
 
-  if (!auth?.userId) {
+  if (!auth.userId) {
     return c.json({ message: "Please login." }, 401);
   }
 
@@ -321,7 +226,7 @@ organizations.post("/:id/like", async (c) => {
   const organization = await database.query.organization.findFirst({
     ...publicOrganization,
     where: {
-      id: id,
+      id,
     },
     extras: organizationCountExtras,
   });
@@ -330,9 +235,9 @@ organizations.post("/:id/like", async (c) => {
     return c.json({ message: "Organization not found." }, 404);
   }
 
-  const likeExists = !!(await database.query.organizationLike.findFirst({
+  const likeExists = await database.query.organizationLike.findFirst({
     where: { userId: auth.userId, organizationId: id },
-  }));
+  });
 
   if (likeExists) {
     return c.json({ message: "You have already liked this organization." }, 400);
@@ -351,7 +256,7 @@ organizations.post("/:id/like", async (c) => {
 organizations.post("/:id/unlike", async (c) => {
   const auth = getAuth(c);
 
-  if (!auth?.userId) {
+  if (!auth.userId) {
     return c.json({ message: "Please login." }, 401);
   }
 
@@ -360,7 +265,7 @@ organizations.post("/:id/unlike", async (c) => {
   const organization = await database.query.organization.findFirst({
     ...publicOrganization,
     where: {
-      id: id,
+      id,
     },
     extras: organizationCountExtras,
   });

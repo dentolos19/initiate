@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 
+import { database } from "#/lib/database/database.server";
 import { canUseRoom, getAssetRoom } from "#/lib/server/access/assets";
 import { createLimitMiddleware } from "#/lib/server/middlewares";
 
@@ -16,9 +17,9 @@ const uploadSchema = z.object({
 // Upload file
 assets.post("/", createLimitMiddleware("UPLOAD_LIMIT"), async (c) => {
   const { auth } = c.var;
-  const { bucket, database } = c.var.integrations;
+  const { bucket } = c.var.integrations;
 
-  if (!auth?.userId) {
+  if (!auth.userId) {
     return c.json({ message: "Please login." }, 401);
   }
 
@@ -45,9 +46,9 @@ assets.post("/", createLimitMiddleware("UPLOAD_LIMIT"), async (c) => {
 // Get file
 assets.get("/:id", async (c) => {
   const { auth } = c.var;
-  const { bucket, database } = c.var.integrations;
+  const { bucket } = c.var.integrations;
 
-  if (!auth?.userId) {
+  if (!auth.userId) {
     return c.json({ message: "Please login." }, 401);
   }
 

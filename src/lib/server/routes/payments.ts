@@ -12,8 +12,9 @@ import {
   paymentRefund,
 } from "#/lib/database/schema";
 import { sumByCurrency } from "#/lib/money";
+import { checkMembership } from "#/lib/server/access/organizations";
 import { createPaymentReference, ensurePaymentAccount } from "#/lib/server/payments";
-import { checkMembership, getOrganization, getUser } from "#/lib/server/utils";
+import { getOrganization, getUser } from "#/lib/server/utils";
 
 const payments = new Hono();
 

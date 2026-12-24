@@ -6,14 +6,13 @@ import { database } from "#/lib/database/database.server";
 import { getAuth } from "#/lib/server/auth";
 import { generationOptions } from "#/lib/server/integrations/ai";
 import { createLimitMiddleware } from "#/lib/server/middlewares";
-import { getOrganizationId } from "#/lib/server/utils";
 
 const ai = new Hono();
 
 // Determine grant suitability
 ai.post("/grant/suitability", createLimitMiddleware("AI_LIMIT"), async (c) => {
   // get organisation details
-  const orgId = getOrganizationId(c);
+  const orgId = getAuth(c).orgId;
 
   if (!orgId) {
     return c.json({ message: "Organization not found." }, 404);

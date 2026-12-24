@@ -3,10 +3,11 @@ import { Hono } from "hono";
 import z from "zod";
 
 import { database } from "#/lib/database/database.server";
-import { communityPostCountExtras, publicOrganization, publicUser } from "#/lib/database/query-fragments";
+import { postDetails, publicOrganization, publicUser, toPost } from "#/lib/database/query-fragments";
 import { communityProposal, order } from "#/lib/database/schema";
+import { checkMembership } from "#/lib/server/access/organizations";
 import { getAuth } from "#/lib/server/auth";
-import { checkMembership, getPagination } from "#/lib/server/utils";
+import { getPagination } from "#/lib/server/utils";
 
 const communityProblems = new Hono();
 
@@ -23,26 +24,16 @@ communityProblems.get("/problems", async (c) => {
   const posts = (
     await database.query.communityPost.findMany({
       offset: (page - 1) * limit,
-      limit: limit,
+      limit,
       where: {
         type: "problem",
       },
       orderBy: {
         createdAt: "desc",
       },
-      extras: communityPostCountExtras,
-      with: {
-        user: publicUser,
-        organization: publicOrganization,
-        likes: auth?.userId ? { where: { userId: auth.userId } } : false,
-      },
+      ...postDetails(auth.userId),
     })
-  ).map((post) => ({
-    ...post,
-    comments: post.commentsCount,
-    likes: post.likesCount,
-    liked: (post.likes?.length ?? 0) > 0,
-  }));
+  ).map(toPost);
 
   return c.json(posts);
 });
@@ -51,7 +42,7 @@ communityProblems.get("/problems", async (c) => {
 communityProblems.post("/:postId/proposals", async (c) => {
   const auth = getAuth(c);
 
-  if (!auth?.userId) {
+  if (!auth.userId) {
     return c.json({ message: "Please login." }, 401);
   }
 
@@ -87,7 +78,7 @@ communityProblems.post("/:postId/proposals", async (c) => {
   const [createdProposal] = await database
     .insert(communityProposal)
     .values({
-      postId: postId,
+      postId,
       userId: auth.userId,
       organizationId: data.organizationId,
       title: data.title,
@@ -113,7 +104,7 @@ communityProblems.get("/:postId/proposals", async (c) => {
 
   const proposals = await database.query.communityProposal.findMany({
     where: {
-      postId: postId,
+      postId,
     },
     with: {
       user: publicUser,
@@ -128,7 +119,7 @@ communityProblems.get("/:postId/proposals", async (c) => {
 communityProblems.put("/proposals/:proposalId", async (c) => {
   const auth = getAuth(c);
 
-  if (!auth?.userId) {
+  if (!auth.userId) {
     return c.json({ message: "Please login." }, 401);
   }
 
@@ -182,7 +173,7 @@ communityProblems.put("/proposals/:proposalId", async (c) => {
 communityProblems.delete("/proposals/:proposalId", async (c) => {
   const auth = getAuth(c);
 
-  if (!auth?.userId) {
+  if (!auth.userId) {
     return c.json({ message: "Please login." }, 401);
   }
 
@@ -211,7 +202,7 @@ communityProblems.delete("/proposals/:proposalId", async (c) => {
 communityProblems.patch("/proposals/:proposalId/status", async (c) => {
   const auth = getAuth(c);
 
-  if (!auth?.userId) {
+  if (!auth.userId) {
     return c.json({ message: "Please login." }, 401);
   }
 

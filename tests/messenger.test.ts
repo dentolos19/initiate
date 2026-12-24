@@ -1,8 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, mock, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 
-import { Miniflare } from "miniflare";
+import { startWorker } from "./helpers/bindings";
 
 mock.module("cloudflare:workers", () => ({
   DurableObject: class {
@@ -13,22 +11,6 @@ mock.module("cloudflare:workers", () => ({
   },
 }));
 const { Messenger } = await import("#/lib/server/integrations/cloudflare/messenger");
-
-const miniflare = new Miniflare({
-  workers: [
-    {
-      config: {
-        name: "messenger-test",
-        compatibilityDate: "2026-10-01",
-        manifest: {
-          mainModule: "index.js",
-          modules: { "index.js": { type: "esm", contents: "export default { fetch: () => new Response('ok') }" } },
-        },
-        env: { DATABASE: { type: "d1", id: "messenger-test" } },
-      },
-    },
-  ],
-});
 
 class TestSocket {
   sent: { action?: string; content?: string; data?: unknown; error?: string }[] = [];
@@ -45,6 +27,7 @@ class TestSocket {
   }
 }
 
+let stop: () => Promise<void>;
 let messenger: InstanceType<typeof Messenger>;
 const alice = new TestSocket("alice");
 const bob = new TestSocket("bob");
@@ -56,14 +39,9 @@ function send(socket: TestSocket, message: unknown) {
 }
 
 beforeAll(async () => {
-  const bindings = await miniflare.getBindings<Env>();
-  const migrations = join(import.meta.dir, "../migrations");
-  for (const name of readdirSync(migrations).sort()) {
-    const sql = readFileSync(join(migrations, name, "migration.sql"), "utf8");
-    for (const statement of sql.split("--> statement-breakpoint")) {
-      if (statement.trim()) await bindings.DATABASE.prepare(statement).run();
-    }
-  }
+  const worker = await startWorker();
+  const { bindings } = worker;
+  stop = worker.stop;
   await bindings.DATABASE.batch(
     [
       `INSERT INTO users (id, firstName, email) VALUES
@@ -81,7 +59,7 @@ beforeEach(() => {
   for (const socket of [alice, bob, stranger]) Object.assign(socket, { sent: [], closed: undefined });
 });
 
-afterAll(async () => miniflare.dispose());
+afterAll(() => stop());
 
 test("sends a message only to people in the room, without private profile data", async () => {
   await send(alice, { action: "send", content: "Hi" });

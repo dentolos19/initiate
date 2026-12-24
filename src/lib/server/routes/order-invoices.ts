@@ -4,8 +4,9 @@ import z from "zod";
 
 import { database } from "#/lib/database/database.server";
 import { orderInvoice } from "#/lib/database/schema";
+import { checkMembership } from "#/lib/server/access/organizations";
 import { createPaymentReference, ensurePaymentAccount } from "#/lib/server/payments";
-import { checkMembership, getUser } from "#/lib/server/utils";
+import { getUser } from "#/lib/server/utils";
 
 const orderInvoices = new Hono();
 

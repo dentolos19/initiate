@@ -5,10 +5,20 @@ import z from "zod";
 import { database } from "#/lib/database/database.server";
 import { publicOrganization } from "#/lib/database/query-fragments";
 import { orderMilestone } from "#/lib/database/schema";
-import { getOrderAccess } from "#/lib/server/access/orders";
-import { getAuth } from "#/lib/server/auth";
+import { HttpError } from "#/lib/http.server";
+import { requireOrderAccess, requireOrderManager } from "#/lib/server/access/orders";
 
 const orderMilestones = new Hono();
+
+/** Rejects a milestone that belongs to another order. */
+async function requireMilestone(orderId: string, id: string) {
+  const milestone = await database.query.orderMilestone.findFirst({ where: { id, orderId }, columns: { id: true } });
+  if (!milestone) throw new HttpError(404, "Milestone not found.");
+}
+
+async function getMilestone(id: string) {
+  return database.query.orderMilestone.findFirst({ where: { id }, with: { order: true, invoices: true } });
+}
 
 const statusSchema = z.enum(["draft", "pending", "in_progress", "completed", "cancelled"]);
 
@@ -16,12 +26,7 @@ const statusSchema = z.enum(["draft", "pending", "in_progress", "completed", "ca
 orderMilestones.post("/:orderId/milestones", async (c) => {
   const orderId = c.req.param("orderId");
 
-  if (!getAuth(c).userId) {
-    return c.json({ message: "Please login." }, 401);
-  }
-  const authorized = await getOrderAccess(c, orderId);
-  if (!authorized) return c.json({ message: "Order not found." }, 404);
-  if (!authorized.access.provider && !authorized.access.admin) return c.json({ message: "Unauthorized." }, 403);
+  await requireOrderManager(c, orderId);
 
   const body = await c.req.json();
 
@@ -38,23 +43,6 @@ orderMilestones.post("/:orderId/milestones", async (c) => {
     return c.json({ message: "Invalid request body." }, 400);
   }
 
-  const order = await database.query.order.findFirst({
-    where: {
-      id: orderId,
-    },
-    with: {
-      service: {
-        with: {
-          organization: publicOrganization,
-        },
-      },
-    },
-  });
-
-  if (!order) {
-    return c.json({ message: "Order not found." }, 404);
-  }
-
   const [createdMilestone] = await database
     .insert(orderMilestone)
     .values({
@@ -65,40 +53,15 @@ orderMilestones.post("/:orderId/milestones", async (c) => {
       dueAt: data.dueAt ? new Date(data.dueAt) : null,
     })
     .returning({ id: orderMilestone.id });
-  const milestone = await database.query.orderMilestone.findFirst({
-    where: { id: createdMilestone.id },
-    with: {
-      order: true,
-      invoices: true,
-    },
-  });
 
-  return c.json(milestone);
+  return c.json(await getMilestone(createdMilestone.id));
 });
 
 // Get all milestones for an order
 orderMilestones.get("/:orderId/milestones", async (c) => {
   const orderId = c.req.param("orderId");
 
-  if (!getAuth(c).userId) {
-    return c.json({ message: "Please login." }, 401);
-  }
-  if (!(await getOrderAccess(c, orderId))) return c.json({ message: "Order not found." }, 404);
-
-  const order = await database.query.order.findFirst({
-    where: { id: orderId },
-    with: {
-      service: {
-        with: {
-          organization: publicOrganization,
-        },
-      },
-    },
-  });
-
-  if (!order) {
-    return c.json({ message: "Order not found." }, 404);
-  }
+  await requireOrderAccess(c, orderId);
 
   const milestones = await database.query.orderMilestone.findMany({
     where: {
@@ -120,15 +83,12 @@ orderMilestones.get("/:orderId/milestones/:milestoneId", async (c) => {
   const orderId = c.req.param("orderId");
   const milestoneId = c.req.param("milestoneId");
 
-  if (!getAuth(c).userId) {
-    return c.json({ message: "Please login." }, 401);
-  }
-  if (!(await getOrderAccess(c, orderId))) return c.json({ message: "Order not found." }, 404);
+  await requireOrderAccess(c, orderId);
 
   const milestone = await database.query.orderMilestone.findFirst({
     where: {
       id: milestoneId,
-      orderId: orderId,
+      orderId,
     },
     with: {
       order: {
@@ -156,12 +116,7 @@ orderMilestones.put("/:orderId/milestones/:milestoneId", async (c) => {
   const orderId = c.req.param("orderId");
   const milestoneId = c.req.param("milestoneId");
 
-  if (!getAuth(c).userId) {
-    return c.json({ message: "Please login." }, 401);
-  }
-  const authorized = await getOrderAccess(c, orderId);
-  if (!authorized) return c.json({ message: "Order not found." }, 404);
-  if (!authorized.access.provider && !authorized.access.admin) return c.json({ message: "Unauthorized." }, 403);
+  await requireOrderManager(c, orderId);
 
   const body = await c.req.json();
 
@@ -178,46 +133,19 @@ orderMilestones.put("/:orderId/milestones/:milestoneId", async (c) => {
     return c.json({ message: "Invalid request body." }, 400);
   }
 
-  const milestone = await database.query.orderMilestone.findFirst({
-    where: {
-      id: milestoneId,
-      orderId: orderId,
-    },
-    with: {
-      order: {
-        with: {
-          service: {
-            with: {
-              organization: publicOrganization,
-            },
-          },
-        },
-      },
-    },
-  });
-
-  if (!milestone) {
-    return c.json({ message: "Milestone not found." }, 404);
-  }
+  await requireMilestone(orderId, milestoneId);
 
   await database
     .update(orderMilestone)
     .set({
       name: data.name,
       content: data.content,
-      status: data.status ?? milestone.status,
-      dueAt: data.dueAt ? new Date(data.dueAt) : milestone.dueAt,
+      status: data.status,
+      dueAt: data.dueAt ? new Date(data.dueAt) : undefined,
     })
     .where(eq(orderMilestone.id, milestoneId));
-  const updatedMilestone = await database.query.orderMilestone.findFirst({
-    where: { id: milestoneId },
-    with: {
-      order: true,
-      invoices: true,
-    },
-  });
 
-  return c.json(updatedMilestone);
+  return c.json(await getMilestone(milestoneId));
 });
 
 // Patch a milestone for status updates
@@ -225,12 +153,7 @@ orderMilestones.patch("/:orderId/milestones/:milestoneId", async (c) => {
   const orderId = c.req.param("orderId");
   const milestoneId = c.req.param("milestoneId");
 
-  if (!getAuth(c).userId) {
-    return c.json({ message: "Please login." }, 401);
-  }
-  const authorized = await getOrderAccess(c, orderId);
-  if (!authorized) return c.json({ message: "Order not found." }, 404);
-  if (!authorized.access.provider && !authorized.access.admin) return c.json({ message: "Unauthorized." }, 403);
+  await requireOrderManager(c, orderId);
 
   const body = await c.req.json();
 
@@ -244,30 +167,11 @@ orderMilestones.patch("/:orderId/milestones/:milestoneId", async (c) => {
     return c.json({ message: "Invalid request body." }, 400);
   }
 
-  const existingMilestone = await database.query.orderMilestone.findFirst({
-    where: {
-      id: milestoneId,
-      orderId: orderId,
-    },
-    columns: {
-      id: true,
-    },
-  });
+  await requireMilestone(orderId, milestoneId);
 
-  if (!existingMilestone) {
-    return c.json({ message: "Milestone not found." }, 404);
-  }
+  await database.update(orderMilestone).set({ status: data.status }).where(eq(orderMilestone.id, milestoneId));
 
-  await database.update(orderMilestone).set({ status: data.status }).where(eq(orderMilestone.id, existingMilestone.id));
-  const milestone = await database.query.orderMilestone.findFirst({
-    where: { id: existingMilestone.id },
-    with: {
-      order: true,
-      invoices: true,
-    },
-  });
-
-  return c.json(milestone);
+  return c.json(await getMilestone(milestoneId));
 });
 
 // Delete a milestone
@@ -275,28 +179,11 @@ orderMilestones.delete("/:orderId/milestones/:milestoneId", async (c) => {
   const orderId = c.req.param("orderId");
   const milestoneId = c.req.param("milestoneId");
 
-  if (!getAuth(c).userId) {
-    return c.json({ message: "Please login." }, 401);
-  }
-  const authorized = await getOrderAccess(c, orderId);
-  if (!authorized) return c.json({ message: "Order not found." }, 404);
-  if (!authorized.access.provider && !authorized.access.admin) return c.json({ message: "Unauthorized." }, 403);
+  await requireOrderManager(c, orderId);
 
-  const milestone = await database.query.orderMilestone.findFirst({
-    where: {
-      id: milestoneId,
-      orderId: orderId,
-    },
-    columns: {
-      id: true,
-    },
-  });
+  await requireMilestone(orderId, milestoneId);
 
-  if (!milestone) {
-    return c.json({ message: "Milestone not found." }, 404);
-  }
-
-  await database.delete(orderMilestone).where(eq(orderMilestone.id, milestone.id));
+  await database.delete(orderMilestone).where(eq(orderMilestone.id, milestoneId));
 
   return c.json({ message: "Milestone deleted." });
 });

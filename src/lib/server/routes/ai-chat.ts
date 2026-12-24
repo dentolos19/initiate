@@ -15,10 +15,12 @@ import { database } from "#/lib/database/database.server";
 import { HttpError, logError } from "#/lib/http.server";
 import { sumByCurrency } from "#/lib/money";
 import { getAuth } from "#/lib/server/auth";
+import { createPost } from "#/lib/server/community";
 import { generationOptions } from "#/lib/server/integrations/ai";
 import { createLimitMiddleware } from "#/lib/server/middlewares";
-import { createCommunityPost, getOrganization, searchGrants, searchServices } from "#/lib/server/utils";
-import { getOrderTitle } from "#/lib/utils";
+import { searchGrants, searchServices } from "#/lib/server/search";
+import { getOrganization } from "#/lib/server/utils";
+import { getFullName, getOrderTitle } from "#/lib/utils";
 
 const aiChat = new Hono();
 
@@ -44,6 +46,57 @@ async function readMessages(c: Context) {
     return await convertToModelMessages(parsed.data.messages as UIMessage[], { ignoreIncompleteToolCalls: true });
   } catch {
     throw new HttpError(400, "This conversation is invalid or too long. Start a new one.");
+  }
+}
+
+/** Runs a tool, and tells the model when it failed so the conversation goes on. */
+async function runTool<T>(tool: string, failure: string, run: () => Promise<T>) {
+  try {
+    return await run();
+  } catch (error) {
+    logError("advisor_tool_failed", error, { tool });
+    return { error: failure };
+  }
+}
+
+const postSchema = z.object({
+  type: z.enum(["general", "problem"]),
+  title: z.string().min(1).max(300),
+  content: z.string().min(1).max(100_000),
+  htmlContent: z.string().max(100_000).optional(),
+  tags: z.array(z.string().max(100)).max(20).optional().default([]),
+  budget: z.number().positive().optional(),
+  deadline: z.string().datetime().optional(),
+  confirmPost: z.boolean(),
+});
+
+async function createCommunityPost(c: Context, data: z.infer<typeof postSchema>) {
+  const { userId } = getAuth(c);
+  if (!userId) {
+    return { success: false, message: "You must be logged in to create a post.", requiresAuth: true };
+  }
+
+  const { confirmPost, htmlContent, ...postData } = data;
+  if (!confirmPost) {
+    return {
+      success: true,
+      preview: true,
+      postData,
+      message: "Post prepared. Please confirm if you want to publish this post to the community.",
+    };
+  }
+
+  try {
+    const post = await createPost({
+      ...postData,
+      content: htmlContent || postData.content,
+      deadline: postData.deadline ? new Date(postData.deadline) : null,
+      userId,
+    });
+    return { success: true, message: "Post created successfully!", redirectUrl: `/community/${post.id}`, post };
+  } catch (error) {
+    logError("post_creation_failed", error, { userId });
+    return { success: false, message: "Failed to create post. Please try again." };
   }
 }
 
@@ -165,17 +218,8 @@ aiChat.post("/chat", createLimitMiddleware("AI_LIMIT"), async (c) => {
           page: z.number().int().min(1).max(100).optional().default(1),
           limit: z.number().int().min(1).max(10).optional().default(5),
         }),
-        execute: async ({ query, page, limit }) => {
-          try {
-            const results = await searchServices(c, query, page, limit);
-            return results || [];
-          } catch (error) {
-            logError("advisor_tool_failed", error, { tool: "searchServices" });
-            return {
-              error: "Failed to search services",
-            };
-          }
-        },
+        execute: ({ query, page, limit }) =>
+          runTool("searchServices", "Failed to search services", () => searchServices(c, query, page, limit)),
       }),
       searchGrants: tool({
         description: "Search for grants and funding opportunities on our platform.",
@@ -184,50 +228,22 @@ aiChat.post("/chat", createLimitMiddleware("AI_LIMIT"), async (c) => {
           page: z.number().int().min(1).max(100).optional().default(1),
           limit: z.number().int().min(1).max(10).optional().default(5),
         }),
-        execute: async ({ query, page, limit }) => {
-          try {
-            const results = await searchGrants(query, page, limit);
-            return results || [];
-          } catch (error) {
-            logError("advisor_tool_failed", error, { tool: "searchGrants" });
-            return {
-              error: "Failed to search grants",
-            };
-          }
-        },
+        execute: ({ query, page, limit }) =>
+          runTool("searchGrants", "Failed to search grants", () => searchGrants(query, page, limit)),
       }),
       createCommunityPost: tool({
         description: "Create or preview a community post.",
-        inputSchema: z.object({
-          type: z.enum(["general", "problem"]),
-          title: z.string().min(1).max(300),
-          content: z.string().min(1).max(100_000),
-          htmlContent: z.string().max(100_000).optional(),
-          tags: z.array(z.string().max(100)).max(20).optional().default([]),
-          budget: z.number().positive().optional(),
-          deadline: z.string().datetime().optional(),
-          confirmPost: z.boolean(),
-        }),
-        execute: async (args) => {
-          try {
-            const result = await createCommunityPost(c, args);
-            return result || { error: "Failed to create community post" };
-          } catch (error) {
-            logError("advisor_tool_failed", error, { tool: "createCommunityPost" });
-            return {
-              error: "Failed to create community post",
-            };
-          }
-        },
+        inputSchema: postSchema,
+        execute: (data) => createCommunityPost(c, data),
       }),
       getMyAnalytics: tool({
         description: "Get organization analytics for a period (revenue and order stats).",
         inputSchema: z.object({ period: z.enum(["week", "month", "quarter"]).optional().default("month") }),
-        execute: async ({ period = "month" }) => {
-          try {
+        execute: ({ period }) =>
+          runTool("getMyAnalytics", "Failed to get analytics", async () => {
             const auth = getAuth(c);
             const organization = await getOrganization(c);
-            if (!auth?.userId || !organization)
+            if (!auth.userId || !organization)
               return { error: "User must be logged in with an organization to view analytics" };
 
             const now = new Date();
@@ -266,13 +282,7 @@ aiChat.post("/chat", createLimitMiddleware("AI_LIMIT"), async (c) => {
               confirmedOrders,
               completedOrders,
             };
-          } catch (error) {
-            logError("advisor_tool_failed", error, { tool: "getMyAnalytics" });
-            return {
-              error: "Failed to get analytics",
-            };
-          }
-        },
+          }),
       }),
       getNotifications: tool({
         description: "Get the user's notifications from the platform.",
@@ -280,10 +290,10 @@ aiChat.post("/chat", createLimitMiddleware("AI_LIMIT"), async (c) => {
           filter: z.enum(["inbox", "archived", "all"]).optional().default("inbox"),
           limit: z.number().int().min(1).max(10).optional().default(5),
         }),
-        execute: async ({ filter = "inbox", limit = 5 }) => {
-          try {
+        execute: ({ filter, limit }) =>
+          runTool("getNotifications", "Failed to get notifications", async () => {
             const auth = getAuth(c);
-            if (!auth?.userId) return { error: "User must be logged in to view notifications" };
+            if (!auth.userId) return { error: "User must be logged in to view notifications" };
 
             const whereClause = {
               userId: auth.userId,
@@ -303,13 +313,7 @@ aiChat.post("/chat", createLimitMiddleware("AI_LIMIT"), async (c) => {
               isArchived: n.isArchived,
               createdAt: n.createdAt,
             }));
-          } catch (error) {
-            logError("advisor_tool_failed", error, { tool: "getNotifications" });
-            return {
-              error: "Failed to get notifications",
-            };
-          }
-        },
+          }),
       }),
       checkMessages: tool({
         description: "Check recent messages and conversations.",
@@ -317,10 +321,10 @@ aiChat.post("/chat", createLimitMiddleware("AI_LIMIT"), async (c) => {
           unreadOnly: z.boolean().optional().default(true),
           limit: z.number().int().min(1).max(10).optional().default(5),
         }),
-        execute: async ({ unreadOnly = true, limit = 5 }) => {
-          try {
+        execute: ({ unreadOnly, limit }) =>
+          runTool("checkMessages", "Failed to check messages", async () => {
             const auth = getAuth(c);
-            if (!auth?.userId) return { error: "User must be logged in to check messages" };
+            if (!auth.userId) return { error: "User must be logged in to check messages" };
 
             const messages = await database.query.message.findMany({
               where: {
@@ -334,18 +338,12 @@ aiChat.post("/chat", createLimitMiddleware("AI_LIMIT"), async (c) => {
             return messages.map((m) => ({
               id: m.id,
               content: m.content.substring(0, 100) + (m.content.length > 100 ? "..." : ""),
-              senderName: m.user ? `${m.user.firstName} ${m.user.lastName ?? ""}`.trim() : undefined,
+              senderName: m.user ? getFullName(m.user) : undefined,
               isFromMe: m.userId === auth.userId,
               createdAt: m.createdAt,
               isRead: m.isRead,
             }));
-          } catch (error) {
-            logError("advisor_tool_failed", error, { tool: "checkMessages" });
-            return {
-              error: "Failed to check messages",
-            };
-          }
-        },
+          }),
       }),
       getMyOrders: tool({
         description: "Get the user's orders with optional status filtering.",
@@ -353,10 +351,10 @@ aiChat.post("/chat", createLimitMiddleware("AI_LIMIT"), async (c) => {
           status: z.enum(["pending", "confirmed", "completed", "all"]).optional().default("all"),
           limit: z.number().int().min(1).max(10).optional().default(5),
         }),
-        execute: async ({ status, limit = 5 }) => {
-          try {
+        execute: ({ status, limit }) =>
+          runTool("getMyOrders", "Failed to get orders", async () => {
             const auth = getAuth(c);
-            if (!auth?.userId) return { error: "User must be logged in to view orders" };
+            if (!auth.userId) return { error: "User must be logged in to view orders" };
 
             const whereClause = { userId: auth.userId, ...(status !== "all" ? { status } : {}) };
 
@@ -377,11 +375,7 @@ aiChat.post("/chat", createLimitMiddleware("AI_LIMIT"), async (c) => {
               createdAt: o.createdAt,
               verified: o.organization?.verified,
             }));
-          } catch (error) {
-            logError("advisor_tool_failed", error, { tool: "getMyOrders" });
-            return { error: "Failed to get orders" };
-          }
-        },
+          }),
       }),
       findServicesByNeed: tool({
         description: "Find AI services that match specific business problems or needs using intelligent matching.",
@@ -391,71 +385,58 @@ aiChat.post("/chat", createLimitMiddleware("AI_LIMIT"), async (c) => {
           industry: z.string().optional(),
           limit: z.number().int().min(1).max(10).optional().default(3),
         }),
-        execute: async ({
-          businessProblem,
-          budget,
-          industry,
-          limit = 3,
-        }: {
-          businessProblem: string;
-          budget?: string;
-          industry?: string;
-          limit?: number;
-        }) => {
-          try {
-            const searchQuery = [businessProblem, industry && `for ${industry}`, budget && `budget ${budget}`]
-              .filter(Boolean)
-              .join(" ");
+        execute: ({ businessProblem, budget, industry, limit }) =>
+          runTool(
+            "findServicesByNeed",
+            "Failed to find services. Please try again with a different description.",
+            async () => {
+              const searchQuery = [businessProblem, industry && `for ${industry}`, budget && `budget ${budget}`]
+                .filter(Boolean)
+                .join(" ");
 
-            let services = await searchServices(c, searchQuery, 1, limit * 2);
-            if (!services || services.length === 0) {
-              const broadSearch = businessProblem.split(" ").slice(0, 3).join(" ");
-              services = await searchServices(c, broadSearch, 1, limit);
-            }
+              let services = await searchServices(c, searchQuery, 1, limit * 2);
+              if (!services || services.length === 0) {
+                const broadSearch = businessProblem.split(" ").slice(0, 3).join(" ");
+                services = await searchServices(c, broadSearch, 1, limit);
+              }
 
-            if (!services || services.length === 0) {
+              if (!services || services.length === 0) {
+                return {
+                  error: `No services found for "${businessProblem}"`,
+                  suggestion: "Try describing your need differently or search for broader categories",
+                };
+              }
+
+              const scoredServices = services
+                .map((service) => {
+                  let score = (service.likes || 0) + (service.orders || 0) * 2;
+                  if (service.verified) score += 10;
+                  const serviceText = [service.name, service.tagline, service.description].join(" ").toLowerCase();
+                  const problemWords = businessProblem.toLowerCase().split(" ");
+                  const matches = problemWords.filter((word) => serviceText.includes(word)).length;
+                  score += matches * 5;
+                  return { ...service, relevanceScore: score } as typeof service & { relevanceScore: number };
+                })
+                .sort((a, b) => b.relevanceScore - a.relevanceScore)
+                .slice(0, limit);
+
               return {
-                error: `No services found for "${businessProblem}"`,
-                suggestion: "Try describing your need differently or search for broader categories",
+                businessProblem,
+                industry,
+                budget,
+                recommendations: scoredServices.map((s) => ({
+                  id: s.id,
+                  name: s.name,
+                  tagline: s.tagline,
+                  type: s.type,
+                  likes: s.likes,
+                  orders: s.orders,
+                  verified: s.verified,
+                  relevanceScore: s.relevanceScore,
+                })),
               };
-            }
-
-            const scoredServices = services
-              .map((service) => {
-                let score = (service.likes || 0) + (service.orders || 0) * 2;
-                if (service.verified) score += 10;
-                const serviceText = [service.name, service.tagline, service.description].join(" ").toLowerCase();
-                const problemWords = businessProblem.toLowerCase().split(" ");
-                const matches = problemWords.filter((word) => serviceText.includes(word)).length;
-                score += matches * 5;
-                return { ...service, relevanceScore: score } as typeof service & { relevanceScore: number };
-              })
-              .sort((a, b) => b.relevanceScore - a.relevanceScore)
-              .slice(0, limit);
-
-            return {
-              businessProblem,
-              industry,
-              budget,
-              recommendations: scoredServices.map((s) => ({
-                id: s.id,
-                name: s.name,
-                tagline: s.tagline,
-                type: s.type,
-                likes: s.likes,
-                orders: s.orders,
-                verified: s.verified,
-                relevanceScore: s.relevanceScore,
-              })),
-            };
-          } catch (error) {
-            logError("advisor_tool_failed", error, { tool: "findServicesByNeed" });
-            return {
-              error: "Failed to find services",
-              suggestion: "Please try again with a different description",
-            };
-          }
-        },
+            },
+          ),
       }),
     },
     onError: ({ error }) => {
@@ -469,7 +450,7 @@ aiChat.post("/chat", createLimitMiddleware("AI_LIMIT"), async (c) => {
 // generate problem statement summary from chat conversation
 aiChat.post("/chat/generate-summary", createLimitMiddleware("AI_LIMIT"), async (c) => {
   const auth = getAuth(c);
-  if (!auth?.userId) return c.json({ message: "Please login." }, 401);
+  if (!auth.userId) return c.json({ message: "Please login." }, 401);
 
   const messages = await readMessages(c);
 

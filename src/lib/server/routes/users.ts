@@ -1,24 +1,49 @@
 import { and, eq } from "drizzle-orm";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { z } from "zod";
 
 import { database, insertEmbedding } from "#/lib/database/database.server";
 import {
-  communityPostCountExtras,
-  organizationCountExtras,
+  organizationDetails,
+  postDetails,
   publicOrganization,
   publicUser,
-  serviceCountExtras,
+  serviceDetails,
+  toOrganization,
+  toPost,
+  toService,
+  toUser,
   userCountExtras,
+  userDetails,
 } from "#/lib/database/query-fragments";
 import { order, user as userTable, userFollow } from "#/lib/database/schema";
+import { HttpError } from "#/lib/http.server";
 import { sumByCurrency } from "#/lib/money";
 import { getAuth } from "#/lib/server/auth";
 import { indexEmbeddings } from "#/lib/server/integrations/embeddings";
 import { createLimitMiddleware } from "#/lib/server/middlewares";
-import { getPagination, searchUsers } from "#/lib/server/utils";
+import { searchUsers } from "#/lib/server/search";
+import { getPagination } from "#/lib/server/utils";
+import { getFullName } from "#/lib/utils";
 
 const users = new Hono();
+
+/** Resolves `current` to the caller. */
+function resolveUserId(c: Context, id: string) {
+  return (id === "current" && getAuth(c).userId) || id;
+}
+
+/** Answers the caller's own ID, and rejects a request for anyone else's records. */
+function getOwnUserId(c: Context, id: string, records: "invoices" | "orders") {
+  const { userId } = getAuth(c);
+  if (!userId) throw new HttpError(401, `Sign in to view ${records}.`);
+  if (resolveUserId(c, id) !== userId) throw new HttpError(403, `You can only view your own ${records}.`);
+  return userId;
+}
+
+async function userExists(id: string) {
+  return Boolean(await database.query.user.findFirst({ where: { id }, columns: { id: true } }));
+}
 
 // Search users
 users.get("/search", async (c) => {
@@ -43,51 +68,32 @@ users.get("/", async (c) => {
 
   const users = await database.query.user.findMany({
     ...publicUser,
-    extras: userCountExtras,
     offset: (page - 1) * limit,
-    limit: limit,
-    with: {
-      followers: auth?.userId ? { where: { userId: auth.userId } } : false,
-    },
+    limit,
+    ...userDetails(auth.userId),
   });
 
-  return c.json(
-    users.map((user) => ({
-      ...user,
-      followers: user.followersCount,
-      following: user.followingsCount,
-      isFollowing: (user.followers?.length ?? 0) > 0,
-    })),
-  );
+  return c.json(users.map(toUser));
 });
 
 // Get user
 users.get("/:id", async (c) => {
   const auth = getAuth(c);
 
-  let id = c.req.param("id");
-  if (auth?.userId && id === "current") id = auth.userId;
+  const id = resolveUserId(c, c.req.param("id"));
 
   // Only the user reads their own email, prompt, and settings.
   const user = await database.query.user.findFirst({
     ...(auth.userId === id ? {} : publicUser),
-    extras: userCountExtras,
     where: {
       id,
     },
-    with: {
-      followers: auth?.userId ? { where: { userId: auth.userId } } : false,
-    },
+    ...userDetails(auth.userId),
   });
 
   if (!user) return c.json({ message: "User not registered." }, 404);
 
-  return c.json({
-    ...user,
-    followers: user.followersCount,
-    following: user.followingsCount,
-    isFollowing: (user.followers?.length ?? 0) > 0,
-  });
+  return c.json(toUser(user));
 });
 
 // Update user
@@ -124,143 +130,69 @@ users.put("/:id", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   await database.update(userTable).set(data).where(eq(userTable.id, id));
   const user = await database.query.user.findFirst({
     where: { id },
-    extras: userCountExtras,
-    with: {
-      followers: auth?.userId ? { where: { userId: auth.userId } } : false,
-    },
+    ...userDetails(auth.userId),
   });
   if (!user) {
     return c.json({ message: "User not found." }, 404);
   }
 
-  await indexEmbeddings(
-    (vector) => insertEmbedding("user", user.id, vector),
-    `${user.firstName} ${user.lastName ?? ""}`.trim(),
-    user.description,
-  );
+  await indexEmbeddings((vector) => insertEmbedding("user", user.id, vector), getFullName(user), user.description);
 
-  return c.json({
-    ...user,
-    followers: user.followersCount,
-    following: user.followingsCount,
-    isFollowing: (user.followers?.length ?? 0) > 0,
-  });
+  return c.json(toUser(user));
 });
 
 // Get user's organizations
 users.get("/:id/organizations", async (c) => {
   const auth = getAuth(c);
 
-  let id = c.req.param("id");
-  if (auth?.userId && id === "current") id = auth.userId;
+  const id = resolveUserId(c, c.req.param("id"));
 
-  const user = await database.query.user.findFirst({
-    where: { id },
-    columns: { id: true },
-  });
-  if (!user) {
-    return c.json({ message: "User not found." }, 404);
-  }
+  if (!(await userExists(id))) return c.json({ message: "User not found." }, 404);
 
-  const memberships = await database.query.authMember.findMany({ where: { userId: user.id } });
+  const memberships = await database.query.authMember.findMany({ where: { userId: id } });
 
   const organizations = (
     await database.query.organization.findMany({
-      ...publicOrganization,
       where: {
         id: {
           in: memberships.map((membership) => membership.organizationId),
         },
       },
-      extras: organizationCountExtras,
-      with: {
-        likes: auth?.userId ? { where: { userId: auth.userId } } : false,
-      },
+      ...organizationDetails(auth.userId),
     })
-  ).map((organization) => ({
-    ...organization,
-    likes: organization.likesCount,
-    isLiked: (organization.likes?.length ?? 0) > 0,
-  }));
+  ).map(toOrganization);
 
   return c.json(organizations);
 });
 
 // Get user's services
 users.get("/:id/services", async (c) => {
-  const auth = getAuth(c);
-
-  let id = c.req.param("id");
-  if (auth?.userId && id === "current") id = auth.userId;
+  const id = resolveUserId(c, c.req.param("id"));
 
   const { page, limit } = getPagination(c);
 
-  const user = await database.query.user.findFirst({
-    extras: userCountExtras,
-    where: {
-      id: id,
-    },
-    columns: {
-      id: true,
-    },
-  });
-
-  if (!user) {
-    return c.json({ message: "User not found." }, 404);
-  }
+  if (!(await userExists(id))) return c.json({ message: "User not found." }, 404);
 
   const services = (
     await database.query.serviceLike.findMany({
       offset: (page - 1) * limit,
-      limit: limit,
+      limit,
       where: {
-        userId: user.id,
+        userId: id,
       },
-      with: {
-        service: {
-          extras: serviceCountExtras,
-          with: {
-            organization: {
-              columns: {
-                verified: true,
-              },
-            },
-            plans: {
-              where: {
-                default: true,
-              },
-            },
-          },
-        },
-      },
+      with: { service: serviceDetails(id) },
       orderBy: {
         createdAt: "desc",
       },
     })
-  ).flatMap((like) => {
-    if (!like.service || like.service.status === "draft") return [];
-    return [
-      {
-        ...like.service,
-        verified: like.service.organization?.verified ?? false,
-        plan: like.service.plans[0] ?? null,
-        orders: like.service.ordersCount,
-        likes: like.service.likesCount,
-        isLiked: true,
-      },
-    ];
-  });
+  ).flatMap(({ service }) => (service && service.status !== "draft" ? [toService(service)] : []));
 
   return c.json(services);
 });
 
 // Get user's orders
 users.get("/:id/orders", async (c) => {
-  const auth = getAuth(c);
-  if (!auth.userId) return c.json({ message: "Sign in to view orders." }, 401);
-
-  const id = c.req.param("id") === "current" ? auth.userId : c.req.param("id");
-  if (id !== auth.userId) return c.json({ message: "You can only view your own orders." }, 403);
+  const id = getOwnUserId(c, c.req.param("id"), "orders");
 
   const filter = c.req.query("filter");
 
@@ -288,11 +220,7 @@ users.get("/:id/orders", async (c) => {
 
 // Get user's order statistics
 users.get("/:id/orders/statistics", async (c) => {
-  const auth = getAuth(c);
-  if (!auth.userId) return c.json({ message: "Sign in to view orders." }, 401);
-
-  const id = c.req.param("id") === "current" ? auth.userId : c.req.param("id");
-  if (id !== auth.userId) return c.json({ message: "You can only view your own orders." }, 403);
+  const id = getOwnUserId(c, c.req.param("id"), "orders");
 
   const [totalOrders, pendingOrders, confirmedOrders, completedOrders] = await Promise.all([
     database.$count(order, eq(order.userId, id)),
@@ -313,8 +241,7 @@ users.get("/:id/orders/statistics", async (c) => {
 users.get("/:id/posts", async (c) => {
   const auth = getAuth(c);
 
-  let id = c.req.param("id");
-  if (auth?.userId && id === "current") id = auth.userId;
+  const id = resolveUserId(c, c.req.param("id"));
 
   const { page, limit } = getPagination(c);
 
@@ -327,30 +254,17 @@ users.get("/:id/posts", async (c) => {
         createdAt: "desc",
       },
       offset: (page - 1) * limit,
-      limit: limit,
-      extras: communityPostCountExtras,
-      with: {
-        user: publicUser,
-        organization: publicOrganization,
-        likes: auth?.userId ? { where: { userId: auth.userId } } : false,
-      },
+      limit,
+      ...postDetails(auth.userId),
     })
-  ).map((post) => ({
-    ...post,
-    comments: post.commentsCount,
-    likes: post.likesCount,
-    liked: (post.likes?.length ?? 0) > 0,
-  }));
+  ).map(toPost);
 
   return c.json(posts);
 });
 
 // Get user's proposals
 users.get("/:id/proposals", async (c) => {
-  const auth = getAuth(c);
-
-  let id = c.req.param("id");
-  if (auth?.userId && id === "current") id = auth.userId;
+  const id = resolveUserId(c, c.req.param("id"));
 
   const { page, limit } = getPagination(c);
 
@@ -362,7 +276,7 @@ users.get("/:id/proposals", async (c) => {
       createdAt: "desc",
     },
     offset: (page - 1) * limit,
-    limit: limit,
+    limit,
     with: {
       user: publicUser,
       organization: publicOrganization,
@@ -380,12 +294,7 @@ users.get("/:id/proposals", async (c) => {
 
 // Get user's invoices
 users.get("/:id/invoices", async (c) => {
-  const auth = getAuth(c);
-  if (!auth?.userId) return c.json({ message: "Sign in to view invoices." }, 401);
-
-  let id = c.req.param("id");
-  if (id === "current") id = auth.userId;
-  if (id !== auth.userId) return c.json({ message: "You can only view your own invoices." }, 403);
+  const id = getOwnUserId(c, c.req.param("id"), "invoices");
 
   const { page, limit } = getPagination(c);
   const status = c.req.query("status");
@@ -399,7 +308,7 @@ users.get("/:id/invoices", async (c) => {
       createdAt: "desc",
     },
     offset: (page - 1) * limit,
-    limit: limit,
+    limit,
     with: {
       order: {
         with: {
@@ -418,12 +327,7 @@ users.get("/:id/invoices", async (c) => {
 
 // Get user's invoice statistics
 users.get("/:id/invoices/statistics", async (c) => {
-  const auth = getAuth(c);
-  if (!auth?.userId) return c.json({ message: "Sign in to view invoices." }, 401);
-
-  let id = c.req.param("id");
-  if (id === "current") id = auth.userId;
-  if (id !== auth.userId) return c.json({ message: "You can only view your own invoices." }, 403);
+  const id = getOwnUserId(c, c.req.param("id"), "invoices");
 
   const invoiceRows = await database.query.orderInvoice.findMany({
     where: { userId: id },
@@ -449,36 +353,21 @@ users.get("/:id/invoices/statistics", async (c) => {
 
 // Get user followings
 users.get("/:id/followers", async (c) => {
-  const auth = getAuth(c);
-
-  let id = c.req.param("id");
-  if (auth?.userId && id === "current") id = auth.userId;
+  const id = resolveUserId(c, c.req.param("id"));
 
   const { page, limit } = getPagination(c);
 
-  const user = await database.query.user.findFirst({
-    extras: userCountExtras,
-    where: {
-      id: id,
-    },
-    columns: {
-      id: true,
-    },
-  });
-
-  if (!user) {
-    return c.json({ message: "User not found." }, 404);
-  }
+  if (!(await userExists(id))) return c.json({ message: "User not found." }, 404);
 
   const relations = await database.query.userFollow.findMany({
     where: {
-      followId: user.id,
+      followId: id,
     },
     with: {
       user: publicUser,
     },
     offset: (page - 1) * limit,
-    limit: limit,
+    limit,
   });
 
   return c.json(relations.map((follow) => follow.user));
@@ -486,36 +375,21 @@ users.get("/:id/followers", async (c) => {
 
 // Get user followers
 users.get("/:id/followings", async (c) => {
-  const auth = getAuth(c);
-
-  let id = c.req.param("id");
-  if (auth?.userId && id === "current") id = auth.userId;
+  const id = resolveUserId(c, c.req.param("id"));
 
   const { page, limit } = getPagination(c);
 
-  const user = await database.query.user.findFirst({
-    extras: userCountExtras,
-    where: {
-      id: id,
-    },
-    columns: {
-      id: true,
-    },
-  });
-
-  if (!user) {
-    return c.json({ message: "User not found." }, 404);
-  }
+  if (!(await userExists(id))) return c.json({ message: "User not found." }, 404);
 
   const relations = await database.query.userFollow.findMany({
     where: {
-      userId: user.id,
+      userId: id,
     },
     with: {
       follow: publicUser,
     },
     offset: (page - 1) * limit,
-    limit: limit,
+    limit,
   });
 
   return c.json(relations.map((follow) => follow.follow));
@@ -525,7 +399,7 @@ users.get("/:id/followings", async (c) => {
 users.post("/:id/follow", async (c) => {
   const auth = getAuth(c);
 
-  if (!auth?.userId) {
+  if (!auth.userId) {
     return c.json({ message: "Please login." }, 401);
   }
 
@@ -569,7 +443,7 @@ users.post("/:id/follow", async (c) => {
 users.post("/:id/unfollow", async (c) => {
   const auth = getAuth(c);
 
-  if (!auth?.userId) {
+  if (!auth.userId) {
     return c.json({ message: "Please login." }, 401);
   }
 
@@ -579,7 +453,7 @@ users.post("/:id/unfollow", async (c) => {
     ...publicUser,
     extras: userCountExtras,
     where: {
-      id: id,
+      id,
     },
   });
 

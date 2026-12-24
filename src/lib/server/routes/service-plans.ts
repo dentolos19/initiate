@@ -9,7 +9,7 @@ import ServiceOrderedUserMail from "#/lib/server/mails/ordered";
 import { createPaymentReference, ensurePaymentAccount } from "#/lib/server/payments";
 import { priceSchema } from "#/lib/server/schema";
 import { getOrganization, getUser } from "#/lib/server/utils";
-import { formatAmount } from "#/lib/utils";
+import { formatAmount, getFullName } from "#/lib/utils";
 
 const servicePlans = new Hono();
 
@@ -20,6 +20,14 @@ const planDetails = {
   default: z.boolean().optional(),
 };
 const forbidden = { message: "Only members of the service's organization can change its plans." };
+
+/** Keeps one default plan per service. */
+async function clearOtherDefaults(plan: { id: string; serviceId: string }) {
+  await database
+    .update(servicePlan)
+    .set({ default: false })
+    .where(and(eq(servicePlan.serviceId, plan.serviceId), ne(servicePlan.id, plan.id)));
+}
 
 function toPriceData(name: string, data: z.infer<typeof priceSchema>) {
   if (data.type === "one_time") return { ...data, nickname: name };
@@ -76,12 +84,7 @@ servicePlans.post("/:serviceId/plans", async (c) => {
     })
     .returning();
 
-  if (plan.default) {
-    await database
-      .update(servicePlan)
-      .set({ default: false })
-      .where(and(eq(servicePlan.serviceId, service.id), ne(servicePlan.id, plan.id)));
-  }
+  if (plan.default) await clearOtherDefaults(plan);
   return c.json(plan);
 });
 
@@ -138,12 +141,7 @@ servicePlans.put("/:serviceId/plans/:planId", async (c) => {
     .where(eq(servicePlan.id, planId))
     .returning();
 
-  if (plan.default) {
-    await database
-      .update(servicePlan)
-      .set({ default: false })
-      .where(and(eq(servicePlan.serviceId, serviceId), ne(servicePlan.id, planId)));
-  }
+  if (plan.default) await clearOtherDefaults(plan);
   return c.json(plan);
 });
 
@@ -216,20 +214,19 @@ servicePlans.post("/:serviceId/plans/:planId/order", async (c) => {
     description: `Your order for "${service.name}" is ready for payment.`,
     url: `/manage/invoices/${invoice.id}`,
     content: ServiceOrderedUserMail({
-      userName: `${user.firstName} ${user.lastName ?? ""}`.trim(),
+      userName: getFullName(user),
       serviceName: service.name,
       serviceProvider: service.organization.name,
       orderDate: new Date().toLocaleDateString(),
       orderNumber: order.id,
       amount: formatAmount(plan.amount, plan.currency),
-      estimatedCompletion: undefined,
     }),
   });
   await notification.queueNotification([service.organization.id], {
     title: "New Service Order",
     description: `An order was created for "${service.name}".`,
     url: `/manage/organization/orders/${order.id}`,
-    content: `A new order was created by ${user.firstName} ${user.lastName ?? ""}. The order ID is ${order.id}.`,
+    content: `A new order was created by ${getFullName(user)}. The order ID is ${order.id}.`,
   });
 
   return c.json({ message: "Order created. Complete the payment to continue.", order, invoice });

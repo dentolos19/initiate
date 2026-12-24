@@ -2,7 +2,6 @@ import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 
 import { createDatabase, runWithDatabase } from "#/lib/database/database.server";
-// Routes
 import { createBucketClient } from "#/lib/server/integrations/bucket";
 import { createNotificationClient } from "#/lib/server/integrations/notification";
 import { createSessionMiddleware, handleError } from "#/lib/server/middlewares";
@@ -56,14 +55,7 @@ app.notFound((c) => c.json({ message: "Not found." }, 404));
 // Setup App Integrations
 app.use(async (c, next) => {
   const database = createDatabase(c.env.DATABASE);
-  const bucket = createBucketClient(c);
-  const notification = createNotificationClient(c);
-
-  c.set("integrations", {
-    database,
-    bucket,
-    notification,
-  });
+  c.set("integrations", { bucket: createBucketClient(c), notification: createNotificationClient(c) });
 
   await runWithDatabase(database, c.env.VECTORIZE, next);
 });
@@ -94,9 +86,5 @@ app.route("/service", servicePlans);
 app.route("/service", serviceReviews);
 app.route("/service", services);
 app.route("/user", users);
-
-// Cloudflare Exports
-export { Messenger } from "#/lib/server/integrations/cloudflare/messenger";
-export { Synchronizer } from "#/lib/server/integrations/cloudflare/synchronizer";
 
 export default app;

@@ -128,7 +128,7 @@ Borders are one pixel and use the semantic rule color for the active theme. Avoi
 - **Page Section**: Uses a bottom divider. Prefer it over a card when the content is part of the page itself.
 - **Metrics**: [`metrics.tsx`](src/components/ui/metrics.tsx) shows peer numbers in one divider grid. Show only numbers the data supports.
 - **Details**: [`details.tsx`](src/components/ui/details.tsx) lists labeled facts about one record, such as an order or invoice.
-- **Next Step**: [`order-next-step.tsx`](src/routes/(platform)/manage/-components/order-next-step.tsx) opens an order with the one thing to do next, on the selection wash. Its wording comes from [`order-steps.ts`](src/lib/order-steps.ts). Show nothing when nothing is left to do.
+- **Next Step**: [`order-next-step.tsx`](<src/routes/(platform)/manage/-components/order-next-step.tsx>) opens an order with the one thing to do next, on the selection wash. Its wording comes from [`order-steps.ts`](src/lib/order-steps.ts). Show nothing when nothing is left to do.
 - **Sign-In And Onboarding**: [`standalone-frame.tsx`](src/components/standalone-frame.tsx) frames the pages outside the application shell.
 
 ### Shared States

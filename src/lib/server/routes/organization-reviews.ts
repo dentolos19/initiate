@@ -4,9 +4,9 @@ import { Hono } from "hono";
 import { database } from "#/lib/database/database.server";
 import { publicUser } from "#/lib/database/query-fragments";
 import { organizationReview } from "#/lib/database/schema";
+import { checkMembership } from "#/lib/server/access/organizations";
 import { getAuth } from "#/lib/server/auth";
 import { reviewSchema } from "#/lib/server/schema";
-import { checkMembership } from "#/lib/server/utils";
 
 const organizationReviews = new Hono();
 
@@ -16,7 +16,7 @@ organizationReviews.post("/:organizationId/reviews", async (c) => {
   const organizationId = c.req.param("organizationId");
   const body = await c.req.json();
 
-  if (!auth?.userId) {
+  if (!auth.userId) {
     return c.json({ message: "Unauthorized." }, 401);
   }
 
@@ -87,7 +87,7 @@ organizationReviews.put("/:organizationId/reviews/:reviewId", async (c) => {
   const organizationId = c.req.param("organizationId");
   const reviewId = c.req.param("reviewId");
 
-  if (!auth?.userId) {
+  if (!auth.userId) {
     return c.json({ message: "Unauthorized." }, 401);
   }
 
@@ -129,7 +129,7 @@ organizationReviews.delete("/:organizationId/reviews/:reviewId", async (c) => {
   const organizationId = c.req.param("organizationId");
   const reviewId = c.req.param("reviewId");
 
-  if (!auth?.userId) {
+  if (!auth.userId) {
     return c.json({ message: "Unauthorized." }, 401);
   }
 

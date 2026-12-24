@@ -6,11 +6,11 @@ import { database } from "#/lib/database/database.server";
 import { publicOrganization, publicUser } from "#/lib/database/query-fragments";
 import { messageRoom, roomOrganizationParticipant, roomUserParticipant } from "#/lib/database/schema";
 import { logError } from "#/lib/http.server";
+import { checkMembership } from "#/lib/server/access/organizations";
 import { canAccessRoom, isSameOrigin } from "#/lib/server/access/rooms";
 import { getAuth } from "#/lib/server/auth";
 import { generationOptions } from "#/lib/server/integrations/ai";
 import { createLimitMiddleware } from "#/lib/server/middlewares";
-import { checkMembership, getOrganizationId } from "#/lib/server/utils";
 
 const messages = new Hono<{ Bindings: Env }>();
 
@@ -18,6 +18,9 @@ const roomRelations = {
   organizations: { with: { organization: publicOrganization } },
   users: { with: { user: publicUser } },
 } as const;
+
+const newestMessages = <Limit extends number>(limit: Limit) =>
+  ({ orderBy: { createdAt: "desc" }, limit, with: { user: publicUser } }) as const;
 
 /** Puts the conversation with the newest message first, and those without messages last. */
 function sortRooms<T extends { messages: { createdAt: Date }[] }>(rooms: T[]) {
@@ -46,7 +49,7 @@ async function createMessageRoom(userIds: string[], organizationId?: string) {
 messages.post("/rooms", async (c) => {
   const auth = getAuth(c);
 
-  if (!auth?.userId) {
+  if (!auth.userId) {
     return c.json({ message: "Please login." }, 401);
   }
 
@@ -68,9 +71,8 @@ messages.post("/rooms", async (c) => {
   }
   if (data.userId === "current") data.userId = auth.userId;
   if (data.organizationId === "current") {
-    const organizationId = getOrganizationId(c);
-    if (!organizationId) return c.json({ message: "Organization not found." }, 404);
-    data.organizationId = organizationId;
+    if (!auth.orgId) return c.json({ message: "Organization not found." }, 404);
+    data.organizationId = auth.orgId;
   }
   if (
     data.userId &&
@@ -93,146 +95,53 @@ messages.post("/rooms", async (c) => {
   if (!targetUser) return c.json({ message: "User not found." }, 404);
   if (!targetOrganization) return c.json({ message: "Organization not found." }, 404);
 
-  let room;
+  // A member can open the room between their organization and a customer. Anyone else opens one of their own.
+  const userIds =
+    data.userId && data.organizationId ? [data.userId] : [auth.userId, ...(data.userId ? [data.userId] : [])];
+  const room = await database.query.messageRoom.findFirst({
+    where: {
+      AND: [
+        ...userIds.map((userId) => ({ users: { userId } })),
+        { organizations: data.organizationId ? { organizationId: data.organizationId } : false },
+      ],
+    },
+    with: roomRelations,
+  });
 
-  if (data.userId && data.organizationId) {
-    // Check for existing user-to-organization room
-    room = await database.query.messageRoom.findFirst({
-      where: {
-        AND: [
-          {
-            users: { userId: data.userId },
-          },
-          {
-            organizations: { organizationId: data.organizationId },
-          },
-        ],
-      },
-      with: roomRelations,
-    });
-
-    if (!room) {
-      // Create new user-to-organization room
-      room = await createMessageRoom([data.userId], data.organizationId);
-    }
-  } else if (data.userId) {
-    // Check for existing user-to-user room
-    room = await database.query.messageRoom.findFirst({
-      where: {
-        AND: [
-          {
-            users: { userId: auth.userId },
-          },
-          {
-            users: { userId: data.userId },
-          },
-          {
-            organizations: false,
-          },
-        ],
-      },
-      with: roomRelations,
-    });
-
-    if (!room) {
-      // Create new user-to-user room
-      room = await createMessageRoom([auth.userId, data.userId]);
-    }
-  } else if (data.organizationId) {
-    // Check for existing user-to-organization room
-    room = await database.query.messageRoom.findFirst({
-      where: {
-        AND: [
-          {
-            users: { userId: auth.userId },
-          },
-          {
-            organizations: { organizationId: data.organizationId },
-          },
-        ],
-      },
-      with: roomRelations,
-    });
-
-    if (!room) {
-      // Create new user-to-organization room
-      room = await createMessageRoom([auth.userId], data.organizationId);
-    }
-  }
-
-  return c.json(room);
+  return c.json(room ?? (await createMessageRoom(userIds, data.organizationId)));
 });
 
 // Get all chat rooms
 messages.get("/rooms", async (c) => {
   const auth = getAuth(c);
 
-  if (!auth?.userId) {
+  if (!auth.userId) {
     return c.json({ message: "Please login." }, 401);
   }
 
-  const context = c.req.query("context");
-
-  if (context === "organization") {
-    const organizationId = getOrganizationId(c);
-
-    if (!organizationId) {
-      return c.json({ message: "Organization not found." }, 404);
-    }
-
-    const authorized = await checkMembership(auth.userId, organizationId);
-
-    if (!authorized) {
+  let participant: { organizations: { organizationId: string } } | { users: { userId: string } };
+  if (c.req.query("context") === "organization") {
+    if (!auth.orgId) return c.json({ message: "Organization not found." }, 404);
+    if (!(await checkMembership(auth.userId, auth.orgId))) {
       return c.json({ message: "You are not a member of this organization." }, 403);
     }
-
-    const rooms = await database.query.messageRoom.findMany({
-      where: {
-        organizations: { organizationId },
-      },
-      with: {
-        ...roomRelations,
-        messages: {
-          orderBy: {
-            createdAt: "desc",
-          },
-          limit: 1,
-          with: {
-            user: publicUser,
-          },
-        },
-      },
-    });
-
-    return c.json(sortRooms(rooms));
+    participant = { organizations: { organizationId: auth.orgId } };
   } else {
-    const rooms = await database.query.messageRoom.findMany({
-      where: {
-        users: { userId: auth.userId },
-      },
-      with: {
-        ...roomRelations,
-        messages: {
-          orderBy: {
-            createdAt: "desc",
-          },
-          limit: 1,
-          with: {
-            user: publicUser,
-          },
-        },
-      },
-    });
-
-    return c.json(sortRooms(rooms));
+    participant = { users: { userId: auth.userId } };
   }
+
+  const rooms = await database.query.messageRoom.findMany({
+    where: participant,
+    with: { ...roomRelations, messages: newestMessages(1) },
+  });
+  return c.json(sortRooms(rooms));
 });
 
 // Get a specific chat room
 messages.get("/rooms/:roomId", async (c) => {
   const auth = getAuth(c);
 
-  if (!auth?.userId) {
+  if (!auth.userId) {
     return c.json({ message: "Unauthorized." }, 401);
   }
 
@@ -244,15 +153,7 @@ messages.get("/rooms/:roomId", async (c) => {
     },
     with: {
       ...roomRelations,
-      messages: {
-        orderBy: {
-          createdAt: "desc",
-        },
-        limit: 500,
-        with: {
-          user: publicUser,
-        },
-      },
+      messages: newestMessages(500),
     },
   });
 
@@ -307,11 +208,11 @@ messages.get("/rooms/:roomId/connect", async (c) => {
   return stub.fetch(request);
 });
 
-// AI chat summary route
+// Summarize a chat room
 messages.post("/rooms/:roomId/summary", createLimitMiddleware("AI_LIMIT"), async (c) => {
   const auth = getAuth(c);
 
-  if (!auth?.userId) {
+  if (!auth.userId) {
     return c.json({ message: "Unauthorized." }, 401);
   }
 
@@ -323,15 +224,7 @@ messages.post("/rooms/:roomId/summary", createLimitMiddleware("AI_LIMIT"), async
     },
     with: {
       ...roomRelations,
-      messages: {
-        orderBy: {
-          createdAt: "desc",
-        },
-        limit: 50,
-        with: {
-          user: publicUser,
-        },
-      },
+      messages: newestMessages(50),
     },
   });
 
@@ -343,7 +236,6 @@ messages.post("/rooms/:roomId/summary", createLimitMiddleware("AI_LIMIT"), async
     return c.json({ message: "You are not a participant in this room." }, 403);
   }
 
-  // Generate the conversation summary through OpenRouter.
   try {
     const messageContents = room.messages
       .toReversed()

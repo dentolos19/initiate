@@ -1,11 +1,11 @@
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 
+import { createAuth } from "#/lib/auth/auth.server";
 import { createDatabase } from "#/lib/database/database.server";
 import { HttpError, logError } from "#/lib/http.server";
 import { withinLimit } from "#/lib/rate-limit.server";
-import { resolveOrganizationAccess } from "#/lib/server/access/organizations";
-import { createAuth } from "#/lib/server/auth";
+import { checkMembership, resolveOrganizationAccess } from "#/lib/server/access/organizations";
 import { getCallerKey } from "#/lib/server/utils";
 
 export function createSessionMiddleware() {
@@ -19,13 +19,7 @@ export function createSessionMiddleware() {
       userId,
       requestedOrganizationId,
       session?.session.activeOrganizationId ?? null,
-      async (userId, organizationId) =>
-        Boolean(
-          await createDatabase(c.env.DATABASE).query.authMember.findFirst({
-            where: { userId, organizationId },
-            columns: { id: true },
-          }),
-        ),
+      (userId, organizationId) => checkMembership(userId, organizationId, createDatabase(c.env.DATABASE)),
     );
     if (organization.denied) {
       return c.json({ message: "You are not a member of this organization." }, userId ? 403 : 401);

@@ -1,38 +1,16 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-
-import { Hono } from "hono";
-import { Miniflare } from "miniflare";
 
 import { type AppDatabase, createDatabase, runWithDatabase } from "#/lib/database/database.server";
 import dashboard from "#/lib/server/routes/dashboard";
 
-const miniflare = new Miniflare({
-  workers: [
-    {
-      config: {
-        name: "dashboard-access-test",
-        compatibilityDate: "2026-10-01",
-        manifest: {
-          mainModule: "index.js",
-          modules: { "index.js": { type: "esm", contents: "export default { fetch: () => new Response('ok') }" } },
-        },
-        env: { DATABASE: { type: "d1", id: "dashboard-access-test" } },
-      },
-    },
-  ],
-});
+import { createTestApp } from "./helpers/app";
+import { startWorker } from "./helpers/bindings";
+
 let bindings: Env;
+let stop: () => Promise<void>;
 let database: AppDatabase;
-const app = new Hono<{ Bindings: Env }>();
-app.use("*", async (context, next) => {
-  context.set("auth", {
-    userId: context.req.header("X-Test-User") ?? null,
-    orgId: context.req.header("X-Test-Org") ?? null,
-  });
-  await next();
-});
+const app = createTestApp();
+
 app.route("/dashboard", dashboard);
 
 function request(userId: string | null, organizationId: string | null, path: string) {
@@ -43,15 +21,8 @@ function request(userId: string | null, organizationId: string | null, path: str
 }
 
 beforeAll(async () => {
-  bindings = await miniflare.getBindings<Env>();
+  ({ bindings, stop } = await startWorker());
   database = createDatabase(bindings.DATABASE);
-  const migrations = join(import.meta.dir, "../migrations");
-  for (const name of readdirSync(migrations).sort()) {
-    const sql = readFileSync(join(migrations, name, "migration.sql"), "utf8");
-    for (const statement of sql.split("--> statement-breakpoint")) {
-      if (statement.trim()) await bindings.DATABASE.prepare(statement).run();
-    }
-  }
   await bindings.DATABASE.prepare(
     "INSERT INTO users (id, firstName, type) VALUES ('member', 'Member', 'user'), ('stranger', 'Stranger', 'user'), ('admin', 'Admin', 'admin')",
   ).run();
@@ -60,7 +31,7 @@ beforeAll(async () => {
     "INSERT INTO auth_members (id, organizationId, userId) VALUES ('membership', 'org', 'member')",
   ).run();
 });
-afterAll(async () => miniflare.dispose());
+afterAll(() => stop());
 
 describe("dashboard access", () => {
   test("never falls back to global financial data without organization membership", async () => {

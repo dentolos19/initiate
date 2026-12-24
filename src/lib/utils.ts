@@ -60,6 +60,10 @@ export function getOrderTitle(order: { name?: string | null; service?: { name: s
   return order.service?.name || order.name || "Order";
 }
 
+export function getFullName(user: { firstName: string; lastName?: string | null }) {
+  return `${user.firstName} ${user.lastName ?? ""}`.trim();
+}
+
 export function formatPrice(price: Price) {
   const { currency, type } = price;
 
@@ -102,28 +106,16 @@ export function formatPriceModel(price: Price) {
   }
 }
 
-export function formatDate(date: Date | string | number) {
-  if (typeof date === "string") {
-    date = new Date(date);
-  } else if (typeof date === "number") {
-    date = new Date(date * 1000);
-  }
-
-  return date.toLocaleDateString(undefined, {
+export function formatDate(date: Date | string) {
+  return new Date(date).toLocaleDateString(undefined, {
     year: "numeric",
     month: "long",
     day: "numeric",
   });
 }
 
-export function formatDateTime(date: Date | string | number) {
-  if (typeof date === "string") {
-    date = new Date(date);
-  } else if (typeof date === "number") {
-    date = new Date(date * 1000);
-  }
-
-  return date.toLocaleDateString(undefined, {
+export function formatDateTime(date: Date | string) {
+  return new Date(date).toLocaleDateString(undefined, {
     year: "numeric",
     month: "long",
     day: "numeric",

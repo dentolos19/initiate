@@ -3,16 +3,17 @@ import { Hono } from "hono";
 import { z } from "zod";
 
 import { database, insertEmbedding, searchEmbeddings } from "#/lib/database/database.server";
-import { publicUser, serviceCountExtras } from "#/lib/database/query-fragments";
+import { publicUser, serviceDetails, toService } from "#/lib/database/query-fragments";
 import { service as serviceTable, serviceLike } from "#/lib/database/schema";
-import { logError } from "#/lib/http.server";
+import { HttpError, logError } from "#/lib/http.server";
 import { withinLimit } from "#/lib/rate-limit.server";
 import { findVisibleService, getServiceAccess } from "#/lib/server/access/services";
 import { getAuth } from "#/lib/server/auth";
-import { aggregateEmbeddings, generateEmbeddings, indexEmbeddings } from "#/lib/server/integrations/embeddings";
+import { generateEmbedding, indexEmbeddings } from "#/lib/server/integrations/embeddings";
 import { createLimitMiddleware } from "#/lib/server/middlewares";
 import { createPaymentReference } from "#/lib/server/payments";
-import { getCallerKey, getOrganization, getPagination, getUser, searchServices } from "#/lib/server/utils";
+import { searchServices } from "#/lib/server/search";
+import { getCallerKey, getOrganization, getPagination, getUser } from "#/lib/server/utils";
 
 const services = new Hono<{ Bindings: Env }>();
 const serviceSchema = z.object({
@@ -31,46 +32,40 @@ const serviceUpdateSchema = serviceSchema.extend({
   tags: serviceSchema.shape.tags.unwrap().optional(),
 });
 
-async function getPopularServices(userId: string | undefined, page: number, limit: number) {
+/** Rejects a change to a service that another organization owns. */
+async function requireOwnService(id: string, organizationId: string) {
+  const service = await database.query.service.findFirst({ where: { id }, columns: { organizationId: true } });
+  if (!service) throw new HttpError(404, "Service not found.");
+  if (service.organizationId !== organizationId) {
+    throw new HttpError(403, "Only members of the service's organization can change it.");
+  }
+}
+
+/** Loads the published services behind search matches, in the order of the matches. */
+async function getSimilarServices(userId: string | null, similarities: { id: string; similarity: number }[]) {
+  const services = await database.query.service.findMany({
+    ...serviceDetails(userId),
+    where: { id: { in: similarities.map((item) => item.id) }, status: "published" },
+  });
+  return similarities.flatMap(({ id, similarity }) => {
+    const service = services.find((service) => service.id === id);
+    return service ? [{ ...toService(service), similarity }] : [];
+  });
+}
+
+async function getPopularServices(userId: string | null | undefined, page: number, limit: number) {
   return (
     await database.query.service.findMany({
-      extras: serviceCountExtras,
       offset: (page - 1) * limit,
-      limit: limit,
+      limit,
       orderBy: (service) =>
         desc(sql`(select count(*) from ${serviceLike} where ${serviceLike.serviceId} = ${service.id})`),
       where: {
         status: "published",
       },
-      with: {
-        organization: {
-          columns: {
-            verified: true,
-          },
-        },
-        likes: userId
-          ? {
-              where: {
-                userId,
-              },
-            }
-          : false,
-        plans: {
-          where: {
-            default: true,
-          },
-          limit: 1,
-        },
-      },
+      ...serviceDetails(userId),
     })
-  ).map((service) => ({
-    ...service,
-    verified: service.organization?.verified ?? false,
-    plan: service.plans[0] ?? null,
-    orders: service.ordersCount,
-    likes: service.likesCount,
-    isLiked: (service.likes?.length ?? 0) > 0,
-  }));
+  ).map(toService);
 }
 
 // Search services
@@ -88,97 +83,51 @@ services.get("/search", async (c) => {
 
 // Query services
 services.get("/", async (c) => {
-  const { database } = c.var.integrations;
-
   const auth = getAuth(c);
   const query = c.req.query("query");
   const { page, limit } = getPagination(c);
   if (query) return c.json(await searchServices(c, query, page, limit));
 
   const services = await database.query.service.findMany({
-    extras: serviceCountExtras,
     offset: (page - 1) * limit,
-    limit: limit,
+    limit,
     where: {
       status: "published",
     },
-    with: {
-      organization: {
-        columns: {
-          verified: true,
-        },
-      },
-      likes: auth?.userId ? { where: { userId: auth.userId } } : false,
-      plans: {
-        where: {
-          default: true,
-        },
-        limit: 1,
-      },
-    },
+    ...serviceDetails(auth.userId),
   });
 
-  return c.json(
-    services.map((service) => ({
-      ...service,
-      verified: service.organization?.verified ?? false,
-      plan: service.plans[0] ?? null,
-      orders: service.ordersCount,
-      likes: service.likesCount,
-      isLiked: (service.likes?.length ?? 0) > 0,
-    })),
-  );
+  return c.json(services.map(toService));
 });
 
 // Get latest services
 services.get("/latest", async (c) => {
-  const user = await getUser(c);
+  const { userId } = getAuth(c);
   const { page, limit } = getPagination(c);
 
   const services = (
     await database.query.service.findMany({
-      extras: serviceCountExtras,
       offset: (page - 1) * limit,
-      limit: limit,
+      limit,
       where: {
         status: "published",
       },
       orderBy: {
         createdAt: "desc",
       },
-      with: {
-        organization: {
-          columns: {
-            verified: true,
-          },
-        },
-        likes: user ? { where: { userId: user.id } } : false,
-        plans: {
-          where: {
-            default: true,
-          },
-          limit: 1,
-        },
-      },
+      ...serviceDetails(userId),
     })
-  ).map((service) => ({
-    ...service,
-    verified: service.organization?.verified ?? false,
-    plan: service.plans[0] ?? null,
-    orders: service.ordersCount,
-    likes: service.likesCount,
-    isLiked: (service.likes?.length ?? 0) > 0,
-  }));
+  ).map(toService);
 
   return c.json(services);
 });
 
 // Get popular services
 services.get("/popular", async (c) => {
-  const user = await getUser(c);
+  const { userId } = getAuth(c);
   const { page, limit } = getPagination(c);
 
-  return c.json(await getPopularServices(user?.id, page, limit));
+  return c.json(await getPopularServices(userId, page, limit));
 });
 
 // Get relevant services
@@ -193,58 +142,13 @@ services.get("/relevant", async (c) => {
 
   let similarities: Awaited<ReturnType<typeof searchEmbeddings>>;
   try {
-    const aggregate = await aggregateEmbeddings(await generateEmbeddings(user.prompt));
-    similarities = await searchEmbeddings("service", aggregate.vector, page, limit);
+    similarities = await searchEmbeddings("service", await generateEmbedding(user.prompt), page, limit);
   } catch (error) {
     logError("relevant_services_failed", error, { userId: user.id });
     return c.json(await getPopularServices(user.id, page, limit));
   }
 
-  const services = await database.query.service.findMany({
-    extras: serviceCountExtras,
-    where: {
-      id: {
-        in: similarities.map((item) => item.id),
-      },
-      status: "published",
-    },
-    with: {
-      organization: {
-        columns: {
-          verified: true,
-        },
-      },
-      likes: {
-        where: {
-          userId: user.id,
-        },
-      },
-      plans: {
-        where: {
-          default: true,
-        },
-      },
-    },
-  });
-
-  const combinedServices = similarities
-    .map((item) => {
-      const service = services.find((service) => service.id === item.id);
-      if (!service) return null;
-
-      return {
-        ...service,
-        verified: service.organization?.verified ?? false,
-        plan: service.plans[0] ?? null,
-        orders: service.ordersCount,
-        likes: service.likesCount,
-        isLiked: (service.likes?.length ?? 0) > 0,
-        similarity: item.similarity,
-      };
-    })
-    .filter((item) => !!item);
-
-  return c.json(combinedServices);
+  return c.json(await getSimilarServices(user.id, similarities));
 });
 
 // Create service
@@ -304,44 +208,12 @@ services.put("/:id", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
     return c.json({ message: "Invalid request body." }, 400);
   }
 
-  const existingService = await database.query.service.findFirst({
-    where: {
-      id: id,
-    },
-    columns: {
-      organizationId: true,
-    },
-  });
-
-  if (!existingService) {
-    return c.json({ message: "Service not found." }, 404);
-  }
-
-  if (existingService.organizationId !== organization.id) {
-    return c.json({ message: "Only members of the service's organization can change it." }, 403);
-  }
+  await requireOwnService(id, organization.id);
 
   await database.update(serviceTable).set(data).where(eq(serviceTable.id, id));
   const service = await database.query.service.findFirst({
     where: { id },
-    extras: serviceCountExtras,
-    with: {
-      organization: {
-        columns: {
-          verified: true,
-        },
-      },
-      likes: {
-        where: {
-          userId: user.id,
-        },
-      },
-      plans: {
-        where: {
-          default: true,
-        },
-      },
-    },
+    ...serviceDetails(user.id),
   });
 
   if (!service) {
@@ -355,54 +227,27 @@ services.put("/:id", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
     service.description,
   );
 
-  return c.json({
-    ...service,
-    verified: service.organization?.verified ?? false,
-    plan: service.plans[0] ?? null,
-    orders: service.ordersCount,
-    likes: service.likesCount,
-    isLiked: (service.likes?.length ?? 0) > 0,
-  });
+  return c.json(toService(service));
 });
 
 // Get service
 services.get("/:id", async (c) => {
-  const user = await getUser(c);
+  const { userId } = getAuth(c);
   const id = c.req.param("id");
   if (!(await findVisibleService(c, id))) return c.json({ message: "Service not found." }, 404);
 
   const service = await database.query.service.findFirst({
-    extras: serviceCountExtras,
     where: {
       id,
     },
-    with: {
-      organization: {
-        columns: {
-          verified: true,
-        },
-      },
-      likes: user ? { where: { userId: user.id } } : false,
-      plans: {
-        where: {
-          default: true,
-        },
-      },
-    },
+    ...serviceDetails(userId),
   });
 
   if (!service) {
     return c.json({ message: "Service not found." }, 404);
   }
 
-  return c.json({
-    ...service,
-    verified: service.organization?.verified ?? false,
-    plan: service.plans[0] ?? null,
-    orders: service.ordersCount,
-    likes: service.likesCount,
-    isLiked: (service.likes?.length ?? 0) > 0,
-  });
+  return c.json(toService(service));
 });
 
 // Delete service
@@ -416,22 +261,7 @@ services.delete("/:id", async (c) => {
 
   const id = c.req.param("id");
 
-  const existingService = await database.query.service.findFirst({
-    where: {
-      id,
-    },
-    columns: {
-      organizationId: true,
-    },
-  });
-
-  if (!existingService) {
-    return c.json({ message: "Service not found." }, 404);
-  }
-
-  if (existingService.organizationId !== organization.id) {
-    return c.json({ message: "Only members of the service's organization can change it." }, 403);
-  }
+  await requireOwnService(id, organization.id);
 
   await database.delete(serviceTable).where(eq(serviceTable.id, id));
 
@@ -474,63 +304,24 @@ services.get("/:id/similar", async (c) => {
     return c.json({ message: "Service not found." }, 404);
   }
 
-  const user = await getUser(c);
-  const getFallback = async () => (await getPopularServices(user?.id, 1, 10)).filter((item) => item.id !== id);
+  const { userId } = getAuth(c);
+  const getFallback = async () => (await getPopularServices(userId, 1, 10)).filter((item) => item.id !== id);
   if (!(await withinLimit(c.env.SEARCH_LIMIT, getCallerKey(c)))) return c.json(await getFallback());
 
   let similarities: Awaited<ReturnType<typeof searchEmbeddings>>;
 
   try {
-    const embeddings = await generateEmbeddings(service.name, service.tagline, service.description);
-    const aggregate = await aggregateEmbeddings(embeddings);
-    similarities = await searchEmbeddings("service", aggregate.vector);
+    similarities = await searchEmbeddings(
+      "service",
+      await generateEmbedding(service.name, service.tagline, service.description),
+    );
   } catch (error) {
     logError("similar_services_failed", error, { serviceId: id });
     return c.json(await getFallback());
   }
 
-  const services = await database.query.service.findMany({
-    extras: serviceCountExtras,
-    where: {
-      id: {
-        in: similarities.map((item) => item.id),
-      },
-      status: "published",
-    },
-    with: {
-      organization: {
-        columns: {
-          verified: true,
-        },
-      },
-      likes: user ? { where: { userId: user.id } } : false,
-      plans: {
-        where: {
-          default: true,
-        },
-        limit: 1,
-      },
-    },
-  });
-
-  return c.json(
-    similarities
-      .map((item) => {
-        const service = services.find((service) => service.id === item.id);
-        if (!service || service.id === id) return null;
-
-        return {
-          ...service,
-          verified: service.organization?.verified ?? false,
-          plan: service.plans[0] ?? null,
-          orders: service.ordersCount,
-          likes: service.likesCount,
-          isLiked: (service.likes?.length ?? 0) > 0,
-          similarity: item.similarity,
-        };
-      })
-      .filter((item) => !!item),
-  );
+  const services = await getSimilarServices(userId, similarities);
+  return c.json(services.filter((service) => service.id !== id));
 });
 
 // Like service

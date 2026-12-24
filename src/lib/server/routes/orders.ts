@@ -5,56 +5,41 @@ import z from "zod";
 import { database } from "#/lib/database/database.server";
 import { publicOrganization, publicUser } from "#/lib/database/query-fragments";
 import { order as orderTable, orderInvoice } from "#/lib/database/schema";
-import { canChangeOrderStatus, getOrderAccess } from "#/lib/server/access/orders";
-import { getAuth } from "#/lib/server/auth";
+import { HttpError } from "#/lib/http.server";
+import { canChangeOrderStatus, requireOrderAccess, requireOrderManager } from "#/lib/server/access/orders";
 import ServiceCancelledMail from "#/lib/server/mails/cancelled";
 import ServiceCompletedMail from "#/lib/server/mails/completed";
 import ServiceConfirmedMail from "#/lib/server/mails/confirmed";
-import { getOrderTitle } from "#/lib/utils";
+import { getFullName, getOrderTitle } from "#/lib/utils";
 
 const orders = new Hono();
+
+async function getOrder(id: string) {
+  const order = await database.query.order.findFirst({
+    where: { id },
+    with: {
+      user: publicUser,
+      organization: publicOrganization,
+      service: { with: { organization: publicOrganization } },
+      plan: true,
+    },
+  });
+  if (!order) throw new HttpError(404, "Order not found.");
+  return order;
+}
 
 // Get order
 orders.get("/:id", async (c) => {
   const id = c.req.param("id");
-  if (!getAuth(c).userId) return c.json({ message: "Please login." }, 401);
-  if (!(await getOrderAccess(c, id))) return c.json({ message: "Order not found." }, 404);
+  await requireOrderAccess(c, id);
 
-  const order = await database.query.order.findFirst({
-    where: {
-      id: id,
-    },
-    with: {
-      user: publicUser,
-      service: {
-        with: {
-          organization: publicOrganization,
-        },
-      },
-      plan: true,
-      organization: publicOrganization,
-    },
-  });
-
-  if (!order) {
-    return c.json({ message: "Order not found." }, 404);
-  }
-
-  return c.json(order);
+  return c.json(await getOrder(id));
 });
 
 // Update order
 orders.put("/:id", async (c) => {
-  const auth = getAuth(c);
-
-  if (!auth?.userId) {
-    return c.json({ message: "Please login." }, 401);
-  }
-
   const id = c.req.param("id");
-  const authorized = await getOrderAccess(c, id);
-  if (!authorized) return c.json({ message: "Order not found." }, 404);
-  if (!authorized.access.provider && !authorized.access.admin) return c.json({ message: "Unauthorized." }, 403);
+  const { order: current } = await requireOrderManager(c, id);
 
   const body = await c.req.json();
 
@@ -71,7 +56,7 @@ orders.put("/:id", async (c) => {
     return c.json({ message: "Invalid request body." }, 400);
   }
 
-  if (data.status !== undefined && data.status !== authorized.order.status) {
+  if (data.status !== undefined && data.status !== current.status) {
     return c.json({ message: "Use the order status endpoint to change status." }, 400);
   }
   if (data.name === undefined && data.description === undefined && data.instructions === undefined) {
@@ -82,40 +67,16 @@ orders.put("/:id", async (c) => {
     .update(orderTable)
     .set({ name: data.name, description: data.description, instructions: data.instructions })
     .where(eq(orderTable.id, id));
-  const order = await database.query.order.findFirst({
-    where: { id },
-    with: {
-      user: publicUser,
-      organization: publicOrganization,
-      service: {
-        with: {
-          organization: publicOrganization,
-        },
-      },
-      plan: true,
-    },
-  });
 
-  if (!order) {
-    return c.json({ message: "Order not found." }, 404);
-  }
-
-  return c.json(order);
+  return c.json(await getOrder(id));
 });
 
 // Update order's status
 orders.patch("/:id/status", async (c) => {
   const { notification } = c.var.integrations;
 
-  const auth = getAuth(c);
-
-  if (!auth?.userId) {
-    return c.json({ message: "Please login." }, 401);
-  }
-
   const id = c.req.param("id");
-  const authorized = await getOrderAccess(c, id);
-  if (!authorized) return c.json({ message: "Order not found." }, 404);
+  const { access, order: current } = await requireOrderAccess(c, id);
 
   const body = await c.req.json();
 
@@ -129,39 +90,21 @@ orders.patch("/:id/status", async (c) => {
     return c.json({ message: "Invalid request body." }, 400);
   }
 
-  if (
-    data.status === authorized.order.status ||
-    !canChangeOrderStatus(authorized.access, authorized.order.status, data.status)
-  ) {
+  if (data.status === current.status || !canChangeOrderStatus(access, current.status, data.status)) {
     return c.json({ message: "This order status change is not allowed." }, 403);
   }
 
   const updated = await database
     .update(orderTable)
     .set(data)
-    .where(and(eq(orderTable.id, id), eq(orderTable.status, authorized.order.status)))
+    .where(and(eq(orderTable.id, id), eq(orderTable.status, current.status)))
     .returning({ id: orderTable.id });
   if (!updated.length) return c.json({ message: "Order changed. Please refresh and try again." }, 409);
-  const order = await database.query.order.findFirst({
-    where: { id },
-    with: {
-      user: publicUser,
-      organization: publicOrganization,
-      service: {
-        with: {
-          organization: publicOrganization,
-        },
-      },
-      plan: true,
-    },
-  });
-
-  if (!order) {
-    return c.json({ message: "Order not found." }, 404);
-  }
 
   // An order made from a proposal has no service, so it goes by its own name and organization.
+  const order = await getOrder(id);
   const orderName = getOrderTitle(order);
+  const customer = order.user ? getFullName(order.user) : "Unknown";
   const provider = order.organization ?? order.service?.organization;
 
   if (order.status === "confirmed") {
@@ -171,63 +114,50 @@ orders.patch("/:id/status", async (c) => {
       .where(and(eq(orderInvoice.orderId, order.id), eq(orderInvoice.status, "draft")));
 
     if (order.user) {
-      // Send notification to user
-      // TODO: Improve this email
       await notification.queueNotification([order.user.id], {
         title: "Service Confirmed",
         description: `Your service "${orderName}" has been confirmed and will start soon.`,
         url: `/manage/orders/${order.id}`,
         content: ServiceConfirmedMail({
-          userName: order.user ? `${order.user.firstName} ${order.user.lastName ?? ""}`.trim() : "Unknown",
+          userName: customer,
           serviceName: orderName,
           serviceProvider: provider?.name ?? "Unknown",
           orderNumber: order.id,
-          startDate: new Date().toLocaleDateString(), // Could be more specific if available
-          estimatedCompletion: "To be determined", // Could be more specific if available
-          providerContact: undefined, // Can be added if available
-          nextSteps: "The service provider will contact you shortly with next steps.",
+          startDate: new Date().toLocaleDateString(),
         }),
       });
     }
 
     if (provider) {
-      // Send notification to organization
-      // TODO: Improve this email
       await notification.queueNotification([provider.id], {
         title: "Service Order Confirmed",
         description: `A service order for "${orderName}" has been confirmed.`,
         url: `/manage/organization/orders/${order.id}`,
-        content: `A service order has been confirmed by ${order.user ? `${order.user.firstName} ${order.user.lastName ?? ""}`.trim() : "Unknown"} for the service "${orderName}". The order ID is ${order.id}. Please prepare to start the service as soon as possible.`,
+        content: `A service order has been confirmed by ${customer} for the service "${orderName}". The order ID is ${order.id}. Please prepare to start the service as soon as possible.`,
       });
     }
   } else if (order.status === "completed") {
     if (order.user) {
-      // Send notification to user
-      // TODO: Improve this email
       await notification.queueNotification([order.user.id], {
         title: "Service Completed",
         description: `Your service "${orderName}" has been completed successfully!`,
         url: `/manage/orders/${order.id}`,
         content: ServiceCompletedMail({
-          userName: `${order.user.firstName} ${order.user.lastName ?? ""}`.trim(),
+          userName: customer,
           serviceName: orderName,
           serviceProvider: provider?.name ?? "Unknown",
           orderNumber: order.id,
           completionDate: new Date().toLocaleDateString(),
-          deliverables: undefined, // Can be added if available
-          reviewLink: undefined, // Can be added if review system is implemented
         }),
       });
     }
 
     if (provider) {
-      // Send notification to organization
-      // TODO: Improve this email
       await notification.queueNotification([provider.id], {
         title: "Service Order Completed",
         description: `A service order for "${orderName}" has been completed.`,
         url: `/manage/organization/orders/${order.id}`,
-        content: `A service order has been completed by ${order.user ? `${order.user.firstName} ${order.user.lastName ?? ""}`.trim() : "Unknown"} for the service "${orderName}". The order ID is ${order.id}.`,
+        content: `A service order has been completed by ${customer} for the service "${orderName}". The order ID is ${order.id}.`,
       });
     }
   } else if (order.status === "cancelled") {
@@ -237,34 +167,28 @@ orders.patch("/:id/status", async (c) => {
       .where(and(eq(orderInvoice.orderId, order.id), inArray(orderInvoice.status, ["draft", "open"])));
 
     if (order.user) {
-      // Send notification to user
-      // TODO: Improve this email
       await notification.queueNotification([order.user.id], {
         title: "Service Order Cancelled",
         description: `Your service order for "${orderName}" has been cancelled.`,
         url: `/manage/orders/${order.id}`,
         content: ServiceCancelledMail({
-          userName: `${order.user.firstName} ${order.user.lastName ?? ""}`.trim(),
+          userName: customer,
           serviceName: orderName,
           orderNumber: order.id,
-          cancellationReason: undefined, // Can be added if provided
         }),
       });
     }
 
     if (provider) {
-      // Send notification to organization
-      // TODO: Improve this email
       await notification.queueNotification([provider.id], {
         title: "Service Order Cancelled",
         description: `A service order for "${orderName}" has been cancelled.`,
         url: `/manage/organization/orders/${order.id}`,
-        content: `A service order has been cancelled by ${order.user ? `${order.user.firstName} ${order.user.lastName ?? ""}`.trim() : "Unknown"} for the service "${orderName}". The order ID is ${order.id}. Please update your records accordingly.`,
+        content: `A service order has been cancelled by ${customer} for the service "${orderName}". The order ID is ${order.id}. Please update your records accordingly.`,
       });
     }
-  } else if (order.status === "rejected") {
-    // TODO: Send notification to buyer
   }
+  // TODO: Tell the provider when a buyer rejects a proposed order. Nobody is notified of that yet.
 
   return c.json(order);
 });

@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 
+import { database } from "#/lib/database/database.server";
 import { organization, service, user } from "#/lib/database/schema";
 import { getAuth } from "#/lib/server/auth";
 
@@ -7,11 +8,9 @@ const admin = new Hono<{ Bindings: Env }>();
 
 // Setup middleware
 admin.use("*", async (c, next) => {
-  const { database } = c.var.integrations;
-
   const auth = getAuth(c);
 
-  if (!auth?.userId) {
+  if (!auth.userId) {
     return c.json({ message: "Please login." }, 401);
   }
 
@@ -31,10 +30,8 @@ admin.use("*", async (c, next) => {
   await next();
 });
 
-// Get plaform statistics
+// Get platform statistics
 admin.get("/statistics", async (c) => {
-  const { database } = c.var.integrations;
-
   const [usersCount, organizationsCount, servicesCount] = await Promise.all([
     database.$count(user),
     database.$count(organization),

@@ -1,38 +1,16 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-
-import { Hono } from "hono";
-import { Miniflare } from "miniflare";
 
 import { type AppDatabase, createDatabase, runWithDatabase } from "#/lib/database/database.server";
 import payments from "#/lib/server/routes/payments";
 
-const miniflare = new Miniflare({
-  workers: [
-    {
-      config: {
-        name: "payments-test",
-        compatibilityDate: "2026-10-01",
-        manifest: {
-          mainModule: "index.js",
-          modules: { "index.js": { type: "esm", contents: "export default { fetch: () => new Response('ok') }" } },
-        },
-        env: { DATABASE: { type: "d1", id: "payments-test" } },
-      },
-    },
-  ],
-});
+import { createTestApp } from "./helpers/app";
+import { startWorker } from "./helpers/bindings";
+
 let bindings: Env;
+let stop: () => Promise<void>;
 let database: AppDatabase;
-const app = new Hono<{ Bindings: Env }>();
-app.use("*", async (context, next) => {
-  context.set("auth", {
-    userId: context.req.header("X-Test-User") ?? null,
-    orgId: context.req.header("X-Test-Org") ?? null,
-  });
-  await next();
-});
+const app = createTestApp();
+
 app.route("/payments", payments);
 
 function barrier() {
@@ -136,15 +114,8 @@ async function ledger(id: string) {
 }
 
 beforeAll(async () => {
-  bindings = await miniflare.getBindings<Env>();
+  ({ bindings, stop } = await startWorker());
   database = createDatabase(bindings.DATABASE);
-  const migrations = join(import.meta.dir, "../migrations");
-  for (const name of readdirSync(migrations).sort()) {
-    const source = readFileSync(join(migrations, name, "migration.sql"), "utf8");
-    for (const statement of source.split("--> statement-breakpoint")) {
-      if (statement.trim()) await bindings.DATABASE.prepare(statement).run();
-    }
-  }
   await bindings.DATABASE.batch([
     bindings.DATABASE.prepare(
       "INSERT INTO users (id, firstName, type) VALUES ('buyer', 'Buyer', 'user'), ('provider', 'Provider', 'user')",
@@ -159,7 +130,7 @@ beforeAll(async () => {
   ]);
 });
 
-afterAll(async () => miniflare.dispose());
+afterAll(() => stop());
 
 test("concurrent approvals create one intent, charge, and balance entry", async () => {
   await addInvoice("pay-race", "open");

@@ -4,9 +4,9 @@ import { Hono } from "hono";
 import { database } from "#/lib/database/database.server";
 import { publicUser } from "#/lib/database/query-fragments";
 import { serviceReview } from "#/lib/database/schema";
+import { checkMembership } from "#/lib/server/access/organizations";
 import { getAuth } from "#/lib/server/auth";
 import { reviewSchema } from "#/lib/server/schema";
-import { checkMembership } from "#/lib/server/utils";
 
 const serviceReviews = new Hono();
 
@@ -14,7 +14,7 @@ const serviceReviews = new Hono();
 serviceReviews.post("/:serviceId/reviews", async (c) => {
   const auth = getAuth(c);
 
-  if (!auth?.userId) {
+  if (!auth.userId) {
     return c.json({ message: "Unauthorized." }, 401);
   }
 
@@ -91,7 +91,7 @@ serviceReviews.put("/:serviceId/reviews/:reviewId", async (c) => {
   const serviceId = c.req.param("serviceId");
   const reviewId = c.req.param("reviewId");
 
-  if (!auth?.userId) {
+  if (!auth.userId) {
     return c.json({ message: "Unauthorized." }, 401);
   }
 
@@ -133,7 +133,7 @@ serviceReviews.delete("/:serviceId/reviews/:reviewId", async (c) => {
   const serviceId = c.req.param("serviceId");
   const reviewId = c.req.param("reviewId");
 
-  if (!auth?.userId) {
+  if (!auth.userId) {
     return c.json({ message: "Unauthorized." }, 401);
   }
 

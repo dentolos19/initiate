@@ -4,12 +4,12 @@ import { Hono } from "hono";
 import z from "zod";
 
 import { database, searchEmbeddings } from "#/lib/database/database.server";
-import { publicOrganization, serviceCountExtras } from "#/lib/database/query-fragments";
+import { publicOrganization, serviceCountExtras, serviceDetails, toService } from "#/lib/database/query-fragments";
 import { getAuth } from "#/lib/server/auth";
 import { generationOptions } from "#/lib/server/integrations/ai";
 import { generateEmbedding } from "#/lib/server/integrations/embeddings";
 import { createLimitMiddleware } from "#/lib/server/middlewares";
-import { getPagination, getUser } from "#/lib/server/utils";
+import { getPagination } from "#/lib/server/utils";
 
 const market = new Hono();
 
@@ -24,23 +24,18 @@ market.get("/curate", createLimitMiddleware("AI_LIMIT"), async (c) => {
     return c.json({ message: "Query parameter is required" }, 400);
   }
 
-  const embedding = await generateEmbedding(query);
-  const serviceSimilarities = await searchEmbeddings("service", embedding.vector, 1);
+  const [match] = await searchEmbeddings("service", await generateEmbedding(query), 1, 1);
 
-  if (!serviceSimilarities || serviceSimilarities.length === 0 || serviceSimilarities[0].similarity < 0.7) {
+  if (!match || match.similarity < 0.7) {
     return c.json({ message: "No curated services available." }, 404);
   }
 
-  const serviceSimilarity = serviceSimilarities[0];
   const service = await database.query.service.findFirst({
     where: {
-      id: serviceSimilarity.id,
+      id: match.id,
       status: "published",
     },
-    extras: serviceCountExtras,
-    with: {
-      likes: auth?.userId ? { where: { userId: auth.userId } } : false,
-    },
+    ...serviceDetails(auth.userId),
   });
 
   if (!service) {
@@ -63,10 +58,8 @@ market.get("/curate", createLimitMiddleware("AI_LIMIT"), async (c) => {
   });
 
   return c.json({
-    ...service,
-    likes: service.likesCount,
-    isLiked: (service?.likes?.length ?? 0) > 0,
-    similarity: serviceSimilarity.similarity,
+    ...toService(service),
+    similarity: match.similarity,
     summary: result.text,
   });
 });
@@ -106,7 +99,7 @@ market.get("/compare", createLimitMiddleware("AI_LIMIT"), async (c) => {
     return c.json({ message: "No services found for the provided IDs." }, 404);
   }
 
-  if (!(services.length >= 2)) {
+  if (services.length < 2) {
     return c.json({ message: "At least 2 services are required for comparison." }, 400);
   }
 
@@ -194,20 +187,20 @@ market.get("/compare", createLimitMiddleware("AI_LIMIT"), async (c) => {
 
   return c.json({
     ...result.object,
-    services: services,
+    services,
   });
 });
 
 // Get services by tag
 market.get("/tag/:tag", async (c) => {
-  const user = await getUser(c);
+  const { userId } = getAuth(c);
   const tag = c.req.param("tag");
   const { page, limit } = getPagination(c);
 
   const services = (
     await database.query.service.findMany({
       offset: (page - 1) * limit,
-      limit: limit,
+      limit,
       where: {
         status: "published",
         RAW: (service) => sql`exists (select 1 from json_each(${service.tags}) where value = ${tag})`,
@@ -215,30 +208,9 @@ market.get("/tag/:tag", async (c) => {
       orderBy: {
         createdAt: "desc",
       },
-      extras: serviceCountExtras,
-      with: {
-        organization: {
-          columns: {
-            verified: true,
-          },
-        },
-        likes: user ? { where: { userId: user.id } } : false,
-        plans: {
-          where: {
-            default: true,
-          },
-          limit: 1,
-        },
-      },
+      ...serviceDetails(userId),
     })
-  ).map((service) => ({
-    ...service,
-    verified: service.organization?.verified ?? false,
-    plan: service.plans[0] ?? null,
-    orders: service.ordersCount,
-    likes: service.likesCount,
-    isLiked: (service.likes?.length ?? 0) > 0,
-  }));
+  ).map(toService);
 
   return c.json(services);
 });

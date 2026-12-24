@@ -1,9 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 
-import { Hono } from "hono";
-import { Miniflare } from "miniflare";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -13,42 +9,25 @@ import { createNotificationClient } from "#/lib/server/integrations/notification
 import orderMilestones from "#/lib/server/routes/order-milestones";
 import orders from "#/lib/server/routes/orders";
 
-const miniflare = new Miniflare({
-  workers: [
-    {
-      config: {
-        name: "order-access-test",
-        compatibilityDate: "2026-10-01",
-        manifest: {
-          mainModule: "index.js",
-          modules: { "index.js": { type: "esm", contents: "export default { fetch: () => new Response('ok') }" } },
-        },
-        env: { DATABASE: { type: "d1", id: "order-access-test" } },
-      },
-    },
-  ],
-});
+import { createTestApp } from "./helpers/app";
+import { startWorker } from "./helpers/bindings";
+
 let bindings: Env;
+let stop: () => Promise<void>;
 let database: AppDatabase;
 const audiences: string[] = [];
 const notifications: string[] = [];
-const app = new Hono<{ Bindings: Env }>();
-
-app.use("*", async (context, next) => {
-  context.set("auth", { userId: context.req.header("X-Test-User") ?? null, orgId: null });
-  context.set("integrations", {
-    database,
-    bucket: createBucketClient(context),
-    notification: {
-      ...createNotificationClient(context),
-      queueNotification: async (audience: string[], data: { content?: ReactNode }) => {
-        audiences.push(...audience);
-        notifications.push(typeof data.content === "string" ? data.content : renderToStaticMarkup(data.content));
-      },
+const app = createTestApp((context) => ({
+  bucket: createBucketClient(context),
+  notification: {
+    ...createNotificationClient(context),
+    queueNotification: async (audience: string[], data: { content?: ReactNode }) => {
+      audiences.push(...audience);
+      notifications.push(typeof data.content === "string" ? data.content : renderToStaticMarkup(data.content));
     },
-  });
-  await next();
-});
+  },
+}));
+
 app.route("/orders", orderMilestones);
 app.route("/orders", orders);
 
@@ -61,15 +40,8 @@ function request(userId: string | null, path: string, method = "GET", body?: unk
 }
 
 beforeAll(async () => {
-  bindings = await miniflare.getBindings<Env>();
+  ({ bindings, stop } = await startWorker());
   database = createDatabase(bindings.DATABASE);
-  const migrations = join(import.meta.dir, "../migrations");
-  for (const name of readdirSync(migrations).sort()) {
-    const sql = readFileSync(join(migrations, name, "migration.sql"), "utf8");
-    for (const statement of sql.split("--> statement-breakpoint")) {
-      if (statement.trim()) await bindings.DATABASE.prepare(statement).run();
-    }
-  }
 
   await bindings.DATABASE.batch([
     bindings.DATABASE.prepare(`
@@ -95,7 +67,7 @@ beforeEach(async () => {
   ).run();
 });
 
-afterAll(async () => miniflare.dispose());
+afterAll(() => stop());
 
 describe("order authorization", () => {
   test("only the buyer, provider member, or admin can read orders and milestones", async () => {

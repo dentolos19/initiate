@@ -6,11 +6,6 @@ import {
 } from "#/lib/server/environment";
 import { attributionHeaders } from "#/lib/server/integrations/ai";
 
-type Embedding = {
-  content: string;
-  vector: number[];
-};
-
 // Embedding models accept about 8,000 tokens, and rich text can be far longer.
 function toInput(text: string) {
   return text.replace(/\n/g, " ").slice(0, 20_000);
@@ -38,51 +33,23 @@ async function createEmbeddings(inputs: string[]): Promise<number[][]> {
   return result.data.toSorted((left, right) => left.index - right.index).map((item) => item.embedding);
 }
 
-export async function generateEmbedding(text: string): Promise<Embedding> {
-  const input = toInput(text);
-
-  const [embedding] = await createEmbeddings([input]);
-
-  return {
-    content: input,
-    vector: embedding,
-  };
-}
-
-export async function generateEmbeddings(...texts: unknown[]): Promise<Embedding[]> {
+/** Embeds texts as one vector, which is their average. */
+export async function generateEmbedding(...texts: unknown[]) {
   const inputs = texts
-    .filter((text): text is string => typeof text === "string")
-    .map((text) => toInput(text))
-    .filter((text) => !!text.trim());
+    .filter((text) => typeof text === "string")
+    .map(toInput)
+    .filter((text) => text.trim());
+  if (!inputs.length) throw new Error("There is no text to embed.");
 
-  if (inputs.length === 0) return [];
-  const embeddings = await createEmbeddings(inputs);
-
-  return embeddings.map((embedding, index) => {
-    return {
-      content: inputs[index],
-      vector: embedding,
-    };
-  });
+  const vectors = await createEmbeddings(inputs);
+  return vectors[0].map((_, index) => vectors.reduce((sum, vector) => sum + vector[index], 0) / vectors.length);
 }
 
-export async function aggregateEmbeddings(embeddings: Embedding[]): Promise<Embedding> {
-  const averageVector = embeddings[0].vector.map(
-    (_, i) => embeddings.reduce((sum, embedding) => sum + embedding.vector[i], 0) / embeddings.length,
-  );
-
-  return {
-    content: embeddings.map((e) => e.content).join(" "),
-    vector: averageVector,
-  };
-}
-
+/** Updates what search knows about a record. A failure is logged and never fails the change itself. */
 export async function indexEmbeddings(index: (vector: number[]) => Promise<void>, ...texts: unknown[]) {
+  if (!texts.some((text) => typeof text === "string" && text.trim())) return;
   try {
-    const embeddings = await generateEmbeddings(...texts);
-    if (!embeddings.length) return;
-    const aggregate = await aggregateEmbeddings(embeddings);
-    await index(aggregate.vector);
+    await index(await generateEmbedding(...texts));
   } catch (error) {
     logError("embedding_index_failed", error);
   }

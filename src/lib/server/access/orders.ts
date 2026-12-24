@@ -1,6 +1,8 @@
 import type { Context } from "hono";
 
 import { database } from "#/lib/database/database.server";
+import { HttpError } from "#/lib/http.server";
+import { checkMembership } from "#/lib/server/access/organizations";
 import { getAuth } from "#/lib/server/auth";
 
 type OrderParties = {
@@ -46,11 +48,24 @@ export async function getOrderAccess(context: Context, orderId: string) {
   });
   if (!order) return null;
 
-  const access = await resolveOrderAccess(order, user, async (memberId, organizationId) =>
-    Boolean(await database.query.authMember.findFirst({ where: { userId: memberId, organizationId } })),
-  );
+  const access = await resolveOrderAccess(order, user, checkMembership);
   if (!access.admin && !access.buyer && !access.provider) return null;
   return { access, order };
+}
+
+/** Rejects anyone outside the order, for whom it looks like it does not exist. */
+export async function requireOrderAccess(context: Context, orderId: string) {
+  if (!getAuth(context).userId) throw new HttpError(401, "Please login.");
+  const authorized = await getOrderAccess(context, orderId);
+  if (!authorized) throw new HttpError(404, "Order not found.");
+  return authorized;
+}
+
+/** Also rejects the buyer, who may see the order but not change its details. */
+export async function requireOrderManager(context: Context, orderId: string) {
+  const authorized = await requireOrderAccess(context, orderId);
+  if (!authorized.access.provider && !authorized.access.admin) throw new HttpError(403, "Unauthorized.");
+  return authorized;
 }
 
 export function canChangeOrderStatus(access: OrderAccess, from: string, to: string) {

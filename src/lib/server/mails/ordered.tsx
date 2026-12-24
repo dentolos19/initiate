@@ -7,7 +7,6 @@ export default function ServiceOrderedUserMail(props: {
   orderDate: string;
   orderNumber: string;
   amount: string;
-  estimatedCompletion?: string;
 }) {
   return (
     <BaseMail title={"Service Order Confirmation"} greeting={`Hello ${props.userName},`}>
@@ -32,11 +31,6 @@ export default function ServiceOrderedUserMail(props: {
         <p style={{ margin: "8px 0", color: "#34495e" }}>
           <strong>Amount:</strong> {props.amount}
         </p>
-        {props.estimatedCompletion && (
-          <p style={{ margin: "8px 0", color: "#34495e" }}>
-            <strong>Estimated Completion:</strong> {props.estimatedCompletion}
-          </p>
-        )}
       </div>
 
       <p style={{ color: "#34495e", fontSize: "16px", lineHeight: "1.6" }}>

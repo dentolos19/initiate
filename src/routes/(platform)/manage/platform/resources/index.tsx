@@ -27,7 +27,7 @@ function Page() {
   }, [resources]);
   const { data, failed, reload } = useRequest(load);
 
-  const handleDelete = async ({ item, type }: DeleteTarget, confirmation: string) => {
+  const handleDelete = async ({ item, type }: DeleteTarget) => {
     try {
       if (type === "grant") await resources.deleteGrant(item.id);
       else await resources.deleteDocumentation(item.id);

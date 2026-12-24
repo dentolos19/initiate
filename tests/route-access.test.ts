@@ -1,15 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-
-import { Hono } from "hono";
-import { Miniflare } from "miniflare";
 
 import { type AppDatabase, createDatabase, runWithDatabase } from "#/lib/database/database.server";
 import { canReadAsset } from "#/lib/server/access/assets";
 import { createBucketClient } from "#/lib/server/integrations/bucket";
 import { createNotificationClient, deliverNotification } from "#/lib/server/integrations/notification";
-import { handleError } from "#/lib/server/middlewares";
 import admin from "#/lib/server/routes/admin";
 import ai from "#/lib/server/routes/ai";
 import aiChat from "#/lib/server/routes/ai-chat";
@@ -30,42 +24,18 @@ import serviceReviews from "#/lib/server/routes/service-reviews";
 import services from "#/lib/server/routes/services";
 import users from "#/lib/server/routes/users";
 
-const miniflare = new Miniflare({
-  workers: [
-    {
-      config: {
-        name: "route-access-test",
-        compatibilityDate: "2026-10-01",
-        manifest: {
-          mainModule: "index.js",
-          modules: { "index.js": { type: "esm", contents: "export default { fetch: () => new Response('ok') }" } },
-        },
-        env: {
-          BUCKET: { type: "r2", name: "route-access-test" },
-          DATABASE: { type: "d1", id: "route-access-test" },
-        },
-      },
-    },
-  ],
-});
+import { createTestApp } from "./helpers/app";
+import { startWorker } from "./helpers/bindings";
+
 let bindings: Env;
+let stop: () => Promise<void>;
 let database: AppDatabase;
 const queued: { audience: string[]; data: { content?: string; url?: string } }[] = [];
-const app = new Hono<{ Bindings: Env }>();
+const app = createTestApp((context) => ({
+  bucket: createBucketClient(context),
+  notification: createNotificationClient(context),
+}));
 
-app.onError(handleError);
-app.use("*", async (context, next) => {
-  context.set("auth", {
-    userId: context.req.header("X-Test-User") ?? null,
-    orgId: context.req.header("X-Test-Organization") ?? null,
-  });
-  context.set("integrations", {
-    database,
-    bucket: createBucketClient(context),
-    notification: createNotificationClient(context),
-  });
-  await next();
-});
 app.route("/admin", admin);
 app.route("/ai", ai);
 app.route("/ai", aiChat);
@@ -91,8 +61,8 @@ const blockedLimit = { limit: async () => ({ success: false }) };
 function request(userId: string | null, path: string, method = "GET", body?: unknown, environment: object = {}) {
   const headers = new Headers({ "Content-Type": "application/json" });
   if (userId) headers.set("X-Test-User", userId);
-  if (userId === "owner") headers.set("X-Test-Organization", "org");
-  if (userId === "stranger") headers.set("X-Test-Organization", "other-org");
+  if (userId === "owner") headers.set("X-Test-Org", "org");
+  if (userId === "stranger") headers.set("X-Test-Org", "other-org");
   return runWithDatabase(database, undefined, () =>
     app.request(
       path,
@@ -111,15 +81,8 @@ async function status(...args: Parameters<typeof request>) {
 }
 
 beforeAll(async () => {
-  bindings = await miniflare.getBindings<Env>();
+  ({ bindings, stop } = await startWorker({ env: { BUCKET: { type: "r2", name: "test" } } }));
   database = createDatabase(bindings.DATABASE);
-  const migrations = join(import.meta.dir, "../migrations");
-  for (const name of readdirSync(migrations).sort()) {
-    const sql = readFileSync(join(migrations, name, "migration.sql"), "utf8");
-    for (const statement of sql.split("--> statement-breakpoint")) {
-      if (statement.trim()) await bindings.DATABASE.prepare(statement).run();
-    }
-  }
   await bindings.DATABASE.batch(
     [
       `INSERT INTO users (id, firstName, email, prompt, type) VALUES
@@ -158,7 +121,7 @@ beforeAll(async () => {
   );
 });
 
-afterAll(async () => miniflare.dispose());
+afterAll(() => stop());
 
 describe("private data", () => {
   test("never leaves list, search, and detail endpoints", async () => {
@@ -421,7 +384,7 @@ describe("requests", () => {
     const response = await runWithDatabase(database, undefined, () =>
       app.request(
         "/service",
-        { method: "POST", headers: { "X-Test-User": "owner", "X-Test-Organization": "org" }, body: "{" },
+        { method: "POST", headers: { "X-Test-User": "owner", "X-Test-Org": "org" }, body: "{" },
         bindings,
       ),
     );

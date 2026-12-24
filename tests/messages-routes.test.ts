@@ -1,52 +1,18 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 
-import { Hono } from "hono";
-import { Miniflare } from "miniflare";
 import { z } from "zod";
 
 import { type AppDatabase, createDatabase, runWithDatabase } from "#/lib/database/database.server";
 import messages from "#/lib/server/routes/messages";
 
-const miniflare = new Miniflare({
-  workers: [
-    {
-      config: {
-        name: "messages-access-test",
-        compatibilityDate: "2026-10-01",
-        manifest: {
-          mainModule: "index.js",
-          modules: {
-            "index.js": {
-              type: "esm",
-              contents: `
-            export class Messenger {
-              async fetch(request) {
-                return Response.json({ userId: request.headers.get('X-Initiate-User-Id'), roomId: request.headers.get('X-Initiate-Room-Id') });
-              }
-            }
-            export default { fetch: () => new Response('ok') };
-          `,
-            },
-          },
-        },
-        exports: { Messenger: { type: "durable-object", storage: "sqlite" } },
-        env: {
-          DATABASE: { type: "d1", id: "messages-access-test" },
-          MESSENGER: { type: "durable-object", worker: "messages-access-test", exportName: "Messenger" },
-        },
-      },
-    },
-  ],
-});
+import { createTestApp } from "./helpers/app";
+import { startWorker } from "./helpers/bindings";
+
 let bindings: Env;
+let stop: () => Promise<void>;
 let database: AppDatabase;
-const app = new Hono<{ Bindings: Env }>();
-app.use("*", async (context, next) => {
-  context.set("auth", { userId: context.req.header("X-Test-User") ?? null, orgId: null });
-  await next();
-});
+const app = createTestApp();
+
 app.route("/messages", messages);
 
 function request(userId: string | null, path: string, method = "GET", body?: unknown, origin?: string, spoof = false) {
@@ -63,15 +29,19 @@ function request(userId: string | null, path: string, method = "GET", body?: unk
 }
 
 beforeAll(async () => {
-  bindings = await miniflare.getBindings<Env>();
+  ({ bindings, stop } = await startWorker({
+    env: { MESSENGER: { type: "durable-object", worker: "test", exportName: "Messenger" } },
+    exports: { Messenger: { type: "durable-object", storage: "sqlite" } },
+    script: `
+            export class Messenger {
+              async fetch(request) {
+                return Response.json({ userId: request.headers.get('X-Initiate-User-Id'), roomId: request.headers.get('X-Initiate-Room-Id') });
+              }
+            }
+            export default { fetch: () => new Response('ok') };
+          `,
+  }));
   database = createDatabase(bindings.DATABASE);
-  const migrations = join(import.meta.dir, "../migrations");
-  for (const name of readdirSync(migrations).sort()) {
-    const sql = readFileSync(join(migrations, name, "migration.sql"), "utf8");
-    for (const statement of sql.split("--> statement-breakpoint")) {
-      if (statement.trim()) await bindings.DATABASE.prepare(statement).run();
-    }
-  }
   await bindings.DATABASE.prepare(
     "INSERT INTO users (id, firstName, type) VALUES ('alice', 'Alice', 'user'), ('bob', 'Bob', 'user'), ('provider', 'Provider', 'user'), ('stranger', 'Stranger', 'user')",
   ).run();
@@ -88,7 +58,7 @@ beforeAll(async () => {
   ).run();
 });
 
-afterAll(async () => miniflare.dispose());
+afterAll(() => stop());
 
 describe("message room access", () => {
   test("only the user or a provider member can create their conversation", async () => {
