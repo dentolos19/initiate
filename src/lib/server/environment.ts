@@ -1,16 +1,9 @@
-const ENVIRONMENT = process.env.NODE_ENV === "production" ? "production" : "development";
-const PLATFORM_URL = ENVIRONMENT === "production" ? "https://initiate.dennise.me" : "http://localhost:3000";
+// `alchemy.run.ts` binds every value to the Worker. Tests import this file without them.
 
 // Better Auth
+/** The app's own URLs. The first one is the canonical one. */
+export const BETTER_AUTH_URLS = (process.env.BETTER_AUTH_URL ?? "http://localhost:3000").split(",");
 export const BETTER_AUTH_SECRET = process.env.BETTER_AUTH_SECRET as string;
-export const BETTER_AUTH_URLS = (
-  process.env.BETTER_AUTH_URL ||
-  (ENVIRONMENT === "production" ? "https://initiate.dennise.me,https://initiate.global" : PLATFORM_URL)
-)
-  .split(",")
-  .map((url) => url.trim())
-  .filter(Boolean);
-export const BETTER_AUTH_URL = BETTER_AUTH_URLS[0] || PLATFORM_URL;
 
 // Cloudflare
 export const CLOUDFLARE_ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID as string;
@@ -26,13 +19,12 @@ export const REALTIMEKIT_PRESET_NAME = "member";
 
 // OpenRouter
 export const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY as string;
-export const OPENROUTER_EMBEDDING_DIMENSIONS = Number(process.env.OPENROUTER_EMBEDDING_DIMENSIONS || 768);
-export const OPENROUTER_EMBEDDING_MODEL = process.env.OPENROUTER_EMBEDDING_MODEL || "openai/text-embedding-3-small";
-export const OPENROUTER_MODEL = process.env.OPENROUTER_MODEL || "openrouter/auto";
-export const OPENROUTER_REFERER = process.env.OPENROUTER_REFERER || PLATFORM_URL;
-export const OPENROUTER_TITLE = process.env.OPENROUTER_TITLE || "Initiate";
+export const OPENROUTER_EMBEDDING_DIMENSIONS = Number(process.env.OPENROUTER_EMBEDDING_DIMENSIONS);
+export const OPENROUTER_EMBEDDING_MODEL = process.env.OPENROUTER_EMBEDDING_MODEL as string;
+export const OPENROUTER_MODEL = process.env.OPENROUTER_MODEL as string;
+export const OPENROUTER_REFERER = process.env.OPENROUTER_REFERER as string;
+export const OPENROUTER_TITLE = process.env.OPENROUTER_TITLE as string;
 
 // Email Sending
-export const EMAIL_FROM_ADDRESS = process.env.EMAIL_FROM_ADDRESS || "apps@dennise.me";
-export const EMAIL_FROM_NAME =
-  process.env.EMAIL_FROM_NAME || (ENVIRONMENT === "production" ? "Initiate" : "Initiate (Development)");
+export const EMAIL_FROM_ADDRESS = process.env.EMAIL_FROM_ADDRESS as string;
+export const EMAIL_FROM_NAME = process.env.EMAIL_FROM_NAME as string;

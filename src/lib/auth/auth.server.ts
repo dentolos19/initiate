@@ -5,14 +5,14 @@ import { tanstackStartCookies } from "better-auth/tanstack-start";
 
 import { createDatabase } from "#/lib/database/database.server";
 import * as schema from "#/lib/database/schema";
-import { BETTER_AUTH_SECRET, BETTER_AUTH_URL, BETTER_AUTH_URLS, TURNSTILE_SECRET_KEY } from "#/lib/server/environment";
+import { BETTER_AUTH_SECRET, BETTER_AUTH_URLS, TURNSTILE_SECRET_KEY } from "#/lib/server/environment";
 
 export function createAuth(connection: D1Database) {
   const database = createDatabase(connection);
 
   return betterAuth({
     appName: "Initiate",
-    baseURL: BETTER_AUTH_URL,
+    baseURL: BETTER_AUTH_URLS[0],
     secret: BETTER_AUTH_SECRET,
     trustedOrigins: BETTER_AUTH_URLS,
     database: drizzleAdapter(database, {
