@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { EditIcon, StarIcon, TrashIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -11,7 +12,6 @@ import Empty from "#/components/ui/empty";
 import { Skeleton } from "#/components/ui/skeleton";
 import ImageWrapper from "#/components/ui/wrappers/image";
 import { OrganizationReview, ServiceReview } from "#/lib/client/schema";
-import Link from "#/lib/navigation";
 import { formatCount, formatDate, notifyLoading } from "#/lib/utils";
 import ReviewDialog, { type ReviewValues } from "#/routes/(platform)/-components/review-dialog";
 import Section from "#/routes/(platform)/-components/section";
@@ -132,7 +132,11 @@ export default function Reviews(props: {
               </Avatar>
               <div className={"min-w-0 flex-1"}>
                 <div className={"flex flex-wrap items-center gap-x-3 gap-y-1"}>
-                  <Link className={"text-sm font-medium hover:underline"} href={`/users/${review.userId}`}>
+                  <Link
+                    className={"text-sm font-medium hover:underline"}
+                    to="/users/$id"
+                    params={{ id: review.userId }}
+                  >
                     {review.user.fullName}
                   </Link>
                   <Stars value={review.stars} />

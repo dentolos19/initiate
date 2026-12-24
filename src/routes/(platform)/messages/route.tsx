@@ -1,10 +1,10 @@
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { createFileRoute, Outlet, redirect, useLocation, useNavigate, useParams } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 
 import { useAdvisor } from "#/components/providers/advisor";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
+import useSearchParams from "#/hooks/use-search-params";
 import { getSession } from "#/lib/auth/auth.functions";
-import { useParams, usePathname, useRouter, useSearchParams } from "#/lib/navigation";
 import { cn } from "#/lib/utils";
 import CallHistory from "#/routes/(platform)/messages/-components/call-history";
 import { MessagesContext } from "#/routes/(platform)/messages/-components/messages-context";
@@ -19,9 +19,9 @@ export const Route = createFileRoute("/(platform)/messages")({
 });
 
 function Layout() {
-  const router = useRouter();
-  const params = useParams();
-  const pathname = usePathname();
+  const navigate = useNavigate();
+  const params = useParams({ strict: false });
+  const pathname = useLocation({ select: (location) => location.pathname });
   const searchParams = useSearchParams();
   const { showAdvisorButton, hideAdvisorButton } = useAdvisor();
 
@@ -31,7 +31,7 @@ function Layout() {
   function switchContext(context: "personal" | "organization" | "calls") {
     const params = new URLSearchParams(searchParams.toString());
     params.set("context", context);
-    router.replace(`${pathname}?${params.toString()}`);
+    navigate({ href: `${pathname}?${params.toString()}`, replace: true });
   }
 
   const refreshRooms = useCallback(() => {

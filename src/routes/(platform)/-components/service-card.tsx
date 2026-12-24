@@ -1,10 +1,10 @@
+import { Link } from "@tanstack/react-router";
 import { ComponentProps } from "react";
 
 import { Badge } from "#/components/ui/badge";
 import ImageWrapper from "#/components/ui/wrappers/image";
 import VerifiedBadge from "#/components/verified-badge";
 import { Service } from "#/lib/client/schema";
-import Link from "#/lib/navigation";
 import domains from "#/lib/options/domains";
 import { cn, formatCount, formatPrice, getLabel } from "#/lib/utils";
 
@@ -16,7 +16,8 @@ export default function ServiceCard(props: ComponentProps<"div"> & { data: Servi
         "flex min-w-0 flex-col overflow-hidden rounded-lg border bg-card transition-colors hover:border-primary hover:bg-accent/40",
         props.className,
       )}
-      href={`/services/${service.id}`}
+      to="/services/$id"
+      params={{ id: service.id }}
     >
       <div className={"relative aspect-[4/3] border-b"}>
         <ImageWrapper className={"size-full"} src={service.imageUrl ?? service.bannerUrl} alt={service.name} />

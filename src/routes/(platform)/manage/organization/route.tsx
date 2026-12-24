@@ -1,4 +1,4 @@
-import { createFileRoute, Outlet } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { BuildingIcon } from "lucide-react";
 import type { PropsWithChildren } from "react";
 
@@ -6,7 +6,6 @@ import Loading from "#/components/loading";
 import { useSession } from "#/components/providers/session";
 import { Button } from "#/components/ui/button";
 import Empty from "#/components/ui/empty";
-import Link from "#/lib/navigation";
 
 export const Route = createFileRoute("/(platform)/manage/organization")({ component: RouteLayout });
 
@@ -35,7 +34,7 @@ function Layout(props: PropsWithChildren) {
         title={"You're not using an organization."}
       >
         <Button asChild>
-          <Link href={"/manage/organization/new"}>Create Organization</Link>
+          <Link to="/manage/organization/new">Create Organization</Link>
         </Button>
       </Empty>
     );

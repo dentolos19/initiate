@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ColumnsIcon, PlusIcon, XIcon } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -11,9 +11,9 @@ import { Skeleton } from "#/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table";
 import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/hooks/use-backend";
+import useSearchParams from "#/hooks/use-search-params";
 import { Comparison } from "#/lib/client/market";
 import { Service } from "#/lib/client/schema";
-import Link, { useRouter, useSearchParams } from "#/lib/navigation";
 
 const limit = 5;
 const storageKey = "comparisonIds";
@@ -31,7 +31,7 @@ function readIds(): string[] {
 
 function Page() {
   const backend = useBackend();
-  const router = useRouter();
+  const navigate = useNavigate();
   const { loading: sessionLoading } = useSession();
   const addedId = useSearchParams().get("id");
 
@@ -99,7 +99,7 @@ function Page() {
     setServices(next);
     saveIds(next.map((service) => service.id));
     // Without this, a reload would add the service in the link again.
-    if (addedId) router.replace("/services/compare");
+    if (addedId) navigate({ to: "/services/compare", replace: true });
   };
 
   if (services?.length === 0) {
@@ -112,7 +112,7 @@ function Page() {
           title={"Nothing to Compare Yet"}
         >
           <Button asChild>
-            <Link href={"/market"}>Browse Services</Link>
+            <Link to="/market">Browse Services</Link>
           </Button>
         </Empty>
       </PageShell>
@@ -133,7 +133,7 @@ function Page() {
         </PageHeading>
         {services && services.length < limit && (
           <Button asChild variant={"outline"}>
-            <Link href={"/market"}>
+            <Link to="/market">
               <PlusIcon />
               Add Service
             </Link>
@@ -179,7 +179,8 @@ function Page() {
                       className={
                         "mt-3 block rounded-sm font-semibold text-pretty text-foreground hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
                       }
-                      href={`/services/${service.id}`}
+                      to="/services/$id"
+                      params={{ id: service.id }}
                     >
                       {service.name}
                     </Link>
@@ -247,7 +248,7 @@ function Page() {
       {services && columns.length === 1 && !failed && (
         <Empty description={"A comparison needs at least two services."} title={"Add Another Service"}>
           <Button asChild>
-            <Link href={"/market"}>Browse Services</Link>
+            <Link to="/market">Browse Services</Link>
           </Button>
         </Empty>
       )}

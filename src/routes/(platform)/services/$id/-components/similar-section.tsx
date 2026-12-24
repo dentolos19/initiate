@@ -1,14 +1,14 @@
+import { useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import useBackend from "#/hooks/use-backend";
 import { Service } from "#/lib/client/schema";
-import { useParams } from "#/lib/navigation";
 import Section from "#/routes/(platform)/-components/section";
 import ServiceGrid, { ServiceGridSkeleton } from "#/routes/(platform)/-components/service-grid";
 
 export default function SimilarSection() {
   const backend = useBackend();
-  const params = useParams();
+  const params = useParams({ strict: false });
 
   const id = params.id as string;
 

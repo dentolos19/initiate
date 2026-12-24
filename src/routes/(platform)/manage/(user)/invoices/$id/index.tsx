@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { type FormEvent, useCallback, useState } from "react";
 import { toast } from "sonner";
 
@@ -14,7 +14,6 @@ import StatusBadge from "#/components/ui/status-badge";
 import useBackend from "#/hooks/use-backend";
 import { useRequest } from "#/hooks/use-request";
 import { formatCard, formatExpiry, isValidCard, isValidExpiry } from "#/lib/card";
-import Link, { useParams } from "#/lib/navigation";
 import { formatAmount, formatDate, getOrderTitle } from "#/lib/utils";
 
 export const Route = createFileRoute("/(platform)/manage/(user)/invoices/$id/")({ component: Page });
@@ -35,7 +34,7 @@ type Problem = { field?: "card" | "cardholder" | "cvc" | "expiry"; message: stri
 
 function Page() {
   const backend = useBackend();
-  const { id } = useParams();
+  const { id } = Route.useParams();
   const [processing, setProcessing] = useState(false);
   const [cardholder, setCardholder] = useState("");
   const [cardNumber, setCardNumber] = useState("");
@@ -88,7 +87,7 @@ function Page() {
         title={"Invoice not found"}
       >
         <Button asChild>
-          <Link href={"/manage/invoices"}>All Invoices</Link>
+          <Link to="/manage/invoices">All Invoices</Link>
         </Button>
       </Empty>
     );
@@ -122,13 +121,13 @@ function Page() {
           <Details>
             {seller && (
               <Detail label={"Seller"}>
-                <Link className={"hover:underline"} href={`/organizations/${seller.id}`}>
+                <Link className={"hover:underline"} to="/organizations/$id" params={{ id: seller.id }}>
                   {seller.name}
                 </Link>
               </Detail>
             )}
             <Detail label={"Order"}>
-              <Link className={"hover:underline"} href={`/manage/orders/${invoice.orderId}`}>
+              <Link className={"hover:underline"} to="/manage/orders/$id" params={{ id: invoice.orderId }}>
                 {invoice.order ? getOrderTitle(invoice.order) : "View Order"}
               </Link>
             </Detail>
@@ -214,10 +213,12 @@ function Page() {
           {invoice.status !== "open" && (
             <div className={"mt-4 flex flex-wrap gap-2"}>
               <Button asChild variant={invoice.status === "paid" ? "default" : "outline"}>
-                <Link href={`/manage/orders/${invoice.orderId}`}>View Order</Link>
+                <Link to="/manage/orders/$id" params={{ id: invoice.orderId }}>
+                  View Order
+                </Link>
               </Button>
               <Button asChild variant={invoice.status === "paid" ? "outline" : "ghost"}>
-                <Link href={"/manage/invoices"}>All Invoices</Link>
+                <Link to="/manage/invoices">All Invoices</Link>
               </Button>
             </div>
           )}

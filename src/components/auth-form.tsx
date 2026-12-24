@@ -2,13 +2,14 @@ import { getRouteApi } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
+import PathLink from "#/components/path-link";
 import { Turnstile } from "#/components/turnstile";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
+import useSearchParams from "#/hooks/use-search-params";
 import { authClient } from "#/lib/auth/auth";
 import { getAuthDestination } from "#/lib/auth/redirect";
-import Link, { useSearchParams } from "#/lib/navigation";
 
 const authRoute = getRouteApi("/(public)/auth");
 
@@ -162,7 +163,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
       <p className={"mt-8 border-t pt-4 text-sm text-muted-foreground"}>
         {isSignUp ? "Already have an account?" : "New to Initiate?"}
         <Button asChild variant="link" className="px-2">
-          <Link href={alternateDestination}>{isSignUp ? "Sign In" : "Create an Account"}</Link>
+          <PathLink href={alternateDestination}>{isSignUp ? "Sign In" : "Create an Account"}</PathLink>
         </Button>
       </p>
     </div>

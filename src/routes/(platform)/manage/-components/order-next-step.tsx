@@ -1,11 +1,11 @@
 import { useCallback } from "react";
 
+import PathLink from "#/components/path-link";
 import { Button } from "#/components/ui/button";
 import { Skeleton } from "#/components/ui/skeleton";
 import useBackend from "#/hooks/use-backend";
 import { useRequest } from "#/hooks/use-request";
 import type { Order } from "#/lib/client/orders";
-import Link from "#/lib/navigation";
 import { getOrderStep } from "#/lib/order-steps";
 
 /** The one thing to do next on an order. It stays quiet when the invoices can't load, since it could be wrong. */
@@ -54,7 +54,7 @@ export default function OrderNextStep({
       {action &&
         ("url" in action ? (
           <Button asChild className={"max-sm:w-full"}>
-            <Link href={action.url}>{action.label}</Link>
+            <PathLink href={action.url}>{action.label}</PathLink>
           </Button>
         ) : (
           <Button className={"max-sm:w-full"} variant={"outline"} onClick={() => onOpenTab(action.tab)}>

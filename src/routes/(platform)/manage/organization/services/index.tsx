@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { EyeIcon, PlusIcon, SearchIcon, TrashIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
@@ -23,7 +23,6 @@ import {
 import useBackend from "#/hooks/use-backend";
 import { useRequest } from "#/hooks/use-request";
 import { Service } from "#/lib/client/schema";
-import Link from "#/lib/navigation";
 import serviceStatus from "#/lib/options/service-status";
 import serviceTypes from "#/lib/options/service-types";
 import { getLabel } from "#/lib/utils";
@@ -75,7 +74,7 @@ function Page() {
           <PageDescription>What your organization offers on the market.</PageDescription>
         </PageHeading>
         <Button asChild>
-          <Link href={"/manage/organization/services/create"}>
+          <Link to="/manage/organization/services/$id" params={{ id: "create" }}>
             <PlusIcon />
             Create Service
           </Link>
@@ -133,7 +132,9 @@ function Page() {
                 title={"No Services Yet"}
               >
                 <Button asChild>
-                  <Link href={"/manage/organization/services/create"}>Create Service</Link>
+                  <Link to="/manage/organization/services/$id" params={{ id: "create" }}>
+                    Create Service
+                  </Link>
                 </Button>
               </Empty>
             </TableMessage>
@@ -150,7 +151,11 @@ function Page() {
           {matches?.map((service) => (
             <TableRow key={service.id}>
               <TableCell className={"md:max-w-80"}>
-                <Link className={"font-medium hover:underline"} href={`/manage/organization/services/${service.id}`}>
+                <Link
+                  className={"font-medium hover:underline"}
+                  to="/manage/organization/services/$id"
+                  params={{ id: service.id }}
+                >
                   {service.name}
                 </Link>
                 {service.tagline && <p className={"text-muted-foreground md:truncate"}>{service.tagline}</p>}
@@ -169,7 +174,11 @@ function Page() {
               <TableCell>
                 <div className={"flex gap-2 max-md:mt-2 md:justify-end"}>
                   <Button asChild size={"sm"} variant={"outline"}>
-                    <Link aria-label={`View ${service.name} on the market`} href={`/services/${service.id}`}>
+                    <Link
+                      aria-label={`View ${service.name} on the market`}
+                      to="/services/$id"
+                      params={{ id: service.id }}
+                    >
                       <EyeIcon />
                       View
                     </Link>

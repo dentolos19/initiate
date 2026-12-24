@@ -1,5 +1,6 @@
 import { ArchiveIcon, ArchiveRestoreIcon } from "lucide-react";
 
+import PathLink from "#/components/path-link";
 import { Button } from "#/components/ui/button";
 import { RichViewer } from "#/components/ui/custom/rich";
 import {
@@ -11,7 +12,6 @@ import {
   DialogTitle,
 } from "#/components/ui/dialog";
 import { Notification } from "#/lib/client/notifications";
-import Link from "#/lib/navigation";
 import { formatDateTime } from "#/lib/utils";
 
 /** Names the page a notification is about. Anything outside the app gets no link. */
@@ -56,7 +56,7 @@ export default function NotificationDialog({
           </Button>
           {action && (
             <Button asChild>
-              <Link href={action.url}>{action.label}</Link>
+              <PathLink href={action.url}>{action.label}</PathLink>
             </Button>
           )}
         </DialogFooter>

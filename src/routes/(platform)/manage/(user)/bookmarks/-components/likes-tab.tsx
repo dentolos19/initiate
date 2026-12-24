@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { HeartIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -6,7 +7,6 @@ import Empty from "#/components/ui/empty";
 import { Skeleton } from "#/components/ui/skeleton";
 import useBackend from "#/hooks/use-backend";
 import { Service } from "#/lib/client/schema";
-import Link from "#/lib/navigation";
 import ServiceStack from "#/routes/(platform)/-components/service-stack";
 
 export default function LikesTab() {
@@ -57,7 +57,7 @@ export default function LikesTab() {
     return (
       <Empty description={"Press the heart on a service to keep it here."} icon={HeartIcon} title={"No Bookmarks Yet"}>
         <Button asChild>
-          <Link href={"/market"}>Browse Services</Link>
+          <Link to="/market">Browse Services</Link>
         </Button>
       </Empty>
     );

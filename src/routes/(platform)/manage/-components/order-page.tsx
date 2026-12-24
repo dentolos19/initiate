@@ -1,8 +1,10 @@
+import {} from "@tanstack/react-router";
 import { CheckIcon, SendIcon } from "lucide-react";
 import { type ReactNode, useCallback, useState } from "react";
 import { toast } from "sonner";
 
 import Loading from "#/components/loading";
+import PathLink from "#/components/path-link";
 import { usePrompt } from "#/components/providers/prompt";
 import { Button } from "#/components/ui/button";
 import Empty from "#/components/ui/empty";
@@ -13,7 +15,6 @@ import useBackend from "#/hooks/use-backend";
 import { useRequest } from "#/hooks/use-request";
 import { useStateUrl } from "#/hooks/use-state-url";
 import { Order } from "#/lib/client/orders";
-import Link, { useParams } from "#/lib/navigation";
 import { formatDate, getOrderTitle } from "#/lib/utils";
 import OrderOverview from "#/routes/(platform)/manage/-components/order-overview";
 
@@ -63,14 +64,15 @@ const copy: Record<Action, { destructive?: boolean; done: string; label: string;
 
 /** One order, for the person who placed it or for the organization that fulfills it. */
 export default function OrderPage({
+  id,
   side,
   children,
 }: {
+  id: string;
   side: Side;
   children: (order: Order) => { invoices: ReactNode; milestones: ReactNode };
 }) {
   const backend = useBackend();
-  const { id } = useParams();
   const { confirm } = usePrompt();
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useStateUrl("tab", "overview");
@@ -109,7 +111,7 @@ export default function OrderPage({
     return (
       <Empty description={"It may belong to another account, or the link may be wrong."} page title={"Order not found"}>
         <Button asChild>
-          <Link href={side === "seller" ? "/manage/organization/orders" : "/manage/orders"}>All Orders</Link>
+          <PathLink href={side === "seller" ? "/manage/organization/orders" : "/manage/orders"}>All Orders</PathLink>
         </Button>
       </Empty>
     );

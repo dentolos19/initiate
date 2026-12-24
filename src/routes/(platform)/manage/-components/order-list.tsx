@@ -1,7 +1,9 @@
+import { Link, useNavigate } from "@tanstack/react-router";
 import { MessageCircleIcon } from "lucide-react";
 import { useCallback } from "react";
 import { toast } from "sonner";
 
+import PathLink from "#/components/path-link";
 import { useSession } from "#/components/providers/session";
 import { Button } from "#/components/ui/button";
 import Empty from "#/components/ui/empty";
@@ -24,7 +26,6 @@ import { useRequest } from "#/hooks/use-request";
 import { useStateUrl } from "#/hooks/use-state-url";
 import { Order } from "#/lib/client/orders";
 import { OrderStatus } from "#/lib/client/schema";
-import Link, { useRouter } from "#/lib/navigation";
 import { formatDate, getOrderTitle } from "#/lib/utils";
 
 const filters = [
@@ -54,7 +55,7 @@ const copy = {
 /** Lists orders for the person who placed them, or for the organization that fulfills them. */
 export default function OrderList({ side }: { side: "buyer" | "seller" }) {
   const backend = useBackend();
-  const router = useRouter();
+  const navigate = useNavigate();
   const { organization } = useSession();
   const [filter, setFilter] = useStateUrl("filter", "all");
   const text = copy[side];
@@ -83,12 +84,16 @@ export default function OrderList({ side }: { side: "buyer" | "seller" }) {
       if (side === "seller") {
         if (!order.userId || !organizationId) return;
         const room = await backend.messages.createRoom(order.userId, organizationId);
-        router.push(`/messages/${room.id}?context=organization&act=organization`);
+        navigate({
+          to: "/messages/$id",
+          params: { id: room.id },
+          search: { context: "organization", act: "organization" },
+        });
         return;
       }
       if (!order.organization) return;
       const room = await backend.messages.createOrganizationRoom(order.organization.id);
-      router.push(`/messages/${room.id}`);
+      navigate({ to: "/messages/$id", params: { id: room.id } });
     } catch (error) {
       console.error("Failed to open the conversation.", error);
       toast.error(error instanceof Error ? error.message : "We couldn't open the conversation.");
@@ -163,7 +168,7 @@ export default function OrderList({ side }: { side: "buyer" | "seller" }) {
                     <Empty description={text.empty} title={"No Orders Yet"}>
                       {side === "buyer" && (
                         <Button asChild>
-                          <Link href={"/market"}>Browse Services</Link>
+                          <Link to="/market">Browse Services</Link>
                         </Button>
                       )}
                     </Empty>
@@ -182,16 +187,16 @@ export default function OrderList({ side }: { side: "buyer" | "seller" }) {
                 return (
                   <TableRow key={order.id}>
                     <TableCell>
-                      <Link className={"font-medium hover:underline"} href={`${text.path}/${order.id}`}>
+                      <PathLink className={"font-medium hover:underline"} href={`${text.path}/${order.id}`}>
                         {orderTitle}
-                      </Link>
+                      </PathLink>
                       {order.plan && <p className={"text-muted-foreground"}>{order.plan.name}</p>}
                     </TableCell>
                     <TableCell data-label={text.peer}>
                       {peer ? (
-                        <Link className={"hover:underline"} href={peer.url}>
+                        <PathLink className={"hover:underline"} href={peer.url}>
                           {peer.name}
-                        </Link>
+                        </PathLink>
                       ) : (
                         "Not available"
                       )}
@@ -205,9 +210,9 @@ export default function OrderList({ side }: { side: "buyer" | "seller" }) {
                     <TableCell>
                       <div className={"flex gap-2 max-md:mt-2 md:justify-end"}>
                         <Button asChild size={"sm"} variant={"outline"}>
-                          <Link aria-label={`View Order: ${orderTitle}`} href={`${text.path}/${order.id}`}>
+                          <PathLink aria-label={`View Order: ${orderTitle}`} href={`${text.path}/${order.id}`}>
                             View Order
-                          </Link>
+                          </PathLink>
                         </Button>
                         <Button size={"sm"} variant={"ghost"} onClick={() => handleContact(order)}>
                           <MessageCircleIcon />

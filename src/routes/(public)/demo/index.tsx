@@ -1,8 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeftIcon } from "lucide-react";
 
 import { Button } from "#/components/ui/button";
-import Link from "#/lib/navigation";
 import End from "#/routes/(public)/demo/-components/end";
 import Messaging from "#/routes/(public)/demo/-components/messaging";
 import Search from "#/routes/(public)/demo/-components/search";
@@ -19,7 +18,7 @@ function Page() {
       {/* Back Button */}
       <div className={"fixed top-3 left-3 z-20"}>
         <Button variant={"ghost"} asChild>
-          <Link href={"/"}>
+          <Link to="/">
             <ArrowLeftIcon />
             <span>Back</span>
           </Link>

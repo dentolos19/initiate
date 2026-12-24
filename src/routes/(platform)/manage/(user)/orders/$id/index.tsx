@@ -8,7 +8,7 @@ export const Route = createFileRoute("/(platform)/manage/(user)/orders/$id/")({ 
 
 function Page() {
   return (
-    <OrderPage side={"buyer"}>
+    <OrderPage id={Route.useParams().id} side={"buyer"}>
       {(order) => ({
         invoices: <InvoicesTab orderId={order.id} />,
         milestones: <MilestonesTab orderId={order.id} />,

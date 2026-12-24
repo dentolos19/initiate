@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -14,9 +14,9 @@ import { Textarea } from "#/components/ui/textarea";
 import Form from "#/components/ui/wrappers/form";
 import Image from "#/components/ui/wrappers/image";
 import useBackend from "#/hooks/use-backend";
+import useSearchParams from "#/hooks/use-search-params";
 import { getSession } from "#/lib/auth/auth.functions";
 import { Service, ServicePlan } from "#/lib/client/schema";
-import Link, { useParams, useRouter, useSearchParams } from "#/lib/navigation";
 import { formatPrice, formatPriceModel } from "#/lib/utils";
 
 const schema = z.object({
@@ -33,8 +33,8 @@ export const Route = createFileRoute("/(platform)/services/$id/order/")({
 
 function Page() {
   const backend = useBackend();
-  const router = useRouter();
-  const params = useParams();
+  const navigate = useNavigate();
+  const params = Route.useParams();
   const searchParams = useSearchParams();
 
   const id = params.id as string;
@@ -64,7 +64,7 @@ function Page() {
         .orderServicePlan(id, planId, values)
         .then((result) => {
           toast.success("Order created. Continue with payment.");
-          router.push(`/manage/invoices/${result.invoice.id}`);
+          navigate({ to: "/manage/invoices/$id", params: { id: result.invoice.id } });
         })
         .catch((error: Error) => {
           console.error(error);
@@ -110,7 +110,9 @@ function Page() {
     return (
       <Empty page title={"No plan selected"} description={"Choose a plan on the service page to order it."}>
         <Button asChild>
-          <Link href={`/services/${id}`}>Back to Service</Link>
+          <Link to="/services/$id" params={{ id }}>
+            Back to Service
+          </Link>
         </Button>
       </Empty>
     );
@@ -129,7 +131,9 @@ function Page() {
     return (
       <Empty page title={"This plan is not available"} description={"It may have changed since you opened the page."}>
         <Button asChild>
-          <Link href={`/services/${id}`}>Back to Service</Link>
+          <Link to="/services/$id" params={{ id }}>
+            Back to Service
+          </Link>
         </Button>
       </Empty>
     );
@@ -198,7 +202,9 @@ function Page() {
               {submitting ? "Creating Order…" : "Continue to Payment"}
             </Button>
             <Button size={"lg"} variant={"ghost"} asChild>
-              <Link href={`/services/${id}`}>Back to Service</Link>
+              <Link to="/services/$id" params={{ id }}>
+                Back to Service
+              </Link>
             </Button>
           </div>
         </aside>

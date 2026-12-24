@@ -1,8 +1,8 @@
+import { Link } from "@tanstack/react-router";
 import { motion, useScroll, useTransform } from "motion/react";
 import { useRef } from "react";
 
 import { Button } from "#/components/ui/button";
-import Link from "#/lib/navigation";
 import { cn } from "#/lib/utils";
 
 export default function End() {
@@ -20,10 +20,10 @@ export default function End() {
           <p className={"text-muted-foreground"}>Search the market, or post the problem and let providers answer.</p>
           <div className={"mt-4 flex justify-center gap-2"}>
             <Button variant={"default"} asChild>
-              <Link href={"/auth/new"}>Create an Account</Link>
+              <Link to="/auth/new">Create an Account</Link>
             </Button>
             <Button variant={"outline"} asChild>
-              <Link href={"/market"}>Browse Services</Link>
+              <Link to="/market">Browse Services</Link>
             </Button>
           </div>
         </div>

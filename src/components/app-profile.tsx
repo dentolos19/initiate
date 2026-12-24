@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import {
   BellIcon,
   LogInIcon,
@@ -30,7 +31,6 @@ import {
 import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/hooks/use-backend";
 import { Organization } from "#/lib/client/schema";
-import Link from "#/lib/navigation";
 
 export default function AppProfile() {
   const { resolvedTheme, setTheme } = useTheme();
@@ -97,25 +97,25 @@ export default function AppProfile() {
                 </>
               )}
               <DropdownMenuItem asChild>
-                <Link href={`/users/${user?.id}`}>
+                <Link to="/users/$id" params={{ id: user?.id }}>
                   <UserIcon />
                   <span>My Profile</span>
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
-                <Link href={"/messages"}>
+                <Link to="/messages">
                   <MessageCircleIcon />
                   <span>My Messages</span>
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
-                <Link href={"/manage/orders"}>
+                <Link to="/manage/orders">
                   <PackageIcon />
                   <span>My Orders</span>
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
-                <Link href={"/manage/notifications"}>
+                <Link to="/manage/notifications">
                   <BellIcon />
                   <span>My Notifications</span>
                 </Link>
@@ -126,7 +126,7 @@ export default function AppProfile() {
         )}
         <DropdownMenuGroup>
           <DropdownMenuItem asChild>
-            <Link href={"/about"}>
+            <Link to="/about">
               <UsersIcon />
               <span>About Us</span>
             </Link>
@@ -144,7 +144,7 @@ export default function AppProfile() {
           {user ? (
             <>
               <DropdownMenuItem asChild>
-                <Link href={"/manage"}>
+                <Link to="/manage">
                   <SettingsIcon />
                   <span>Settings</span>
                 </Link>
@@ -156,7 +156,7 @@ export default function AppProfile() {
             </>
           ) : (
             <DropdownMenuItem asChild>
-              <Link href={"/auth"}>
+              <Link to="/auth">
                 <LogInIcon />
                 <span>Sign In</span>
               </Link>

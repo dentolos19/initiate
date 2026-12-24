@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { SparklesIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 import Markdown from "react-markdown";
@@ -28,7 +28,6 @@ import useBackend from "#/hooks/use-backend";
 import { useRequest } from "#/hooks/use-request";
 import { useStateUrl } from "#/hooks/use-state-url";
 import type { DashboardInsights } from "#/lib/client/dashboard";
-import Link from "#/lib/navigation";
 import { formatDate, formatSums } from "#/lib/utils";
 import RevenueChart from "#/routes/(platform)/manage/organization/analytics/-components/revenue-chart";
 
@@ -169,7 +168,8 @@ function Page() {
                     <TableCell className={"whitespace-normal"}>
                       <Link
                         className={"font-medium hover:underline"}
-                        href={`/manage/organization/services/${service.id}`}
+                        to="/manage/organization/services/$id"
+                        params={{ id: service.id }}
                       >
                         {service.name}
                       </Link>
@@ -206,7 +206,11 @@ function Page() {
                 {records.data?.transactions.map((order) => (
                   <TableRow key={order.id}>
                     <TableCell className={"whitespace-normal"}>
-                      <Link className={"font-medium hover:underline"} href={`/manage/organization/orders/${order.id}`}>
+                      <Link
+                        className={"font-medium hover:underline"}
+                        to="/manage/organization/orders/$id"
+                        params={{ id: order.id }}
+                      >
                         {order.service}
                       </Link>
                       <p className={"text-muted-foreground"}>{order.customer}</p>

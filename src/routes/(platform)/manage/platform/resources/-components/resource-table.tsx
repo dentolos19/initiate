@@ -1,5 +1,6 @@
 import { PencilIcon, PlusIcon, TrashIcon } from "lucide-react";
 
+import PathLink from "#/components/path-link";
 import { Button } from "#/components/ui/button";
 import Empty from "#/components/ui/empty";
 import {
@@ -12,7 +13,6 @@ import {
   TableRow,
   TableSkeleton,
 } from "#/components/ui/table";
-import Link from "#/lib/navigation";
 import { formatDate } from "#/lib/utils";
 
 type Item = { createdAt: string; id: string; name: string; note?: string };
@@ -30,10 +30,10 @@ export default function ResourceTable({
 }) {
   const add = (
     <Button asChild size={"sm"} variant={"outline"}>
-      <Link href={`${path}/new`}>
+      <PathLink href={`${path}/new`}>
         <PlusIcon />
         Add {noun}
-      </Link>
+      </PathLink>
     </Button>
   );
 
@@ -60,9 +60,9 @@ export default function ResourceTable({
           {items?.map((item) => (
             <TableRow key={item.id}>
               <TableCell className={"whitespace-normal"}>
-                <Link className={"font-medium hover:underline"} href={`${path}/${item.id}`}>
+                <PathLink className={"font-medium hover:underline"} href={`${path}/${item.id}`}>
                   {item.name}
-                </Link>
+                </PathLink>
                 {item.note && <p className={"text-muted-foreground"}>{item.note}</p>}
               </TableCell>
               <TableCell className={"md:text-muted-foreground"} data-label={"Added"}>
@@ -71,10 +71,10 @@ export default function ResourceTable({
               <TableCell>
                 <div className={"flex gap-2 max-md:mt-2 md:justify-end"}>
                   <Button asChild size={"sm"} variant={"outline"}>
-                    <Link aria-label={`Edit ${item.name}`} href={`${path}/${item.id}`}>
+                    <PathLink aria-label={`Edit ${item.name}`} href={`${path}/${item.id}`}>
                       <PencilIcon />
                       Edit
-                    </Link>
+                    </PathLink>
                   </Button>
                   <Button
                     aria-label={`Delete ${item.name}`}

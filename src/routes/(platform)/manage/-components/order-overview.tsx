@@ -1,3 +1,4 @@
+import { Link, useNavigate } from "@tanstack/react-router";
 import { MessageCircleIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -7,7 +8,6 @@ import { RichViewer } from "#/components/ui/custom/rich";
 import { Detail, Details } from "#/components/ui/details";
 import useBackend from "#/hooks/use-backend";
 import { Order } from "#/lib/client/orders";
-import Link, { useRouter } from "#/lib/navigation";
 import { formatDate, formatDateTime, formatPrice } from "#/lib/utils";
 import OrderNextStep from "#/routes/(platform)/manage/-components/order-next-step";
 
@@ -21,7 +21,7 @@ export default function OrderOverview({
   onOpenTab: (tab: string) => void;
 }) {
   const backend = useBackend();
-  const router = useRouter();
+  const navigate = useNavigate();
   const [opening, setOpening] = useState(false);
 
   // An order made from a proposal has no service, so the organization comes from the order itself.
@@ -35,10 +35,14 @@ export default function OrderOverview({
     try {
       if (side === "buyer") {
         const room = await backend.messages.createOrganizationRoom(organization.id);
-        router.push(`/messages/${room.id}`);
+        navigate({ to: "/messages/$id", params: { id: room.id } });
       } else if (order.userId) {
         const room = await backend.messages.createRoom(order.userId, organization.id);
-        router.push(`/messages/${room.id}?context=organization&act=organization`);
+        navigate({
+          to: "/messages/$id",
+          params: { id: room.id },
+          search: { context: "organization", act: "organization" },
+        });
       }
     } catch (error) {
       console.error("Failed to open the conversation.", error);
@@ -74,12 +78,12 @@ export default function OrderOverview({
           <Details>
             <Detail label={side === "buyer" ? "Seller" : "Buyer"}>
               {side === "buyer" && organization && (
-                <Link className={"hover:underline"} href={`/organizations/${organization.id}`}>
+                <Link className={"hover:underline"} to="/organizations/$id" params={{ id: organization.id }}>
                   {organization.name}
                 </Link>
               )}
               {side === "seller" && order.user && (
-                <Link className={"hover:underline"} href={`/users/${order.user.id}`}>
+                <Link className={"hover:underline"} to="/users/$id" params={{ id: order.user.id }}>
                   {buyer}
                 </Link>
               )}
@@ -87,7 +91,7 @@ export default function OrderOverview({
             </Detail>
             {order.service && (
               <Detail label={"Service"}>
-                <Link className={"hover:underline"} href={`/services/${order.service.id}`}>
+                <Link className={"hover:underline"} to="/services/$id" params={{ id: order.service.id }}>
                   {order.service.name}
                 </Link>
               </Detail>

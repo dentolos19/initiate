@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { EyeIcon, Loader2Icon, UsersIcon } from "lucide-react";
 import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -20,7 +20,6 @@ import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "
 import FormWrapper from "#/components/ui/wrappers/form";
 import useBackend from "#/hooks/use-backend";
 import { useImageUpload } from "#/hooks/use-image-upload";
-import Link from "#/lib/navigation";
 import industries from "#/lib/options/industries";
 
 const schema = z.object({
@@ -166,13 +165,13 @@ function Page() {
         </PageHeading>
         <div className={"flex flex-wrap gap-2"}>
           <Button type={"button"} variant={"outline"} asChild>
-            <Link href={"/manage/organization/members"}>
+            <Link to="/manage/organization/members">
               <UsersIcon />
               Members
             </Link>
           </Button>
           <Button type={"button"} variant={"outline"} asChild>
-            <Link href={`/organizations/${organization.id}`}>
+            <Link to="/organizations/$id" params={{ id: organization.id }}>
               <EyeIcon />
               View Profile
             </Link>

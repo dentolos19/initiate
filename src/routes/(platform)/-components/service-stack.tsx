@@ -1,9 +1,9 @@
+import { Link } from "@tanstack/react-router";
 import { ComponentProps } from "react";
 
 import ImageWrapper from "#/components/ui/wrappers/image";
 import VerifiedBadge from "#/components/verified-badge";
 import { Service } from "#/lib/client/schema";
-import Link from "#/lib/navigation";
 import { cn, formatCount, formatPrice } from "#/lib/utils";
 
 export default function ServiceStack(props: ComponentProps<"a"> & { data: Service }) {
@@ -12,7 +12,8 @@ export default function ServiceStack(props: ComponentProps<"a"> & { data: Servic
     <Link
       {...props}
       className={cn("flex items-start gap-4 px-4 py-4 transition-colors hover:bg-muted/50 sm:px-6", props.className)}
-      href={`/services/${service.id}`}
+      to="/services/$id"
+      params={{ id: service.id }}
     >
       <ImageWrapper
         className={"size-16 shrink-0 rounded-lg border sm:size-20"}

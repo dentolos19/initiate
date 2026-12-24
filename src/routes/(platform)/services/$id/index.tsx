@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeftRightIcon, HeartIcon, MessageCircleIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -10,7 +10,6 @@ import { RichViewer } from "#/components/ui/custom/rich";
 import Empty from "#/components/ui/empty";
 import useBackend from "#/hooks/use-backend";
 import { Organization, Service, ServicePlan } from "#/lib/client/schema";
-import Link, { useParams, useRouter } from "#/lib/navigation";
 import domains from "#/lib/options/domains";
 import { cn, formatCount, formatPrice, formatPriceModel, getLabel } from "#/lib/utils";
 import ProfileHeader from "#/routes/(platform)/-components/profile-header";
@@ -22,9 +21,9 @@ export const Route = createFileRoute("/(platform)/services/$id/")({ component: P
 
 function Page() {
   const backend = useBackend();
-  const params = useParams();
+  const params = Route.useParams();
   const requireUser = useRequireUser();
-  const router = useRouter();
+  const navigate = useNavigate();
 
   const id = params.id as string;
 
@@ -51,7 +50,7 @@ function Page() {
 
     try {
       const room = await backend.messages.createOrganizationRoom(service.organizationId);
-      router.push(`/messages/${room.id}`);
+      navigate({ to: "/messages/$id", params: { id: room.id } });
     } catch (error) {
       console.error(error);
       toast.error(error instanceof Error ? error.message : "Could not start a conversation.");
@@ -121,7 +120,7 @@ function Page() {
     return (
       <Empty page title={"Service not found"} description={"It may have been removed, or the link may be wrong."}>
         <Button asChild>
-          <Link href={"/market"}>Browse Services</Link>
+          <Link to="/market">Browse Services</Link>
         </Button>
       </Empty>
     );
@@ -135,7 +134,8 @@ function Page() {
           provider && (
             <Link
               className={"font-medium text-foreground underline-offset-4 hover:underline"}
-              href={`/organizations/${provider.id}`}
+              to="/organizations/$id"
+              params={{ id: provider.id }}
             >
               {provider.name}
             </Link>
@@ -155,7 +155,7 @@ function Page() {
               <span>{serviceLiked ? "Liked" : "Like"}</span>
             </Button>
             <Button variant={"outline"} asChild>
-              <Link href={`/services/compare?id=${id}`}>
+              <Link to="/services/compare" search={{ id }}>
                 <ArrowLeftRightIcon />
                 <span>Compare</span>
               </Link>
@@ -212,7 +212,9 @@ function Page() {
             <div className={"mt-4 grid gap-2 sm:max-lg:grid-cols-2"}>
               {selectedPlanId && (
                 <Button size={"lg"} asChild>
-                  <Link href={`/services/${id}/order?planId=${selectedPlanId}`}>Order Now</Link>
+                  <Link to="/services/$id/order" params={{ id }} search={{ planId: selectedPlanId }}>
+                    Order Now
+                  </Link>
                 </Button>
               )}
               <Button size={"lg"} variant={"outline"} onClick={handleContact}>

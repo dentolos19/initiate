@@ -1,9 +1,9 @@
+import { Link } from "@tanstack/react-router";
 import { ComponentProps } from "react";
 
 import ImageWrapper from "#/components/ui/wrappers/image";
 import VerifiedBadge from "#/components/verified-badge";
 import { Organization } from "#/lib/client/schema";
-import Link from "#/lib/navigation";
 import industries from "#/lib/options/industries";
 import { cn, formatCount, getLabel } from "#/lib/utils";
 
@@ -15,7 +15,8 @@ export default function OrganizationCard(props: ComponentProps<"div"> & { data: 
         "flex min-w-0 items-center gap-4 rounded-lg border bg-card p-4 transition-colors hover:border-primary hover:bg-accent/40",
         props.className,
       )}
-      href={`/organizations/${organization.id}`}
+      to="/organizations/$id"
+      params={{ id: organization.id }}
     >
       <ImageWrapper
         className={"size-14 shrink-0 rounded-lg border"}

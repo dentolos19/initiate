@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { PlusIcon, XIcon } from "lucide-react";
 import { type FormEvent, type ReactNode, useCallback, useState } from "react";
 import { toast } from "sonner";
@@ -14,14 +14,13 @@ import { Textarea } from "#/components/ui/textarea";
 import useBackend from "#/hooks/use-backend";
 import { useRequest } from "#/hooks/use-request";
 import type { ResourceGrant } from "#/lib/client/schema";
-import Link, { useParams, useRouter } from "#/lib/navigation";
 import { toDateTimeInput } from "#/lib/utils";
 
 export const Route = createFileRoute("/(platform)/manage/platform/resources/grants/$id/")({ component: Page });
 
 function Page() {
   const { resources } = useBackend();
-  const { id } = useParams();
+  const { id } = Route.useParams();
   const load = useCallback(
     async () => (id === "new" ? null : (await resources.getGrants()).find((item) => item.id === id)),
     [id, resources],
@@ -33,7 +32,7 @@ function Page() {
     return (
       <Empty description={"It may have been deleted, or the link may be wrong."} page title={"Grant not found"}>
         <Button asChild>
-          <Link href={"/manage/platform/resources"}>All Grants</Link>
+          <Link to="/manage/platform/resources">All Grants</Link>
         </Button>
       </Empty>
     );
@@ -43,7 +42,7 @@ function Page() {
 
 function Editor({ grant }: { grant?: ResourceGrant }) {
   const { resources } = useBackend();
-  const router = useRouter();
+  const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
   const [values, setValues] = useState({
     applyUrl: grant?.applyUrl ?? "",
@@ -79,7 +78,7 @@ function Editor({ grant }: { grant?: ResourceGrant }) {
       if (grant) await resources.updateGrant(grant.id, data);
       else await resources.createGrant(data);
       toast.success(grant ? "Grant saved." : "Grant published.");
-      router.push("/manage/platform/resources");
+      navigate({ to: "/manage/platform/resources" });
     } catch (error) {
       console.error("Failed to save the grant.", error);
       toast.error(error instanceof Error ? error.message : "We couldn't save the grant.");
@@ -171,7 +170,7 @@ function Editor({ grant }: { grant?: ResourceGrant }) {
             {grant ? "Save Grant" : "Publish Grant"}
           </Button>
           <Button asChild variant={"ghost"}>
-            <Link href={"/manage/platform/resources"}>Cancel</Link>
+            <Link to="/manage/platform/resources">Cancel</Link>
           </Button>
         </FormActions>
       </form>

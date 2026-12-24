@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
 import { HeartIcon, MessageCircleIcon, ShareIcon } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -11,7 +12,6 @@ import { RichViewer } from "#/components/ui/custom/rich";
 import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/hooks/use-backend";
 import { CommunityPost } from "#/lib/client/community";
-import Link from "#/lib/navigation";
 import { cn, formatAmount, formatCount } from "#/lib/utils";
 import { sharePost } from "#/routes/(platform)/community/-components/share-post";
 
@@ -52,7 +52,11 @@ export default function PostCard({ post }: { post: CommunityPost }) {
           <ImageWrapper src={post.user.imageUrl} avatar />
           <AvatarFallback className={"text-xs"}>{post.user.firstName[0]}</AvatarFallback>
         </Avatar>
-        <Link className={"relative z-10 font-medium text-foreground hover:underline"} href={`/users/${post.userId}`}>
+        <Link
+          className={"relative z-10 font-medium text-foreground hover:underline"}
+          to="/users/$id"
+          params={{ id: post.userId }}
+        >
           {post.user.fullName}
         </Link>
         <span>{formatDistanceToNow(new Date(post.createdAt), { addSuffix: true })}</span>
@@ -63,7 +67,8 @@ export default function PostCard({ post }: { post: CommunityPost }) {
           className={
             "outline-none after:absolute after:inset-0 focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"
           }
-          href={`/community/${post.id}`}
+          to="/community/$id"
+          params={{ id: post.id }}
         >
           {post.title}
         </Link>
@@ -99,7 +104,12 @@ export default function PostCard({ post }: { post: CommunityPost }) {
           <span>{likes}</span>
         </Button>
         <Button variant={"ghost"} asChild>
-          <Link aria-label={formatCount(post.comments, "comment")} href={`/community/${post.id}#comments`}>
+          <Link
+            aria-label={formatCount(post.comments, "comment")}
+            to="/community/$id"
+            params={{ id: post.id }}
+            hash="comments"
+          >
             <MessageCircleIcon />
             <span>{post.comments}</span>
           </Link>
@@ -110,12 +120,16 @@ export default function PostCard({ post }: { post: CommunityPost }) {
         </Button>
         {isOwner ? (
           <Button variant={"ghost"} asChild>
-            <Link href={`/community/manage/${post.id}`}>Edit Post</Link>
+            <Link to="/community/manage/$id" params={{ id: post.id }}>
+              Edit Post
+            </Link>
           </Button>
         ) : (
           post.type === "problem" && (
             <Button className={"text-primary"} variant={"ghost"} asChild>
-              <Link href={`/community/${post.id}/offer`}>Offer a Solution</Link>
+              <Link to="/community/$id/offer" params={{ id: post.id }}>
+                Offer a Solution
+              </Link>
             </Button>
           )
         )}

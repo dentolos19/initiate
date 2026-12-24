@@ -1,8 +1,8 @@
+import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import LogoTitle from "#/components/logo-title";
 import ThemeParticles from "#/components/theme-particles";
-import Link from "#/lib/navigation";
 
 /** Holds the forms people meet before the app: the form on one side, and what Initiate is on the other. */
 export default function StandaloneFrame({ children }: { children: ReactNode }) {
@@ -39,7 +39,7 @@ function HomeLink() {
       className={
         "relative inline-flex min-h-11 items-center self-start rounded-md focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
       }
-      href={"/"}
+      to="/"
     >
       <LogoTitle className={"h-8 w-auto"} />
     </Link>

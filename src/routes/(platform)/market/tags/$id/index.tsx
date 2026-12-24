@@ -1,13 +1,14 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import PathLink from "#/components/path-link";
 import { Button } from "#/components/ui/button";
 import Empty from "#/components/ui/empty";
 import { PageContent, PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import useBackend from "#/hooks/use-backend";
+import useSearchParams from "#/hooks/use-search-params";
 import { Service } from "#/lib/client/schema";
-import Link, { useParams, useRouter, useSearchParams } from "#/lib/navigation";
 import domains from "#/lib/options/domains";
 import { getLabel } from "#/lib/utils";
 import ServiceGrid, { ServiceGridSkeleton } from "#/routes/(platform)/-components/service-grid";
@@ -16,8 +17,8 @@ export const Route = createFileRoute("/(platform)/market/tags/$id/")({ component
 
 function Page() {
   const backend = useBackend();
-  const params = useParams();
-  const router = useRouter();
+  const params = Route.useParams();
+  const navigate = useNavigate();
   const searchParams = useSearchParams();
 
   const tagId = params.id as string;
@@ -60,7 +61,7 @@ function Page() {
     } else {
       params.set("page", newPage.toString());
     }
-    router.push(`/market/tags/${tagId}?${params.toString()}`);
+    navigate({ href: `/market/tags/${tagId}?${params.toString()}` });
   }
 
   useEffect(() => {
@@ -80,7 +81,7 @@ function Page() {
           {tagData?.description && <PageDescription>{tagData.description}</PageDescription>}
         </PageHeading>
         <Button variant={"outline"} asChild>
-          <Link href={"/market"}>All Categories</Link>
+          <Link to="/market">All Categories</Link>
         </Button>
       </PageHeader>
       <PageContent>
@@ -93,9 +94,9 @@ function Page() {
             description={currentPage > 1 ? undefined : "Try another category, or search for what you need."}
           >
             <Button variant={"outline"} asChild>
-              <Link href={currentPage > 1 ? `/market/tags/${tagId}` : "/market"}>
+              <PathLink href={currentPage > 1 ? `/market/tags/${tagId}` : "/market"}>
                 {currentPage > 1 ? "First Page" : "All Categories"}
-              </Link>
+              </PathLink>
             </Button>
           </Empty>
         ) : (

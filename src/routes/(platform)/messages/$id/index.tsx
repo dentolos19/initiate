@@ -1,10 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeftIcon, SparklesIcon, XIcon } from "lucide-react";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import { toast } from "sonner";
 import z from "zod";
 
+import PathLink from "#/components/path-link";
 import { usePrompt } from "#/components/providers/prompt";
 import { useSession } from "#/components/providers/session";
 import { Avatar, AvatarFallback } from "#/components/ui/avatar";
@@ -13,9 +14,9 @@ import Empty from "#/components/ui/empty";
 import { Skeleton } from "#/components/ui/skeleton";
 import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/hooks/use-backend";
+import useSearchParams from "#/hooks/use-search-params";
 import { Attachment, Message, MessageRoom, messageSchema } from "#/lib/client/messages";
 import { RealtimeKitRoom } from "#/lib/client/realtimekit";
-import Link, { useParams, useSearchParams } from "#/lib/navigation";
 import { useMessagesContext } from "#/routes/(platform)/messages/-components/messages-context";
 import { formatDay, getFullName, getRoomPeer } from "#/routes/(platform)/messages/-components/rooms";
 
@@ -33,7 +34,7 @@ const eventSchema = z.object({
 export const Route = createFileRoute("/(platform)/messages/$id/")({ component: Page });
 
 function Page() {
-  const { id } = useParams<{ id: string }>();
+  const { id } = Route.useParams();
   const searchParams = useSearchParams();
   // A new room starts from nothing, so an unsent message or an open call never moves to another conversation.
   return (
@@ -180,7 +181,7 @@ function Conversation({ context, roomId }: { context: "organization" | "personal
         >
           <Button onClick={retry}>Try Again</Button>
           <Button asChild variant={"outline"}>
-            <Link href={"/messages"}>All Messages</Link>
+            <Link to="/messages">All Messages</Link>
           </Button>
         </Empty>
       );
@@ -218,12 +219,12 @@ function Conversation({ context, roomId }: { context: "organization" | "personal
     <div className={"flex size-full flex-col"}>
       <header className={"flex h-16 shrink-0 items-center gap-1 border-b px-2 sm:px-4"}>
         <Button asChild className={"md:hidden"} size={"icon"} variant={"ghost"}>
-          <Link
+          <PathLink
             aria-label={"Back to Messages"}
             href={context === "organization" ? "/messages?context=organization" : "/messages"}
           >
             <ArrowLeftIcon />
-          </Link>
+          </PathLink>
         </Button>
         <Avatar className={"size-9 max-sm:hidden"}>
           <ImageWrapper avatar src={peer.imageUrl} />

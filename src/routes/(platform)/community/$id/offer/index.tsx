@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -14,10 +14,10 @@ import { PageContent, PageDescription, PageHeader, PageHeading, PageShell, PageT
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import FormWrapper from "#/components/ui/wrappers/form";
 import useBackend from "#/hooks/use-backend";
+import useSearchParams from "#/hooks/use-search-params";
 import { getSession } from "#/lib/auth/auth.functions";
 import type { CommunityPost } from "#/lib/client/community";
 import { Organization } from "#/lib/client/schema";
-import Link, { useParams, useRouter, useSearchParams } from "#/lib/navigation";
 import { notifyLoading } from "#/lib/utils";
 
 const schema = z.object({
@@ -38,8 +38,8 @@ export const Route = createFileRoute("/(platform)/community/$id/offer/")({
 
 function Page() {
   const backend = useBackend();
-  const router = useRouter();
-  const params = useParams();
+  const navigate = useNavigate();
+  const params = Route.useParams();
   const searchParams = useSearchParams();
   const form = useForm({ resolver: zodResolver(schema) });
   const { reset, setValue } = form;
@@ -69,7 +69,7 @@ function Page() {
           : backend.community.createProposal(postId, proposalData),
       );
       toast.success(mode === "update" ? "Proposal saved." : "Proposal submitted.");
-      router.push(`/community/${postId}`);
+      navigate({ to: "/community/$id", params: { id: postId } });
     } catch (error) {
       console.error(error);
       toast.error(error instanceof Error ? error.message : "Could not save your proposal.");
@@ -89,7 +89,7 @@ function Page() {
       backend.community.getPost(postId).then((post) => {
         if (post.type !== "problem") {
           toast.error("This is not a problem statement");
-          router.push(`/community/${postId}`);
+          navigate({ to: "/community/$id", params: { id: postId } });
           return;
         }
         setPost(post);
@@ -121,7 +121,7 @@ function Page() {
       .finally(() => {
         setLoading(false);
       });
-  }, [postId, proposalId, backend.community, backend.user, reset, router, setValue]);
+  }, [postId, proposalId, backend.community, backend.user, reset, navigate, setValue]);
 
   if (loading) return <Loading />;
 
@@ -133,7 +133,11 @@ function Page() {
           {post && (
             <PageDescription>
               For{" "}
-              <Link className={"font-medium text-foreground hover:underline"} href={`/community/${postId}`}>
+              <Link
+                className={"font-medium text-foreground hover:underline"}
+                to="/community/$id"
+                params={{ id: postId }}
+              >
                 {post.title}
               </Link>
             </PageDescription>
@@ -174,7 +178,7 @@ function Page() {
                 {organizations.length === 0 && (
                   <FormDescription>
                     Proposals come from an organization.{" "}
-                    <Link className={"font-medium text-primary hover:underline"} href={"/manage/organization/new"}>
+                    <Link className={"font-medium text-primary hover:underline"} to="/manage/organization/new">
                       Create one
                     </Link>{" "}
                     first.

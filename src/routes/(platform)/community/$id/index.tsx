@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { EditIcon, HeartIcon, ShareIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -14,7 +14,6 @@ import { PageShell } from "#/components/ui/page";
 import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/hooks/use-backend";
 import { CommunityPost } from "#/lib/client/community";
-import Link, { useParams } from "#/lib/navigation";
 import { cn, formatAmount, formatCount, formatDate } from "#/lib/utils";
 import CommentSection from "#/routes/(platform)/community/$id/-components/comment-section";
 import ProposalSection from "#/routes/(platform)/community/$id/-components/proposal-section";
@@ -24,7 +23,7 @@ export const Route = createFileRoute("/(platform)/community/$id/")({ component: 
 
 function Page() {
   const backend = useBackend();
-  const params = useParams();
+  const params = Route.useParams();
   const requireUser = useRequireUser();
   const session = useSession();
 
@@ -70,7 +69,7 @@ function Page() {
     return (
       <Empty page title={"Post not found"} description={"It may have been deleted, or the link may be wrong."}>
         <Button asChild>
-          <Link href={"/community"}>Go to Community</Link>
+          <Link to="/community">Go to Community</Link>
         </Button>
       </Empty>
     );
@@ -89,7 +88,7 @@ function Page() {
               <AvatarFallback>{post.user.firstName[0]}</AvatarFallback>
             </Avatar>
             <div className={"min-w-0 text-sm"}>
-              <Link className={"font-medium hover:underline"} href={`/users/${post.user.id}`}>
+              <Link className={"font-medium hover:underline"} to="/users/$id" params={{ id: post.user.id }}>
                 {post.user.fullName}
               </Link>
               <p className={"text-muted-foreground"}>
@@ -102,7 +101,7 @@ function Page() {
             <div className={"mt-4 flex flex-wrap gap-1.5"}>
               {post.type === "problem" && <Badge>Problem Statement</Badge>}
               {post.tags.map((tag) => (
-                <Link key={tag} href={`/community?topic=${encodeURIComponent(tag)}`}>
+                <Link key={tag} to="/community" search={{ topic: tag }}>
                   <Badge variant={"outline"} className={"hover:bg-accent"}>
                     {tag}
                   </Badge>
@@ -148,7 +147,7 @@ function Page() {
             </Button>
             {post.user.id === session.user?.id && (
               <Button variant={"outline"} asChild>
-                <Link href={`/community/manage/${post.id}`}>
+                <Link to="/community/manage/$id" params={{ id: post.id }}>
                   <EditIcon />
                   <span>Edit Post</span>
                 </Link>

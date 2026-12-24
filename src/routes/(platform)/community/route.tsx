@@ -1,4 +1,4 @@
-import { createFileRoute, Outlet } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useLocation } from "@tanstack/react-router";
 import {
   BookmarkIcon,
   CalendarIcon,
@@ -28,11 +28,10 @@ import {
 } from "#/components/ui/sidebar";
 import useBackend from "#/hooks/use-backend";
 import { useStateUrl } from "#/hooks/use-state-url";
-import Link, { usePathname } from "#/lib/navigation";
 
 function NestedLayout(props: PropsWithChildren) {
   const session = useSession();
-  const pathname = usePathname();
+  const pathname = useLocation({ select: (location) => location.pathname });
   const backend = useBackend();
   const { toggleSidebar } = useSidebar();
   const [topics, setTopics] = useState<string[]>([]);
@@ -88,7 +87,7 @@ function NestedLayout(props: PropsWithChildren) {
                     tooltip={"Latest"}
                     isActive={isFeed && !currentTopic && currentSort === "latest"}
                   >
-                    <Link href={"/community"}>
+                    <Link to="/community">
                       <ClockIcon />
                       <span>Latest</span>
                     </Link>
@@ -100,7 +99,7 @@ function NestedLayout(props: PropsWithChildren) {
                     tooltip={"Trending"}
                     isActive={isFeed && !currentTopic && currentSort === "trending"}
                   >
-                    <Link href={"/community?sort=trending"}>
+                    <Link to="/community" search={{ sort: "trending" }}>
                       <FlameIcon />
                       <span>Trending</span>
                     </Link>
@@ -113,7 +112,7 @@ function NestedLayout(props: PropsWithChildren) {
                       tooltip={"Following"}
                       isActive={isFeed && !currentTopic && currentSort === "following"}
                     >
-                      <Link href={"/community?sort=following"}>
+                      <Link to="/community" search={{ sort: "following" }}>
                         <BookmarkIcon />
                         <span>Following</span>
                       </Link>
@@ -129,7 +128,7 @@ function NestedLayout(props: PropsWithChildren) {
               <SidebarMenu>
                 <SidebarMenuItem>
                   <SidebarMenuButton tooltip={"Events"} isActive={isEvents} asChild>
-                    <Link href={"/community/events"}>
+                    <Link to="/community/events">
                       <CalendarIcon />
                       <span>Events</span>
                     </Link>
@@ -137,7 +136,7 @@ function NestedLayout(props: PropsWithChildren) {
                 </SidebarMenuItem>
                 <SidebarMenuItem>
                   <SidebarMenuButton tooltip={"Problems"} isActive={isProblems} asChild>
-                    <Link href={"/community/problems"}>
+                    <Link to="/community/problems">
                       <MessageCircleWarningIcon />
                       <span>Problems</span>
                     </Link>
@@ -153,7 +152,7 @@ function NestedLayout(props: PropsWithChildren) {
                 {topics.map((topic) => (
                   <SidebarMenuItem key={topic}>
                     <SidebarMenuButton tooltip={topic} asChild isActive={isFeed && currentTopic === topic}>
-                      <Link href={`/community?topic=${encodeURIComponent(topic)}`}>
+                      <Link to="/community" search={{ topic }}>
                         <TagIcon />
                         <span>{topic}</span>
                       </Link>

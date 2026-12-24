@@ -1,9 +1,9 @@
+import { useNavigate } from "@tanstack/react-router";
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react";
 
 import useBackend from "#/hooks/use-backend";
 import { authClient } from "#/lib/auth/auth";
 import { Organization, User } from "#/lib/client/schema";
-import { useRouter } from "#/lib/navigation";
 
 const SessionContext = createContext<{
   loading: boolean;
@@ -30,12 +30,12 @@ export function useSession() {
 /** Returns a check for actions that need an account. It sends guests to sign in, then back to this page. */
 export function useRequireUser() {
   const { user } = useSession();
-  const router = useRouter();
+  const navigate = useNavigate();
 
   return () => {
     if (user) return true;
     const { hash, pathname, search } = window.location;
-    router.push(`/auth?redirect=${encodeURIComponent(`${pathname}${search}${hash}`)}`);
+    navigate({ href: `/auth?redirect=${encodeURIComponent(`${pathname}${search}${hash}`)}` });
     return false;
   };
 }

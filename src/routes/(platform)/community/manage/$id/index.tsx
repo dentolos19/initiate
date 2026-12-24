@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { LightbulbIcon, SparklesIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -29,9 +29,9 @@ import { PageContent, PageDescription, PageHeader, PageHeading, PageShell, PageT
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import FormWrapper from "#/components/ui/wrappers/form";
 import useBackend from "#/hooks/use-backend";
+import useSearchParams from "#/hooks/use-search-params";
 import { getSession } from "#/lib/auth/auth.functions";
 import type { CommunityPost } from "#/lib/client/community";
-import { useParams, useRouter, useSearchParams } from "#/lib/navigation";
 import topicsValues from "#/lib/options/topics";
 import { notifyLoading } from "#/lib/utils";
 
@@ -56,8 +56,8 @@ export const Route = createFileRoute("/(platform)/community/manage/$id/")({
 
 function Page() {
   const backend = useBackend();
-  const router = useRouter();
-  const params = useParams();
+  const navigate = useNavigate();
+  const params = Route.useParams();
   const searchParams = useSearchParams();
   const form = useForm({ resolver: zodResolver(schema) });
   const { reset } = form;
@@ -81,7 +81,7 @@ function Page() {
         mode === "create" ? backend.community.createPost(data) : backend.community.updatePost(id, data),
       );
       toast.success(mode === "create" ? "Post published." : "Post saved.");
-      router.push(`/community/${post.id}`);
+      navigate({ to: "/community/$id", params: { id: post.id } });
     } catch (error) {
       console.error(error);
       toast.error(error instanceof Error ? error.message : "Could not save your post.");
@@ -96,7 +96,7 @@ function Page() {
     try {
       await notifyLoading("Deleting post…", backend.community.deletePost(id));
       toast.success("Post deleted.");
-      router.push("/community");
+      navigate({ to: "/community" });
     } catch (error) {
       console.error(error);
       toast.error(error instanceof Error ? error.message : "Could not delete your post.");

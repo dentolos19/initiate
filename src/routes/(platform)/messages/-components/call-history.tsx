@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { PhoneIcon, VideoIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -8,7 +9,6 @@ import { Skeleton } from "#/components/ui/skeleton";
 import useBackend from "#/hooks/use-backend";
 import type { MessageRoom } from "#/lib/client/messages";
 import { RealtimeKitCallHistory } from "#/lib/client/realtimekit";
-import Link from "#/lib/navigation";
 import { cn } from "#/lib/utils";
 import { formatShortDate, getFullName } from "#/routes/(platform)/messages/-components/rooms";
 
@@ -132,7 +132,9 @@ export default function CallHistory() {
                 className={
                   "flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset"
                 }
-                href={`/messages/${call.messageRoomId}?context=calls`}
+                to="/messages/$id"
+                params={{ id: call.messageRoomId }}
+                search={{ context: "calls" }}
               >
                 {row}
               </Link>

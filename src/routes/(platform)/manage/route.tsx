@@ -1,4 +1,4 @@
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, redirect, useLocation } from "@tanstack/react-router";
 import {
   AppWindowIcon,
   BarChart3Icon,
@@ -22,6 +22,7 @@ import type { PropsWithChildren } from "react";
 import { toast } from "sonner";
 
 import Loading from "#/components/loading";
+import PathLink from "#/components/path-link";
 import { useSession } from "#/components/providers/session";
 import SectionMenu from "#/components/section-menu";
 import { Avatar, AvatarFallback } from "#/components/ui/avatar";
@@ -54,7 +55,6 @@ import useBackend from "#/hooks/use-backend";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { getSession } from "#/lib/auth/auth.functions";
 import { Organization } from "#/lib/client/schema";
-import Link, { usePathname } from "#/lib/navigation";
 
 const userLinks = [
   {
@@ -138,7 +138,7 @@ const platformLinks = [
 function NestedLayout(props: PropsWithChildren) {
   const backend = useBackend();
   const session = useSession();
-  const pathname = usePathname();
+  const pathname = useLocation({ select: (location) => location.pathname });
   const { toggleSidebar } = useSidebar();
 
   const isMobile = useIsMobile();
@@ -188,10 +188,10 @@ function NestedLayout(props: PropsWithChildren) {
                 {userLinks.map((item) => (
                   <SidebarMenuItem key={item.name}>
                     <SidebarMenuButton tooltip={item.name} isActive={item === active} asChild>
-                      <Link href={item.url}>
+                      <PathLink href={item.url}>
                         <item.icon />
                         <span>{item.name}</span>
-                      </Link>
+                      </PathLink>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}
@@ -206,10 +206,10 @@ function NestedLayout(props: PropsWithChildren) {
                   {organizationLinks.map((item) => (
                     <SidebarMenuItem key={item.name}>
                       <SidebarMenuButton tooltip={item.name} isActive={item === active} asChild>
-                        <Link href={item.url}>
+                        <PathLink href={item.url}>
                           <item.icon />
                           <span>{item.name}</span>
-                        </Link>
+                        </PathLink>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   ))}
@@ -225,10 +225,10 @@ function NestedLayout(props: PropsWithChildren) {
                   {platformLinks.map((item) => (
                     <SidebarMenuItem key={item.name}>
                       <SidebarMenuButton tooltip={item.name} isActive={item === active} asChild>
-                        <Link href={item.url}>
+                        <PathLink href={item.url}>
                           <item.icon />
                           <span>{item.name}</span>
-                        </Link>
+                        </PathLink>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   ))}
@@ -259,7 +259,7 @@ function NestedLayout(props: PropsWithChildren) {
                   >
                     <DropdownMenuGroup>
                       <DropdownMenuItem asChild>
-                        <Link href={"/manage/organization/new"}>
+                        <Link to="/manage/organization/new">
                           <PlusIcon />
                           <span>New Organization</span>
                         </Link>
@@ -279,7 +279,7 @@ function NestedLayout(props: PropsWithChildren) {
             ) : (
               <SidebarMenuItem>
                 <SidebarMenuButton asChild>
-                  <Link href={"/manage/organization/new"}>
+                  <Link to="/manage/organization/new">
                     <BuildingIcon />
                     <span>Create Organization</span>
                   </Link>

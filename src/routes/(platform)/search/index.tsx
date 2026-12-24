@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { SearchIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import Markdown from "react-markdown";
@@ -10,8 +10,8 @@ import { PageContent, PageDescription, PageHeader, PageHeading, PageShell, PageT
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/hooks/use-backend";
+import useSearchParams from "#/hooks/use-search-params";
 import { Organization, Service, User } from "#/lib/client/schema";
-import Link, { useRouter, useSearchParams } from "#/lib/navigation";
 import OrganizationCard from "#/routes/(platform)/-components/organization-card";
 import ServiceGrid, { ServiceGridSkeleton } from "#/routes/(platform)/-components/service-grid";
 import UserCard from "#/routes/(platform)/-components/user-card";
@@ -24,7 +24,7 @@ type Results = { organizations: Organization[]; services: Service[]; users: User
 
 function Page() {
   const backend = useBackend();
-  const router = useRouter();
+  const navigate = useNavigate();
   const searchParams = useSearchParams();
   const { askAdvisor } = useAdvisor();
 
@@ -45,7 +45,7 @@ function Page() {
   function setTab(value: string) {
     const next = new URLSearchParams(searchParams);
     next.set("tab", value);
-    router.replace(`?${next}`);
+    navigate({ href: `/search?${next}`, replace: true });
   }
 
   useEffect(() => {
@@ -97,7 +97,7 @@ function Page() {
         description={"Use the search bar above. You can describe a problem in your own words."}
       >
         <Button variant={"outline"} asChild>
-          <Link href={"/market"}>Browse the Market</Link>
+          <Link to="/market">Browse the Market</Link>
         </Button>
       </Empty>
     );
@@ -142,7 +142,9 @@ function Page() {
                 Ask About It
               </Button>
               <Button asChild>
-                <Link href={`/services/${suggestion.id}`}>View Service</Link>
+                <Link to="/services/$id" params={{ id: suggestion.id }}>
+                  View Service
+                </Link>
               </Button>
             </div>
           </div>
@@ -157,10 +159,12 @@ function Page() {
         >
           <Button onClick={() => askAdvisor(query)}>Ask the Advisor</Button>
           <Button variant={"outline"} asChild>
-            <Link href={"/community/manage/new?type=problem"}>Post a Problem</Link>
+            <Link to="/community/manage/$id" params={{ id: "new" }} search={{ type: "problem" }}>
+              Post a Problem
+            </Link>
           </Button>
           <Button variant={"ghost"} asChild>
-            <Link href={"/market"}>Browse the Market</Link>
+            <Link to="/market">Browse the Market</Link>
           </Button>
         </Empty>
       ) : (
@@ -235,7 +239,7 @@ function ResultList<T>(props: {
     return (
       <Empty title={props.empty} description={"Try fewer words, or describe the problem instead."}>
         <Button variant={"outline"} asChild>
-          <Link href={"/market"}>Browse the Market</Link>
+          <Link to="/market">Browse the Market</Link>
         </Button>
       </Empty>
     );

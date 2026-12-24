@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { XIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -9,7 +9,6 @@ import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "
 import useBackend from "#/hooks/use-backend";
 import { useStateUrl } from "#/hooks/use-state-url";
 import { CommunityPost } from "#/lib/client/community";
-import Link from "#/lib/navigation";
 import ProfileCard from "#/routes/(platform)/community/(posts)/-components/profile-card";
 import TopicsCard from "#/routes/(platform)/community/(posts)/-components/topics-card";
 import PostList from "#/routes/(platform)/community/-components/post-list";
@@ -120,7 +119,7 @@ function Page() {
                 {isFollowingTopic ? "Following" : "Follow Topic"}
               </Button>
               <Button variant={"outline"} asChild>
-                <Link href={"/community"}>
+                <Link to="/community">
                   <XIcon />
                   <span>Show All</span>
                 </Link>
@@ -129,10 +128,14 @@ function Page() {
           ) : (
             <div className={"flex shrink-0 gap-2 max-sm:*:flex-1"}>
               <Button variant={"outline"} asChild>
-                <Link href={"/community/manage/new?type=problem"}>Post a Problem</Link>
+                <Link to="/community/manage/$id" params={{ id: "new" }} search={{ type: "problem" }}>
+                  Post a Problem
+                </Link>
               </Button>
               <Button asChild>
-                <Link href={"/community/manage/new"}>New Post</Link>
+                <Link to="/community/manage/$id" params={{ id: "new" }}>
+                  New Post
+                </Link>
               </Button>
             </div>
           )}

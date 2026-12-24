@@ -1,10 +1,10 @@
+import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { Button } from "#/components/ui/button";
 import Empty from "#/components/ui/empty";
 import { PageContent, PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import { Service } from "#/lib/client/schema";
-import Link from "#/lib/navigation";
 import ServiceGrid, { ServiceGridSkeleton } from "#/routes/(platform)/-components/service-grid";
 
 /** A full list behind one of the market's sections. */
@@ -44,7 +44,7 @@ export default function ServiceListPage(props: {
           <PageDescription>{props.description}</PageDescription>
         </PageHeading>
         <Button variant={"outline"} asChild>
-          <Link href={"/market"}>All of the Market</Link>
+          <Link to="/market">All of the Market</Link>
         </Button>
       </PageHeader>
       <PageContent>

@@ -1,3 +1,4 @@
+import PathLink from "#/components/path-link";
 import { Button } from "#/components/ui/button";
 import Empty from "#/components/ui/empty";
 import StatusBadge from "#/components/ui/status-badge";
@@ -12,7 +13,6 @@ import {
   TableSkeleton,
 } from "#/components/ui/table";
 import { OrderInvoice } from "#/lib/client/orders";
-import Link from "#/lib/navigation";
 import { formatAmount, formatDate, getOrderTitle } from "#/lib/utils";
 
 /** Invoices a buyer received. Set `showOrder` where they come from more than one order. */
@@ -65,9 +65,9 @@ export default function InvoiceTable({
           return (
             <TableRow key={invoice.id}>
               <TableCell>
-                <Link className={"font-medium hover:underline"} href={url}>
+                <PathLink className={"font-medium hover:underline"} href={url}>
                   {invoice.reference}
-                </Link>
+                </PathLink>
                 {invoice.description && (
                   <p className={"max-w-80 text-muted-foreground md:truncate"}>{invoice.description}</p>
                 )}
@@ -92,14 +92,14 @@ export default function InvoiceTable({
               <TableCell>
                 <div className={"flex max-md:mt-2 md:justify-end"}>
                   <Button asChild size={"sm"} variant={invoice.status === "open" ? "default" : "outline"}>
-                    <Link href={url}>
+                    <PathLink href={url}>
                       {invoice.status === "open"
                         ? "Pay Invoice"
                         : invoice.status === "paid" || invoice.status === "refunded"
                           ? "View Receipt"
                           : "View Invoice"}
                       <span className={"sr-only"}> {invoice.reference}</span>
-                    </Link>
+                    </PathLink>
                   </Button>
                 </div>
               </TableCell>

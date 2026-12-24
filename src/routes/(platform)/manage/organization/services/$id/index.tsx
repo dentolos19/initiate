@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { EyeIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -14,7 +14,6 @@ import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import useBackend from "#/hooks/use-backend";
 import { Service } from "#/lib/client/schema";
-import Link, { useParams, useRouter } from "#/lib/navigation";
 import OverviewTab from "#/routes/(platform)/manage/organization/services/$id/-components/overview-tab";
 import PlansTab from "#/routes/(platform)/manage/organization/services/$id/-components/plans-tab";
 import { formSchema, FormValues } from "#/routes/(platform)/manage/organization/services/$id/-form";
@@ -23,8 +22,8 @@ export const Route = createFileRoute("/(platform)/manage/organization/services/$
 
 function Page() {
   const backend = useBackend();
-  const router = useRouter();
-  const params = useParams();
+  const navigate = useNavigate();
+  const params = Route.useParams();
 
   const id = params.id as string;
   const mode = id === "create" ? "create" : "edit";
@@ -42,7 +41,7 @@ function Page() {
       if (mode === "create") {
         const created = await backend.service.createService(organization.id, values);
         toast.success("Service created. Add a plan so people can order it.");
-        router.replace(`/manage/organization/services/${created.id}`);
+        navigate({ to: "/manage/organization/services/$id", params: { id: created.id }, replace: true });
         return;
       }
       await backend.service.updateService(id, values);
@@ -97,7 +96,7 @@ function Page() {
     return (
       <Empty description={"It may have been removed, or the link may be wrong."} page title={"Service not found"}>
         <Button asChild>
-          <Link href={"/manage/organization/services"}>All Services</Link>
+          <Link to="/manage/organization/services">All Services</Link>
         </Button>
       </Empty>
     );
@@ -116,7 +115,7 @@ function Page() {
             </PageHeading>
             {service && (
               <Button asChild type={"button"} variant={"outline"}>
-                <Link href={`/services/${service.id}`}>
+                <Link to="/services/$id" params={{ id: service.id }}>
                   <EyeIcon />
                   View Service
                 </Link>

@@ -1,9 +1,9 @@
+import { Link } from "@tanstack/react-router";
 import { getToolName, isToolUIPart, type UIMessage as Message } from "ai";
 import Markdown from "react-markdown";
 
 import ImageWrapper from "#/components/ui/wrappers/image";
 import { Service, serviceSchema } from "#/lib/client/schema";
-import Link from "#/lib/navigation";
 
 function ServiceResults({ services }: { services: Service[] }) {
   return (
@@ -14,7 +14,8 @@ function ServiceResults({ services }: { services: Service[] }) {
             className={
               "flex items-center gap-3 p-3 outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
             }
-            href={`/services/${service.id}`}
+            to="/services/$id"
+            params={{ id: service.id }}
           >
             <ImageWrapper className={"size-10 shrink-0 rounded-md"} src={service.imageUrl} alt={service.name} />
             <span className={"min-w-0"}>

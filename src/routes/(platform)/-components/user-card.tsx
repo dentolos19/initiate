@@ -1,8 +1,8 @@
+import { Link } from "@tanstack/react-router";
 import { ComponentProps } from "react";
 
 import ImageWrapper from "#/components/ui/wrappers/image";
 import { User } from "#/lib/client/schema";
-import Link from "#/lib/navigation";
 import { cn, formatCount } from "#/lib/utils";
 
 export default function UserCard(props: ComponentProps<"div"> & { data: User }) {
@@ -13,7 +13,8 @@ export default function UserCard(props: ComponentProps<"div"> & { data: User }) 
         "flex min-w-0 items-center gap-4 rounded-lg border bg-card p-4 transition-colors hover:border-primary hover:bg-accent/40",
         props.className,
       )}
-      href={`/users/${user.id}`}
+      to="/users/$id"
+      params={{ id: user.id }}
     >
       <ImageWrapper className={"size-14 shrink-0 rounded-full border"} src={user.imageUrl} alt={user.fullName} />
       <div className={"min-w-0"}>

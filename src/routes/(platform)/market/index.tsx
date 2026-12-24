@@ -1,13 +1,13 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
+import PathLink from "#/components/path-link";
 import { useSession } from "#/components/providers/session";
 import { Button } from "#/components/ui/button";
 import Empty from "#/components/ui/empty";
 import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import useBackend from "#/hooks/use-backend";
 import { Service } from "#/lib/client/schema";
-import Link from "#/lib/navigation";
 import domains from "#/lib/options/domains";
 import Section from "#/routes/(platform)/-components/section";
 import ServiceGrid, { ServiceGridSkeleton } from "#/routes/(platform)/-components/service-grid";
@@ -68,7 +68,7 @@ function Page() {
           <PageDescription>AI and software services from people who build them.</PageDescription>
         </PageHeading>
         <Button variant={"outline"} asChild>
-          <Link href={"/services/compare"}>Compare Services</Link>
+          <Link to="/services/compare">Compare Services</Link>
         </Button>
       </PageHeader>
 
@@ -81,7 +81,7 @@ function Page() {
           {domains.map((domain) => (
             <li key={domain.value} className={"shrink-0"}>
               <Button className={"font-normal"} size={"sm"} variant={"outline"} asChild>
-                <Link href={`/market/tags/${domain.value}`}>
+                <Link to="/market/tags/$id" params={{ id: domain.value }}>
                   <domain.icon className={"text-primary"} />
                   {domain.label}
                 </Link>
@@ -101,9 +101,9 @@ function Page() {
             description={shelf.description}
             action={
               <Button variant={"ghost"} className={"-mr-3"} asChild>
-                <Link href={shelf.href} aria-label={`See all ${shelf.title.toLowerCase()}`}>
+                <PathLink href={shelf.href} aria-label={`See all ${shelf.title.toLowerCase()}`}>
                   See All
-                </Link>
+                </PathLink>
               </Button>
             }
           >

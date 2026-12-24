@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { useSearchParams } from "#/lib/navigation";
+import useSearchParams from "#/hooks/use-search-params";
 
 export function useStateUrl(key: string, initial: string) {
   const searchParams = useSearchParams();

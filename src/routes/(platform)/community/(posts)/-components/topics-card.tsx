@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -5,7 +6,6 @@ import { useRequireUser, useSession } from "#/components/providers/session";
 import { Button } from "#/components/ui/button";
 import { Skeleton } from "#/components/ui/skeleton";
 import useBackend from "#/hooks/use-backend";
-import Link from "#/lib/navigation";
 
 export default function TopicsCard() {
   const backend = useBackend();
@@ -69,7 +69,8 @@ export default function TopicsCard() {
             <li key={topic} className={"flex items-center justify-between gap-3 py-2"}>
               <Link
                 className={"min-w-0 truncate py-1 text-sm font-medium hover:underline"}
-                href={`/community?topic=${encodeURIComponent(topic)}`}
+                to="/community"
+                search={{ topic }}
               >
                 {topic}
               </Link>

@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { EyeIcon, Loader2Icon } from "lucide-react";
 import { type ChangeEvent, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -23,7 +23,6 @@ import useBackend from "#/hooks/use-backend";
 import { useImageUpload } from "#/hooks/use-image-upload";
 import { authClient } from "#/lib/auth/auth";
 import { User } from "#/lib/client/schema";
-import Link from "#/lib/navigation";
 import countries from "#/lib/options/countries";
 import PasswordForm from "#/routes/(platform)/manage/(user)/-components/password-form";
 
@@ -143,7 +142,7 @@ function Page() {
           <PageDescription>This is how other people see you on Initiate.</PageDescription>
         </PageHeading>
         <Button type="button" variant="outline" asChild>
-          <Link href={`/users/${user.id}`}>
+          <Link to="/users/$id" params={{ id: user.id }}>
             <EyeIcon />
             View Profile
           </Link>

@@ -1,9 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowUpRightIcon } from "lucide-react";
 
 import { Button } from "#/components/ui/button";
 import { PageShell } from "#/components/ui/page";
-import Link from "#/lib/navigation";
 
 const team = [
   {
@@ -74,10 +73,10 @@ function Page() {
         </p>
         <div className={"mt-7 flex flex-wrap gap-2"}>
           <Button asChild>
-            <Link href={"/market"}>Browse Services</Link>
+            <Link to="/market">Browse Services</Link>
           </Button>
           <Button asChild variant={"outline"}>
-            <Link href={"/community/problems"}>See Open Problems</Link>
+            <Link to="/community/problems">See Open Problems</Link>
           </Button>
         </div>
       </section>
@@ -110,7 +109,7 @@ function Page() {
         <ul className={"mt-6 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-6"}>
           {team.map((member) => (
             <li key={member.name} className={"min-w-0"}>
-              <Link
+              <a
                 className={
                   "group block rounded-lg focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
                 }
@@ -129,7 +128,7 @@ function Page() {
                   <ArrowUpRightIcon aria-hidden={"true"} className={"mt-0.5 size-4 shrink-0 text-muted-foreground"} />
                 </span>
                 <span className={"sr-only"}>on LinkedIn</span>
-              </Link>
+              </a>
             </li>
           ))}
         </ul>

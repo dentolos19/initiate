@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -8,7 +9,6 @@ import { Skeleton } from "#/components/ui/skeleton";
 import { Textarea } from "#/components/ui/textarea";
 import useBackend from "#/hooks/use-backend";
 import { CommunityComment, CommunityPost } from "#/lib/client/community";
-import Link from "#/lib/navigation";
 import { formatCount } from "#/lib/utils";
 import Section from "#/routes/(platform)/-components/section";
 import CommentItems from "#/routes/(platform)/community/$id/-components/comment-items";
@@ -136,7 +136,8 @@ export default function CommentSection(props: { data: CommunityPost }) {
             <p className={"text-sm text-muted-foreground"}>
               <Link
                 className={"font-medium text-primary hover:underline"}
-                href={`/auth?redirect=${encodeURIComponent(`/community/${props.data.id}`)}`}
+                to="/auth"
+                search={{ redirect: `/community/${props.data.id}` }}
               >
                 Sign in
               </Link>{" "}

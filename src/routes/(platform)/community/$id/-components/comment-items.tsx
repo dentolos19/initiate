@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -9,7 +10,6 @@ import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/hooks/use-backend";
 import { CommunityComment } from "#/lib/client/community";
 import { User } from "#/lib/client/schema";
-import Link from "#/lib/navigation";
 import { cn } from "#/lib/utils";
 
 interface CommentsProps {
@@ -147,7 +147,7 @@ function CommentThread({
         </Avatar>
         <div className={"min-w-0 flex-1"}>
           <div className={"flex flex-wrap items-baseline gap-x-2"}>
-            <Link className={"text-sm font-medium hover:underline"} href={`/users/${comment.user.id}`}>
+            <Link className={"text-sm font-medium hover:underline"} to="/users/$id" params={{ id: comment.user.id }}>
               {comment.user.fullName}
             </Link>
             <span className={"text-xs text-muted-foreground"}>{timeAgo}</span>

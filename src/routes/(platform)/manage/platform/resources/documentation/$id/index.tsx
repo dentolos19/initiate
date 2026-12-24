@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useCallback, useState } from "react";
 import { toast } from "sonner";
 
@@ -13,13 +13,12 @@ import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "
 import useBackend from "#/hooks/use-backend";
 import { useRequest } from "#/hooks/use-request";
 import type { ResourceDocumentation } from "#/lib/client/schema";
-import Link, { useParams, useRouter } from "#/lib/navigation";
 
 export const Route = createFileRoute("/(platform)/manage/platform/resources/documentation/$id/")({ component: Page });
 
 function Page() {
   const { resources } = useBackend();
-  const { id } = useParams();
+  const { id } = Route.useParams();
   const load = useCallback(
     async () => (id === "new" ? null : (await resources.getDocumentation()).find((item) => item.id === id)),
     [id, resources],
@@ -31,7 +30,9 @@ function Page() {
     return (
       <Empty description={"It may have been deleted, or the link may be wrong."} page title={"Document not found"}>
         <Button asChild>
-          <Link href={"/manage/platform/resources?tab=documentation"}>All Documents</Link>
+          <Link to="/manage/platform/resources" search={{ tab: "documentation" }}>
+            All Documents
+          </Link>
         </Button>
       </Empty>
     );
@@ -41,7 +42,7 @@ function Page() {
 
 function Editor({ document }: { document?: ResourceDocumentation }) {
   const { resources } = useBackend();
-  const router = useRouter();
+  const navigate = useNavigate();
   const [description, setDescription] = useState(document?.description ?? "");
   const [name, setName] = useState(document?.name ?? "");
   const [saving, setSaving] = useState(false);
@@ -55,7 +56,7 @@ function Editor({ document }: { document?: ResourceDocumentation }) {
       if (document) await resources.updateDocumentation(document.id, data);
       else await resources.createDocumentation(data);
       toast.success(document ? "Document saved." : "Document published.");
-      router.push("/manage/platform/resources?tab=documentation");
+      navigate({ to: "/manage/platform/resources", search: { tab: "documentation" } });
     } catch (error) {
       console.error("Failed to save the document.", error);
       toast.error(error instanceof Error ? error.message : "We couldn't save the document.");
@@ -94,7 +95,9 @@ function Editor({ document }: { document?: ResourceDocumentation }) {
             {document ? "Save Document" : "Publish Document"}
           </Button>
           <Button asChild variant={"ghost"}>
-            <Link href={"/manage/platform/resources?tab=documentation"}>Cancel</Link>
+            <Link to="/manage/platform/resources" search={{ tab: "documentation" }}>
+              Cancel
+            </Link>
           </Button>
         </FormActions>
       </form>

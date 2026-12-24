@@ -1,5 +1,7 @@
+import { Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
+import PathLink from "#/components/path-link";
 import { useSession } from "#/components/providers/session";
 import { Avatar, AvatarFallback } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
@@ -8,7 +10,6 @@ import { Skeleton } from "#/components/ui/skeleton";
 import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/hooks/use-backend";
 import { MessageRoom } from "#/lib/client/messages";
-import Link, { useParams } from "#/lib/navigation";
 import { formatShortDate, getRoomPeer } from "#/routes/(platform)/messages/-components/rooms";
 
 function getPreview(message: NonNullable<MessageRoom["messages"]>[number] | undefined, isMine: boolean) {
@@ -22,7 +23,7 @@ function getPreview(message: NonNullable<MessageRoom["messages"]>[number] | unde
 export default function RoomList(props: { context: "organization" | "personal"; version: number }) {
   const { context, version } = props;
   const backend = useBackend();
-  const params = useParams();
+  const params = useParams({ strict: false });
   const session = useSession();
 
   const [attempt, setAttempt] = useState(0);
@@ -89,7 +90,7 @@ export default function RoomList(props: { context: "organization" | "personal"; 
     ) : (
       <Empty description={"Open a service and message its provider to start one."} title={"No Conversations Yet"}>
         <Button asChild variant={"outline"}>
-          <Link href={"/market"}>Browse Services</Link>
+          <Link to="/market">Browse Services</Link>
         </Button>
       </Empty>
     );
@@ -103,7 +104,7 @@ export default function RoomList(props: { context: "organization" | "personal"; 
 
         return (
           <li key={room.id} className={"border-b"}>
-            <Link
+            <PathLink
               aria-current={room.id === params.id ? "page" : undefined}
               className={
                 "group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset aria-[current=page]:bg-accent"
@@ -140,7 +141,7 @@ export default function RoomList(props: { context: "organization" | "personal"; 
                   {getPreview(latest, latest?.userId === session.user?.id)}
                 </span>
               </span>
-            </Link>
+            </PathLink>
           </li>
         );
       })}

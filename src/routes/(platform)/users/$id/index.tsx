@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { MapPinIcon, MessageCircleIcon, UserPlusIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -14,7 +14,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import useBackend from "#/hooks/use-backend";
 import { CommunityPost, CommunityProposal } from "#/lib/client/community";
 import { User } from "#/lib/client/schema";
-import Link, { useParams, useRouter } from "#/lib/navigation";
 import { formatAmount, formatCount, formatDate } from "#/lib/utils";
 import ProfileHeader from "#/routes/(platform)/-components/profile-header";
 import Section from "#/routes/(platform)/-components/section";
@@ -24,9 +23,9 @@ export const Route = createFileRoute("/(platform)/users/$id/")({ component: Page
 function Page() {
   const backend = useBackend();
   const session = useSession();
-  const params = useParams();
+  const params = Route.useParams();
   const requireUser = useRequireUser();
-  const router = useRouter();
+  const navigate = useNavigate();
 
   const id = params.id as string;
 
@@ -53,7 +52,7 @@ function Page() {
 
     try {
       const room = await backend.messages.createUserRoom(id);
-      router.push(`/messages/${room.id}`);
+      navigate({ to: "/messages/$id", params: { id: room.id } });
     } catch (error) {
       console.error(error);
       toast.error(error instanceof Error ? error.message : "Could not start a conversation.");
@@ -108,7 +107,7 @@ function Page() {
     return (
       <Empty page title={"Person not found"} description={"The link may be wrong."}>
         <Button asChild>
-          <Link href={"/community"}>Go to Community</Link>
+          <Link to="/community">Go to Community</Link>
         </Button>
       </Empty>
     );
@@ -134,7 +133,7 @@ function Page() {
         actions={
           session.user?.id === user.id ? (
             <Button variant={"outline"} asChild>
-              <Link href={"/manage"}>Edit Profile</Link>
+              <Link to="/manage">Edit Profile</Link>
             </Button>
           ) : (
             <>
@@ -173,7 +172,8 @@ function Page() {
                 <li key={post.id}>
                   <Link
                     className={"block px-4 py-4 transition-colors hover:bg-muted/50 sm:px-6"}
-                    href={`/community/${post.id}`}
+                    to="/community/$id"
+                    params={{ id: post.id }}
                   >
                     <h3 className={"font-semibold"}>{post.title}</h3>
                     {post.excerpt && (

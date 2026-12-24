@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { HeartIcon, MessageCircleIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -10,7 +10,6 @@ import { RichViewer } from "#/components/ui/custom/rich";
 import Empty from "#/components/ui/empty";
 import useBackend from "#/hooks/use-backend";
 import { Organization, Service } from "#/lib/client/schema";
-import Link, { useParams, useRouter } from "#/lib/navigation";
 import domains from "#/lib/options/domains";
 import { cn, formatCount, getLabel } from "#/lib/utils";
 import ProfileHeader from "#/routes/(platform)/-components/profile-header";
@@ -22,9 +21,9 @@ export const Route = createFileRoute("/(platform)/organizations/$id/")({ compone
 
 function Page() {
   const backend = useBackend();
-  const params = useParams();
+  const params = Route.useParams();
   const requireUser = useRequireUser();
-  const router = useRouter();
+  const navigate = useNavigate();
 
   const id = params.id as string;
 
@@ -49,7 +48,7 @@ function Page() {
 
     try {
       const room = await backend.messages.createOrganizationRoom(organization.id);
-      router.push(`/messages/${room.id}`);
+      navigate({ to: "/messages/$id", params: { id: room.id } });
     } catch (error) {
       console.error(error);
       toast.error(error instanceof Error ? error.message : "Could not start a conversation.");
@@ -114,7 +113,7 @@ function Page() {
     return (
       <Empty page title={"Organization not found"} description={"It may have been removed, or the link may be wrong."}>
         <Button asChild>
-          <Link href={"/market"}>Browse Services</Link>
+          <Link to="/market">Browse Services</Link>
         </Button>
       </Empty>
     );

@@ -1,7 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { SearchIcon } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 
+import PathLink from "#/components/path-link";
 import { useAdvisor } from "#/components/providers/advisor";
 import { useSession } from "#/components/providers/session";
 import { Button } from "#/components/ui/button";
@@ -11,7 +12,6 @@ import { Skeleton } from "#/components/ui/skeleton";
 import useBackend from "#/hooks/use-backend";
 import type { CommunityPost } from "#/lib/client/community";
 import type { Service } from "#/lib/client/schema";
-import Link, { useRouter } from "#/lib/navigation";
 import domains from "#/lib/options/domains";
 import { formatAmount } from "#/lib/utils";
 import Section from "#/routes/(platform)/-components/section";
@@ -24,7 +24,7 @@ const examples = domains.slice(0, 4).map((domain) => domain.search);
 
 function Page() {
   const backend = useBackend();
-  const router = useRouter();
+  const navigate = useNavigate();
   const session = useSession();
   const { showAdvisorPopover } = useAdvisor();
 
@@ -37,7 +37,7 @@ function Page() {
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const query = String(new FormData(event.currentTarget).get("query") ?? "").trim();
-    if (query) router.push(`/search?query=${encodeURIComponent(query)}`);
+    if (query) navigate({ to: "/search", search: { query } });
   }
 
   useEffect(() => {
@@ -73,7 +73,7 @@ function Page() {
         <div className={"flex flex-wrap items-center justify-between gap-3 border-b bg-accent px-4 py-3 sm:px-6"}>
           <p className={"text-sm text-accent-foreground"}>Add your name and location to finish your profile.</p>
           <Button size={"sm"} asChild>
-            <Link href={"/onboarding"}>Finish Profile</Link>
+            <Link to="/onboarding">Finish Profile</Link>
           </Button>
         </div>
       )}
@@ -124,7 +124,8 @@ function Page() {
                   className={
                     "inline-flex min-h-9 items-center text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-foreground pointer-coarse:min-h-11"
                   }
-                  href={`/search?query=${encodeURIComponent(example)}`}
+                  to="/search"
+                  search={{ query: example }}
                 >
                   {example.replace(/\.$/, "")}
                 </Link>
@@ -165,7 +166,7 @@ function Page() {
             )}
             {problems?.map((problem) => (
               <li key={problem.id}>
-                <Link className={"group block py-4"} href={`/community/${problem.id}`}>
+                <Link className={"group block py-4"} to="/community/$id" params={{ id: problem.id }}>
                   <span className={"font-medium text-pretty group-hover:underline"}>{problem.title}</span>
                   <span className={"mt-1 block text-sm text-muted-foreground"}>
                     {[
@@ -182,10 +183,10 @@ function Page() {
 
           <div className={"mt-auto flex flex-wrap gap-2 pt-4"}>
             <Button variant={"outline"} asChild>
-              <Link href={"/community/problems"}>See All Problems</Link>
+              <Link to="/community/problems">See All Problems</Link>
             </Button>
             <Button variant={"outline"} asChild>
-              <Link href={"/manage/organization/services"}>Publish a Service</Link>
+              <Link to="/manage/organization/services">Publish a Service</Link>
             </Button>
           </div>
         </section>
@@ -227,9 +228,9 @@ function ServiceShelf(props: { href: string; services?: Service[]; title: string
       title={props.title}
       action={
         <Button variant={"ghost"} className={"-mr-3"} asChild>
-          <Link href={props.href} aria-label={`See all ${props.title.toLowerCase()}`}>
+          <PathLink href={props.href} aria-label={`See all ${props.title.toLowerCase()}`}>
             See All
-          </Link>
+          </PathLink>
         </Button>
       }
     >
@@ -246,12 +247,12 @@ function ServiceShelf(props: { href: string; services?: Service[]; title: string
 
 function ExploreLink(props: { className?: string; description: string; href: string; title: string }) {
   return (
-    <Link
+    <PathLink
       className={`px-4 py-6 transition-colors hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset sm:px-6 ${props.className ?? ""}`}
       href={props.href}
     >
       <span className={"text-lg font-semibold tracking-tight"}>{props.title}</span>
       <span className={"mt-1 block text-sm text-muted-foreground"}>{props.description}</span>
-    </Link>
+    </PathLink>
   );
 }

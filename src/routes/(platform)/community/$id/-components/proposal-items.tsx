@@ -1,3 +1,4 @@
+import { Link, useNavigate } from "@tanstack/react-router";
 import { EditIcon, FileTextIcon, MoreHorizontalIcon, TrashIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -18,14 +19,13 @@ import StatusBadge from "#/components/ui/status-badge";
 import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/hooks/use-backend";
 import { CommunityProposal } from "#/lib/client/community";
-import Link, { useRouter } from "#/lib/navigation";
 import { formatAmount, formatCount, formatDate, notifyLoading } from "#/lib/utils";
 
 export default function ProposalItems(props: { isProblemOwner?: boolean; problemId: string }) {
   const { isProblemOwner = false, problemId } = props;
   const backend = useBackend();
   const { user } = useSession();
-  const router = useRouter();
+  const navigate = useNavigate();
   const { confirm } = usePrompt();
 
   const [proposals, setProposals] = useState<CommunityProposal[]>([]);
@@ -113,7 +113,11 @@ export default function ProposalItems(props: { isProblemOwner?: boolean; problem
               alt={proposal.organization.name}
             />
             <div className={"min-w-0 flex-1 text-sm"}>
-              <Link className={"font-medium hover:underline"} href={`/organizations/${proposal.organizationId}`}>
+              <Link
+                className={"font-medium hover:underline"}
+                to="/organizations/$id"
+                params={{ id: proposal.organizationId }}
+              >
                 {proposal.organization.name}
               </Link>
               <p className={"text-muted-foreground"}>
@@ -128,7 +132,11 @@ export default function ProposalItems(props: { isProblemOwner?: boolean; problem
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align={"end"}>
-                  <DropdownMenuItem onClick={() => router.push(`/community/${problemId}/offer?edit=${proposal.id}`)}>
+                  <DropdownMenuItem
+                    onClick={() =>
+                      navigate({ to: "/community/$id/offer", params: { id: problemId }, search: { edit: proposal.id } })
+                    }
+                  >
                     <EditIcon />
                     Edit Proposal
                   </DropdownMenuItem>

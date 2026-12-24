@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -6,7 +6,6 @@ import { Button } from "#/components/ui/button";
 import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import useBackend from "#/hooks/use-backend";
 import { CommunityPost } from "#/lib/client/community";
-import Link from "#/lib/navigation";
 import PostList from "#/routes/(platform)/community/-components/post-list";
 
 export const Route = createFileRoute("/(platform)/community/problems/")({ component: Page });
@@ -36,7 +35,9 @@ function Page() {
 
   const action = (
     <Button asChild>
-      <Link href={"/community/manage/new?type=problem"}>Post a Problem</Link>
+      <Link to="/community/manage/$id" params={{ id: "new" }} search={{ type: "problem" }}>
+        Post a Problem
+      </Link>
     </Button>
   );
 

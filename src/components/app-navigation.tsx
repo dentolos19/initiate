@@ -1,14 +1,16 @@
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { BellIcon, MenuIcon, MessageCircleIcon, PackageIcon, SearchIcon } from "lucide-react";
 import { type ComponentProps, type FormEvent, useState } from "react";
 
 import AppProfile from "#/components/app-profile";
 import LogoTitle from "#/components/logo-title";
+import PathLink from "#/components/path-link";
 import { useSession } from "#/components/providers/session";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "#/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
-import Link, { usePathname, useRouter, useSearchParams } from "#/lib/navigation";
+import useSearchParams from "#/hooks/use-search-params";
 import { cn } from "#/lib/utils";
 
 const pages = [
@@ -24,9 +26,9 @@ const shortcuts = [
 ];
 
 export default function AppNavigation({ className, ...props }: ComponentProps<"header">) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const searchParams = useSearchParams();
-  const pathname = usePathname();
+  const pathname = useLocation({ select: (location) => location.pathname });
   const { loading, user } = useSession();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -35,7 +37,7 @@ export default function AppNavigation({ className, ...props }: ComponentProps<"h
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const query = String(new FormData(event.currentTarget).get("query") ?? "").trim();
-    if (query) router.push(`/search?query=${encodeURIComponent(query)}`);
+    if (query) navigate({ to: "/search", search: { query } });
   }
 
   function getCurrent(url: string) {
@@ -69,13 +71,13 @@ export default function AppNavigation({ className, ...props }: ComponentProps<"h
                 className={"justify-start aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"}
                 variant={"ghost"}
               >
-                <Link
+                <PathLink
                   aria-current={item.url === "/" ? (pathname === "/" ? "page" : undefined) : getCurrent(item.url)}
                   href={item.url}
                   onClick={() => setMenuOpen(false)}
                 >
                   {item.name}
-                </Link>
+                </PathLink>
               </Button>
             ))}
           </nav>
@@ -89,7 +91,7 @@ export default function AppNavigation({ className, ...props }: ComponentProps<"h
           className={
             "shrink-0 rounded-md focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
           }
-          href={"/"}
+          to="/"
         >
           <img className={"size-10 object-contain dark:hidden"} src={"/assets/logo-dark.png"} alt={""} />
           <img className={"hidden size-10 object-contain dark:block"} src={"/assets/logo-light.png"} alt={""} />
@@ -102,9 +104,9 @@ export default function AppNavigation({ className, ...props }: ComponentProps<"h
               className={"aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"}
               variant={"ghost"}
             >
-              <Link aria-current={getCurrent(item.url)} href={item.url}>
+              <PathLink aria-current={getCurrent(item.url)} href={item.url}>
                 {item.name}
-              </Link>
+              </PathLink>
             </Button>
           ))}
         </nav>
@@ -143,9 +145,9 @@ export default function AppNavigation({ className, ...props }: ComponentProps<"h
                   size={"icon"}
                   variant={"ghost"}
                 >
-                  <Link aria-current={getCurrent(item.url)} aria-label={item.name} href={item.url}>
+                  <PathLink aria-current={getCurrent(item.url)} aria-label={item.name} href={item.url}>
                     <item.icon />
-                  </Link>
+                  </PathLink>
                 </Button>
               </TooltipTrigger>
               <TooltipContent>{item.name}</TooltipContent>
@@ -153,7 +155,7 @@ export default function AppNavigation({ className, ...props }: ComponentProps<"h
           ))}
         {!user && !loading && (
           <Button asChild className={"max-[22rem]:hidden"} size={"sm"}>
-            <Link href={"/auth"}>Sign In</Link>
+            <Link to="/auth">Sign In</Link>
           </Button>
         )}
         <AppProfile />

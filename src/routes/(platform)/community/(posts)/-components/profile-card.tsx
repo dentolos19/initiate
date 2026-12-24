@@ -1,8 +1,9 @@
+import { Link } from "@tanstack/react-router";
+
 import { useSession } from "#/components/providers/session";
 import { Avatar, AvatarFallback } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
 import ImageWrapper from "#/components/ui/wrappers/image";
-import Link from "#/lib/navigation";
 import { formatCount } from "#/lib/utils";
 
 export default function ProfileCard() {
@@ -16,7 +17,9 @@ export default function ProfileCard() {
         <h2 className={"font-semibold"}>Join the Conversation</h2>
         <p className={"mt-1 text-sm text-muted-foreground"}>Sign in to post, comment, and follow topics.</p>
         <Button className={"mt-4 w-full"} variant={"outline"} asChild>
-          <Link href={"/auth?redirect=/community"}>Sign In</Link>
+          <Link to="/auth" search={{ redirect: "/community" }}>
+            Sign In
+          </Link>
         </Button>
       </section>
     );
@@ -38,10 +41,12 @@ export default function ProfileCard() {
       </div>
       <div className={"mt-4 grid grid-cols-2 gap-2"}>
         <Button variant={"outline"} asChild>
-          <Link href={`/users/${user.id}`}>View Profile</Link>
+          <Link to="/users/$id" params={{ id: user.id }}>
+            View Profile
+          </Link>
         </Button>
         <Button variant={"outline"} asChild>
-          <Link href={"/manage"}>Edit Profile</Link>
+          <Link to="/manage">Edit Profile</Link>
         </Button>
       </div>
     </section>
