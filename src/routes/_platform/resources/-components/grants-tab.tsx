@@ -1,5 +1,5 @@
 import { SearchIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import Loading from "#/components/loading";
 import { Button } from "#/components/ui/button";
@@ -7,36 +7,25 @@ import Empty from "#/components/ui/empty";
 import { Input } from "#/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import useBackend from "#/lib/backend/client";
-import { ResourceGrant } from "#/lib/backend/schema";
+import { useRequest } from "#/lib/hooks/use-request";
 import { formatCount } from "#/lib/utils";
 import GrantCard from "#/routes/_platform/resources/-components/grant-card";
 
+function isClosed(grant: { deadlineAt?: string | null }) {
+  return !!grant.deadlineAt && new Date(grant.deadlineAt).getTime() < Date.now();
+}
+
 export default function GrantsTab() {
   const backend = useBackend();
-  const [grants, setGrants] = useState<ResourceGrant[]>([]);
-  const [failed, setFailed] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const { data, failed, loading, reload } = useRequest(backend.resources.getGrants);
   const [searchQuery, setSearchQuery] = useState("");
   const [locationFilter, setLocationFilter] = useState("all");
 
+  // A closed grant is only useful as a reference, so it goes after the ones that people can still apply for.
+  const grants = (data ?? []).toSorted((left, right) => Number(isClosed(left)) - Number(isClosed(right)));
+
   // Get unique locations for filter
   const uniqueLocations = [...new Set(grants.map((g) => g.location).filter(Boolean))].sort();
-
-  useEffect(() => {
-    const fetchGrants = async () => {
-      try {
-        const data = await backend.resources.getGrants();
-        setGrants(data);
-      } catch (error) {
-        console.error("Failed to fetch grants:", error);
-        setFailed(true);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchGrants();
-  }, [backend.resources]);
 
   const query = searchQuery.trim().toLowerCase();
   const filteredGrants = grants.filter(
@@ -58,7 +47,13 @@ export default function GrantsTab() {
   if (loading) return <Loading />;
 
   if (failed) {
-    return <Empty title={"Grants could not load"} description={"Check your connection, then refresh the page."} />;
+    return (
+      <Empty title={"Grants could not load"} description={"Check your connection, then try again."}>
+        <Button variant={"outline"} onClick={reload}>
+          Try Again
+        </Button>
+      </Empty>
+    );
   }
 
   if (grants.length === 0) return <Empty title={"No grants yet"} />;

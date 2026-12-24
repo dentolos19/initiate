@@ -1,7 +1,6 @@
 import { ExternalLinkIcon, SparklesIcon } from "lucide-react";
 import { useState } from "react";
 import Markdown from "react-markdown";
-import { toast } from "sonner";
 
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
@@ -25,23 +24,25 @@ export default function GrantCard({ grant }: { grant: ResourceGrant }) {
   const { organization } = useSession();
 
   const [analysis, setAnalysis] = useState<{ score: number; text: string }>();
+  const [failed, setFailed] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [open, setOpen] = useState<boolean>(false);
 
   const applyUrl = toWebUrl(grant.applyUrl) ?? toWebUrl(grant.websiteUrl);
   const websiteUrl = toWebUrl(grant.websiteUrl);
   const daysLeft = grant.deadlineAt ? Math.ceil((new Date(grant.deadlineAt).getTime() - Date.now()) / day) : undefined;
-  const closed = daysLeft !== undefined && daysLeft < 0;
+  const closed = !!grant.deadlineAt && new Date(grant.deadlineAt).getTime() < Date.now();
 
   async function handleAskAi() {
     setOpen(true);
+    setFailed(false);
     setLoading(true);
     try {
       const { result, similarityScore } = await backend.ai.getGrantSuitability(grant);
       setAnalysis({ score: similarityScore || 0, text: result });
     } catch (error) {
       console.error("Error getting AI result:", error);
-      toast.error("The AI check did not work. Try again in a moment.");
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -118,14 +119,18 @@ export default function GrantCard({ grant }: { grant: ResourceGrant }) {
           </dl>
 
           <div className={"space-y-5 text-sm leading-relaxed"}>
-            {(loading || analysis) && (
+            {(loading || failed || analysis) && (
               <section className={"rounded-lg border bg-muted p-4"} aria-live={"polite"}>
                 <h3 className={"flex items-center justify-between gap-2 font-semibold"}>
                   AI Fit Check
-                  {!loading && !!analysis?.score && <Badge variant={"outline"}>{analysis.score}% match</Badge>}
+                  {!loading && !failed && !!analysis?.score && (
+                    <Badge variant={"outline"}>{analysis.score}% match</Badge>
+                  )}
                 </h3>
                 {loading ? (
                   <p className={"mt-1 text-muted-foreground"}>Comparing this grant with your organization…</p>
+                ) : failed ? (
+                  <p className={"mt-1 text-muted-foreground"}>The check did not work. Wait a moment, then try again.</p>
                 ) : (
                   <div className={"prose prose-sm mt-2 max-w-none dark:prose-invert"}>
                     <Markdown>{analysis?.text}</Markdown>
@@ -186,7 +191,7 @@ export default function GrantCard({ grant }: { grant: ResourceGrant }) {
             {organization && !closed && (
               <Button variant={"outline"} disabled={loading} onClick={handleAskAi}>
                 <SparklesIcon />
-                {analysis ? "Check Again" : "Check My Fit"}
+                {analysis || failed ? "Check Again" : "Check My Fit"}
               </Button>
             )}
             {applyUrl && (
