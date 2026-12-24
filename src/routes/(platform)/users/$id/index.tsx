@@ -13,6 +13,7 @@ import StatusBadge from "#/components/ui/status-badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import useBackend from "#/hooks/use-backend";
 import { useRequest } from "#/hooks/use-request";
+import { toPlainText } from "#/lib/sanitize";
 import { formatAmount, formatCount, formatDate } from "#/lib/utils";
 import ProfileHeader from "#/routes/(platform)/-components/profile-header";
 import Section from "#/routes/(platform)/-components/section";
@@ -166,7 +167,7 @@ function Page() {
                     <StatusBadge kind={"proposal"} status={proposal.status} />
                   </div>
                   <div className={"mt-1 line-clamp-2 max-w-prose text-sm text-muted-foreground"}>
-                    {proposal.content}
+                    {toPlainText(proposal.content)}
                   </div>
                   <div className={"mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground"}>
                     <span>{formatDate(proposal.createdAt)}</span>

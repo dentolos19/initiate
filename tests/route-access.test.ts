@@ -123,6 +123,13 @@ beforeAll(async () => {
 
 afterAll(() => stop());
 
+test("a person's liked services show whether the viewer likes them, not the owner", async () => {
+  await bindings.DATABASE.prepare("INSERT INTO service_likes (userId, serviceId) VALUES ('buyer', 'live')").run();
+  const liked = async (viewer: string) => (await request(viewer, "/user/buyer/services")).json();
+  expect(await liked("buyer")).toMatchObject([{ id: "live", isLiked: true, likes: 1 }]);
+  expect(await liked("stranger")).toMatchObject([{ id: "live", isLiked: false, likes: 1 }]);
+});
+
 describe("private data", () => {
   test("never leaves list, search, and detail endpoints", async () => {
     const paths = [

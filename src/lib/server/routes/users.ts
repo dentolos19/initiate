@@ -167,6 +167,8 @@ users.get("/:id/organizations", async (c) => {
 
 // Get user's services
 users.get("/:id/services", async (c) => {
+  const auth = getAuth(c);
+
   const id = resolveUserId(c, c.req.param("id"));
 
   const { page, limit } = getPagination(c);
@@ -180,7 +182,7 @@ users.get("/:id/services", async (c) => {
       where: {
         userId: id,
       },
-      with: { service: serviceDetails(id) },
+      with: { service: serviceDetails(auth.userId) },
       orderBy: {
         createdAt: "desc",
       },
