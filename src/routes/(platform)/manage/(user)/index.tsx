@@ -31,6 +31,7 @@ import { useImageUpload } from "#/hooks/use-image-upload";
 import { authClient } from "#/lib/auth/auth";
 import type { User } from "#/lib/client/schema";
 import countries from "#/lib/options/countries";
+import { pageHead } from "#/lib/seo";
 import PasswordForm from "#/routes/(platform)/manage/(user)/-components/password-form";
 
 const schema = z.object({
@@ -46,7 +47,10 @@ const schema = z.object({
 
 type ProfileValues = z.infer<typeof schema>;
 
-export const Route = createFileRoute("/(platform)/manage/(user)/")({ component: Page });
+export const Route = createFileRoute("/(platform)/manage/(user)/")({
+  component: Page,
+  head: () => pageHead("Your Profile"),
+});
 
 function Page() {
   const backend = useBackend();

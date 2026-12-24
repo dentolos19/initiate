@@ -6,9 +6,18 @@ import { Button } from "#/components/ui/button";
 import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import useBackend from "#/hooks/use-backend";
 import type { CommunityPost } from "#/lib/client/community";
+import { publicHead } from "#/lib/seo";
 import PostList from "#/routes/(platform)/community/-components/post-list";
 
-export const Route = createFileRoute("/(platform)/community/problems/")({ component: Page });
+export const Route = createFileRoute("/(platform)/community/problems/")({
+  component: Page,
+  head: () =>
+    publicHead(
+      "/community/problems",
+      "Problem Statements",
+      "Business problems that people want solved. Read one and send a proposal.",
+    ),
+});
 
 function Page() {
   const backend = useBackend();

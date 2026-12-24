@@ -12,10 +12,14 @@ import useBackend from "#/hooks/use-backend";
 import { useRequest } from "#/hooks/use-request";
 import { useStateUrl } from "#/hooks/use-state-url";
 import type { Notification } from "#/lib/client/notifications";
+import { pageHead } from "#/lib/seo";
 import { formatDateTime } from "#/lib/utils";
 import NotificationDialog from "#/routes/(platform)/manage/(user)/notifications/-components/notification-dialog";
 
-export const Route = createFileRoute("/(platform)/manage/(user)/notifications/")({ component: Page });
+export const Route = createFileRoute("/(platform)/manage/(user)/notifications/")({
+  component: Page,
+  head: () => pageHead("Notifications"),
+});
 
 function Page() {
   const backend = useBackend();

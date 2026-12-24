@@ -9,11 +9,20 @@ import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "
 import useBackend from "#/hooks/use-backend";
 import { useStateUrl } from "#/hooks/use-state-url";
 import type { CommunityPost } from "#/lib/client/community";
+import { publicHead } from "#/lib/seo";
 import ProfileCard from "#/routes/(platform)/community/(posts)/-components/profile-card";
 import TopicsCard from "#/routes/(platform)/community/(posts)/-components/topics-card";
 import PostList from "#/routes/(platform)/community/-components/post-list";
 
-export const Route = createFileRoute("/(platform)/community/(posts)/")({ component: Page });
+export const Route = createFileRoute("/(platform)/community/(posts)/")({
+  component: Page,
+  head: () =>
+    publicHead(
+      "/community",
+      "Community",
+      "Questions, lessons, and problems from people who run and build for small businesses.",
+    ),
+});
 
 const feeds: Record<string, { description: string; empty: string; title: string }> = {
   following: {

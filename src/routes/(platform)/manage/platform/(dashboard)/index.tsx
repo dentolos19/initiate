@@ -6,8 +6,12 @@ import { Metric, Metrics } from "#/components/ui/metrics";
 import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import useBackend from "#/hooks/use-backend";
 import { useRequest } from "#/hooks/use-request";
+import { pageHead } from "#/lib/seo";
 
-export const Route = createFileRoute("/(platform)/manage/platform/(dashboard)/")({ component: Page });
+export const Route = createFileRoute("/(platform)/manage/platform/(dashboard)/")({
+  component: Page,
+  head: () => pageHead("Platform Dashboard"),
+});
 
 function Page() {
   const { admin } = useBackend();

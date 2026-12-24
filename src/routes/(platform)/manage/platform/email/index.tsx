@@ -11,8 +11,12 @@ import { Switch } from "#/components/ui/switch";
 import useBackend from "#/hooks/use-backend";
 import { useRequest } from "#/hooks/use-request";
 import type { EmailPreferences } from "#/lib/client/email";
+import { pageHead } from "#/lib/seo";
 
-export const Route = createFileRoute("/(platform)/manage/platform/email/")({ component: Page });
+export const Route = createFileRoute("/(platform)/manage/platform/email/")({
+  component: Page,
+  head: () => pageHead("Email"),
+});
 
 const types: { description: string; key: keyof EmailPreferences; required?: boolean; title: string }[] = [
   { description: "New articles and platform news.", key: "newsletters", title: "Newsletters" },

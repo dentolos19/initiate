@@ -4,8 +4,12 @@ import { ExternalLinkIcon } from "lucide-react";
 import { Button } from "#/components/ui/button";
 import { FormSection } from "#/components/ui/form-section";
 import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
+import { pageHead } from "#/lib/seo";
 
-export const Route = createFileRoute("/(platform)/manage/platform/email/analytics/")({ component: Page });
+export const Route = createFileRoute("/(platform)/manage/platform/email/analytics/")({
+  component: Page,
+  head: () => pageHead("Email Analytics"),
+});
 
 function Page() {
   return (

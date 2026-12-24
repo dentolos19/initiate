@@ -9,15 +9,22 @@ import { Button } from "#/components/ui/button";
 import Empty from "#/components/ui/empty";
 import { RichViewer } from "#/components/ui/rich-viewer";
 import useBackend from "#/hooks/use-backend";
+import { getListing } from "#/lib/client/listing.functions";
 import type { Organization, Service, ServicePlan } from "#/lib/client/schema";
 import domains from "#/lib/options/domains";
+import { pageHead, publicHead } from "#/lib/seo";
 import { cn, formatCount, formatPrice, formatPriceModel, getLabel } from "#/lib/utils";
 import ProfileHeader from "#/routes/(platform)/-components/profile-header";
 import Reviews, { type ReviewActions } from "#/routes/(platform)/-components/reviews";
 import Section from "#/routes/(platform)/-components/section";
 import SimilarSection from "#/routes/(platform)/services/$id/-components/similar-section";
 
-export const Route = createFileRoute("/(platform)/services/$id/")({ component: Page });
+export const Route = createFileRoute("/(platform)/services/$id/")({
+  loader: ({ params }) => getListing({ data: { kind: "service", id: params.id } }).catch(() => null),
+  component: Page,
+  head: ({ loaderData, params }) =>
+    loaderData ? publicHead(`/services/${params.id}`, loaderData.title, loaderData.description) : pageHead("Service"),
+});
 
 function Page() {
   const backend = useBackend();

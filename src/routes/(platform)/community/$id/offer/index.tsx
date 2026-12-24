@@ -25,6 +25,7 @@ import useSearchParams from "#/hooks/use-search-params";
 import { requireSession } from "#/lib/auth/guard";
 import type { CommunityPost } from "#/lib/client/community";
 import type { Organization } from "#/lib/client/schema";
+import { pageHead } from "#/lib/seo";
 import { notifyLoading } from "#/lib/utils";
 
 const schema = z.object({
@@ -38,6 +39,7 @@ const schema = z.object({
 export const Route = createFileRoute("/(platform)/community/$id/offer/")({
   beforeLoad: requireSession,
   component: Page,
+  head: () => pageHead("Send a Proposal"),
 });
 
 function Page() {

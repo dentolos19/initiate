@@ -28,10 +28,14 @@ import useBackend from "#/hooks/use-backend";
 import { useRequest } from "#/hooks/use-request";
 import { useStateUrl } from "#/hooks/use-state-url";
 import type { DashboardInsights } from "#/lib/client/dashboard";
+import { pageHead } from "#/lib/seo";
 import { formatDate, formatSums } from "#/lib/utils";
 import RevenueChart from "#/routes/(platform)/manage/organization/analytics/-components/revenue-chart";
 
-export const Route = createFileRoute("/(platform)/manage/organization/analytics/")({ component: Page });
+export const Route = createFileRoute("/(platform)/manage/organization/analytics/")({
+  component: Page,
+  head: () => pageHead("Organization Analytics"),
+});
 
 const periods = [
   { label: "Last 7 Days", value: "7" },

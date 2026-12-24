@@ -14,9 +14,13 @@ import { Textarea } from "#/components/ui/textarea";
 import useBackend from "#/hooks/use-backend";
 import { useRequest } from "#/hooks/use-request";
 import type { ResourceGrant } from "#/lib/client/schema";
+import { pageHead } from "#/lib/seo";
 import { toDateTimeInput } from "#/lib/utils";
 
-export const Route = createFileRoute("/(platform)/manage/platform/resources/grants/$id/")({ component: Page });
+export const Route = createFileRoute("/(platform)/manage/platform/resources/grants/$id/")({
+  component: Page,
+  head: () => pageHead("Edit Grant"),
+});
 
 function Page() {
   const { resources } = useBackend();

@@ -25,9 +25,13 @@ import { useRequest } from "#/hooks/use-request";
 import type { Service } from "#/lib/client/schema";
 import serviceStatus from "#/lib/options/service-status";
 import serviceTypes from "#/lib/options/service-types";
+import { pageHead } from "#/lib/seo";
 import { getLabel } from "#/lib/utils";
 
-export const Route = createFileRoute("/(platform)/manage/organization/services/")({ component: Page });
+export const Route = createFileRoute("/(platform)/manage/organization/services/")({
+  component: Page,
+  head: () => pageHead("Your Services"),
+});
 
 function Page() {
   const backend = useBackend();

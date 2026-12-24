@@ -16,6 +16,7 @@ import useBackend from "#/hooks/use-backend";
 import useSearchParams from "#/hooks/use-search-params";
 import { type Attachment, type Message, type MessageRoom, messageSchema } from "#/lib/client/messages";
 import type { RealtimeKitRoom } from "#/lib/client/realtimekit";
+import { pageHead } from "#/lib/seo";
 import { useMessagesContext } from "#/routes/(platform)/messages/-components/messages-context";
 import { formatDay, getPersonName, getRoomPeer } from "#/routes/(platform)/messages/-components/rooms";
 
@@ -30,7 +31,10 @@ const eventSchema = z.object({
   id: z.string().optional(),
 });
 
-export const Route = createFileRoute("/(platform)/messages/$id/")({ component: Page });
+export const Route = createFileRoute("/(platform)/messages/$id/")({
+  component: Page,
+  head: () => pageHead("Conversation"),
+});
 
 function Page() {
   const { id } = Route.useParams();

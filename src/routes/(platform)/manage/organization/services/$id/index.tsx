@@ -14,11 +14,15 @@ import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import useBackend from "#/hooks/use-backend";
 import type { Service } from "#/lib/client/schema";
+import { pageHead } from "#/lib/seo";
 import OverviewTab from "#/routes/(platform)/manage/organization/services/$id/-components/overview-tab";
 import PlansTab from "#/routes/(platform)/manage/organization/services/$id/-components/plans-tab";
 import { formSchema, type FormValues } from "#/routes/(platform)/manage/organization/services/$id/-form";
 
-export const Route = createFileRoute("/(platform)/manage/organization/services/$id/")({ component: Page });
+export const Route = createFileRoute("/(platform)/manage/organization/services/$id/")({
+  component: Page,
+  head: () => pageHead("Edit Service"),
+});
 
 function Page() {
   const backend = useBackend();

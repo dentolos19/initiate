@@ -8,8 +8,12 @@ import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import { authClient } from "#/lib/auth/auth";
+import { pageHead } from "#/lib/seo";
 
-export const Route = createFileRoute("/(platform)/manage/(user)/organization/new/")({ component: Page });
+export const Route = createFileRoute("/(platform)/manage/(user)/organization/new/")({
+  component: Page,
+  head: () => pageHead("New Organization"),
+});
 
 function Page() {
   const [name, setName] = useState("");

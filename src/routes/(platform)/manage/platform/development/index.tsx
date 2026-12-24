@@ -6,8 +6,12 @@ import { Button } from "#/components/ui/button";
 import { FormSection } from "#/components/ui/form-section";
 import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import useBackend from "#/hooks/use-backend";
+import { pageHead } from "#/lib/seo";
 
-export const Route = createFileRoute("/(platform)/manage/platform/development/")({ component: Page });
+export const Route = createFileRoute("/(platform)/manage/platform/development/")({
+  component: Page,
+  head: () => pageHead("Development"),
+});
 
 function Page() {
   const backend = useBackend();

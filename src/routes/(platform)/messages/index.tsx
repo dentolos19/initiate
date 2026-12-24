@@ -2,8 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { MessageCircleIcon } from "lucide-react";
 
 import Empty from "#/components/ui/empty";
+import { pageHead } from "#/lib/seo";
 
-export const Route = createFileRoute("/(platform)/messages/")({ component: Page });
+export const Route = createFileRoute("/(platform)/messages/")({ component: Page, head: () => pageHead("Messages") });
 
 function Page() {
   return (

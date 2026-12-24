@@ -3,6 +3,7 @@ import { createRootRoute, HeadContent, Outlet, ScriptOnce, Scripts } from "@tans
 import AppProvider from "#/components/app-provider";
 import ConceptNotice from "#/components/concept-notice";
 import { Toaster } from "#/components/ui/sonner";
+import { siteLinks, siteMeta } from "#/lib/seo";
 
 import styles from "../styles.css?url";
 
@@ -30,16 +31,9 @@ export const Route = createRootRoute({
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { name: "theme-color", content: "#ffffff" },
-      { title: "Initiate" },
-      {
-        name: "description",
-        content: "Discover collaborators, services, and practical resources for your next venture.",
-      },
+      ...siteMeta,
     ],
-    links: [
-      { rel: "stylesheet", href: styles },
-      { rel: "icon", href: "/assets/logo.png", type: "image/png" },
-    ],
+    links: [...siteLinks, { rel: "stylesheet", href: styles }],
   }),
   component: Root,
   shellComponent: Document,

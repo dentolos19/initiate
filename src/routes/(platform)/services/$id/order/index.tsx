@@ -24,6 +24,7 @@ import useBackend from "#/hooks/use-backend";
 import useSearchParams from "#/hooks/use-search-params";
 import { requireSession } from "#/lib/auth/guard";
 import type { Service, ServicePlan } from "#/lib/client/schema";
+import { pageHead } from "#/lib/seo";
 import { formatPrice, formatPriceModel } from "#/lib/utils";
 
 const schema = z.object({
@@ -33,6 +34,7 @@ const schema = z.object({
 export const Route = createFileRoute("/(platform)/services/$id/order/")({
   beforeLoad: requireSession,
   component: Page,
+  head: () => pageHead("Order a Service"),
 });
 
 function Page() {

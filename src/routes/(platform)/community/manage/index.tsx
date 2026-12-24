@@ -4,8 +4,12 @@ import { useSession } from "#/components/providers/session";
 import { Button } from "#/components/ui/button";
 import Empty from "#/components/ui/empty";
 import { PageHeader, PageShell, PageTitle } from "#/components/ui/page";
+import { pageHead } from "#/lib/seo";
 
-export const Route = createFileRoute("/(platform)/community/manage/")({ component: Page });
+export const Route = createFileRoute("/(platform)/community/manage/")({
+  component: Page,
+  head: () => pageHead("Manage Posts"),
+});
 
 function Page() {
   const { user } = useSession();

@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import StandaloneFrame from "#/components/standalone-frame";
+import { pageHead } from "#/lib/seo";
 import { AuthForm } from "#/routes/(public)/auth/-components/auth-form";
 
-export const Route = createFileRoute("/(public)/auth/")({ component: Page });
+export const Route = createFileRoute("/(public)/auth/")({ component: Page, head: () => pageHead("Sign In") });
 
 function Page() {
   return (

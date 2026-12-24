@@ -9,10 +9,19 @@ import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "
 import useBackend from "#/hooks/use-backend";
 import type { Service } from "#/lib/client/schema";
 import domains from "#/lib/options/domains";
+import { publicHead } from "#/lib/seo";
 import Section from "#/routes/(platform)/-components/section";
 import ServiceGrid, { ServiceGridSkeleton } from "#/routes/(platform)/-components/service-grid";
 
-export const Route = createFileRoute("/(platform)/market/")({ component: Page });
+export const Route = createFileRoute("/(platform)/market/")({
+  component: Page,
+  head: () =>
+    publicHead(
+      "/market",
+      "Market",
+      "AI and software services from the people who build them, sorted by what they help with.",
+    ),
+});
 
 const shelves = [
   {

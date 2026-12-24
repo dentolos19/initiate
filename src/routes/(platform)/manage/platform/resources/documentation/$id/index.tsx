@@ -13,8 +13,12 @@ import { RichEditor } from "#/components/ui/rich-editor";
 import useBackend from "#/hooks/use-backend";
 import { useRequest } from "#/hooks/use-request";
 import type { ResourceDocumentation } from "#/lib/client/schema";
+import { pageHead } from "#/lib/seo";
 
-export const Route = createFileRoute("/(platform)/manage/platform/resources/documentation/$id/")({ component: Page });
+export const Route = createFileRoute("/(platform)/manage/platform/resources/documentation/$id/")({
+  component: Page,
+  head: () => pageHead("Edit Guide"),
+});
 
 function Page() {
   const { resources } = useBackend();

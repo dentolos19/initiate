@@ -14,12 +14,19 @@ import { PageShell } from "#/components/ui/page";
 import { RichViewer } from "#/components/ui/rich-viewer";
 import useBackend from "#/hooks/use-backend";
 import { useRequest } from "#/hooks/use-request";
+import { getListing } from "#/lib/client/listing.functions";
+import { pageHead, publicHead } from "#/lib/seo";
 import { cn, formatAmount, formatCount, formatDate } from "#/lib/utils";
 import CommentSection from "#/routes/(platform)/community/$id/-components/comment-section";
 import ProposalSection from "#/routes/(platform)/community/$id/-components/proposal-section";
 import { sharePost } from "#/routes/(platform)/community/-components/share-post";
 
-export const Route = createFileRoute("/(platform)/community/$id/")({ component: Page });
+export const Route = createFileRoute("/(platform)/community/$id/")({
+  loader: ({ params }) => getListing({ data: { kind: "post", id: params.id } }).catch(() => null),
+  component: Page,
+  head: ({ loaderData, params }) =>
+    loaderData ? publicHead(`/community/${params.id}`, loaderData.title, loaderData.description) : pageHead("Post"),
+});
 
 function Page() {
   const backend = useBackend();

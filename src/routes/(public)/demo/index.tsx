@@ -2,13 +2,22 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeftIcon } from "lucide-react";
 
 import { Button } from "#/components/ui/button";
+import { publicHead } from "#/lib/seo";
 import End from "#/routes/(public)/demo/-components/end";
 import Messaging from "#/routes/(public)/demo/-components/messaging";
 import Search from "#/routes/(public)/demo/-components/search";
 import Services from "#/routes/(public)/demo/-components/services";
 import Structure from "#/routes/(public)/demo/-components/structure";
 
-export const Route = createFileRoute("/(public)/demo/")({ component: Page });
+export const Route = createFileRoute("/(public)/demo/")({
+  component: Page,
+  head: () =>
+    publicHead(
+      "/demo",
+      "How Initiate Works",
+      "Follow one business problem from the first search to a finished project.",
+    ),
+});
 
 function Page() {
   return (

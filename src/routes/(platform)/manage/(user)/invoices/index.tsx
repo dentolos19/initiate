@@ -7,10 +7,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import useBackend from "#/hooks/use-backend";
 import { useRequest } from "#/hooks/use-request";
 import { useStateUrl } from "#/hooks/use-state-url";
+import { pageHead } from "#/lib/seo";
 import { formatSums } from "#/lib/utils";
 import InvoiceTable from "#/routes/(platform)/manage/(user)/invoices/-components/invoice-table";
 
-export const Route = createFileRoute("/(platform)/manage/(user)/invoices/")({ component: Page });
+export const Route = createFileRoute("/(platform)/manage/(user)/invoices/")({
+  component: Page,
+  head: () => pageHead("Invoices"),
+});
 
 const filters = [
   { label: "All", value: "all" },

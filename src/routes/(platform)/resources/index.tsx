@@ -2,10 +2,15 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
+import { publicHead } from "#/lib/seo";
 import DocumentationTab from "#/routes/(platform)/resources/-components/documentation-tab";
 import GrantsTab from "#/routes/(platform)/resources/-components/grants-tab";
 
-export const Route = createFileRoute("/(platform)/resources/")({ component: Page });
+export const Route = createFileRoute("/(platform)/resources/")({
+  component: Page,
+  head: () =>
+    publicHead("/resources", "Resources", "Business grants and short guides for small and medium-sized businesses."),
+});
 
 function Page() {
   return (

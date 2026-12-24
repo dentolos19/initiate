@@ -12,11 +12,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import useBackend from "#/hooks/use-backend";
 import useSearchParams from "#/hooks/use-search-params";
 import type { Organization, Service, User } from "#/lib/client/schema";
+import { pageHead } from "#/lib/seo";
 import OrganizationCard from "#/routes/(platform)/-components/organization-card";
 import ServiceGrid, { ServiceGridSkeleton } from "#/routes/(platform)/-components/service-grid";
 import UserCard from "#/routes/(platform)/-components/user-card";
 
-export const Route = createFileRoute("/(platform)/search/")({ component: Page });
+export const Route = createFileRoute("/(platform)/search/")({ component: Page, head: () => pageHead("Search") });
 
 const tabs = ["services", "organizations", "users"] as const;
 

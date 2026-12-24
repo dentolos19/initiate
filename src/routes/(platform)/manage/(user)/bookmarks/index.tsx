@@ -2,9 +2,13 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
+import { pageHead } from "#/lib/seo";
 import LikesTab from "#/routes/(platform)/manage/(user)/bookmarks/-components/likes-tab";
 
-export const Route = createFileRoute("/(platform)/manage/(user)/bookmarks/")({ component: Page });
+export const Route = createFileRoute("/(platform)/manage/(user)/bookmarks/")({
+  component: Page,
+  head: () => pageHead("Bookmarks"),
+});
 
 function Page() {
   return (

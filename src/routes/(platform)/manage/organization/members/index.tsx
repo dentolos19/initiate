@@ -10,6 +10,7 @@ import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "
 import { Skeleton } from "#/components/ui/skeleton";
 import { useRequest } from "#/hooks/use-request";
 import { authClient } from "#/lib/auth/auth";
+import { pageHead } from "#/lib/seo";
 
 type Member = {
   id: string;
@@ -19,7 +20,10 @@ type Member = {
 
 const roles: Record<string, string> = { admin: "Admin", member: "Member", owner: "Owner" };
 
-export const Route = createFileRoute("/(platform)/manage/organization/members/")({ component: Page });
+export const Route = createFileRoute("/(platform)/manage/organization/members/")({
+  component: Page,
+  head: () => pageHead("Members"),
+});
 
 function Page() {
   const { organization } = useSession();

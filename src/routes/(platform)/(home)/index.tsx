@@ -13,11 +13,12 @@ import useBackend from "#/hooks/use-backend";
 import type { CommunityPost } from "#/lib/client/community";
 import type { Service } from "#/lib/client/schema";
 import domains from "#/lib/options/domains";
+import { homeHead } from "#/lib/seo";
 import { formatAmount } from "#/lib/utils";
 import Section from "#/routes/(platform)/-components/section";
 import ServiceGrid, { ServiceGridSkeleton } from "#/routes/(platform)/-components/service-grid";
 
-export const Route = createFileRoute("/(platform)/(home)/")({ component: Page });
+export const Route = createFileRoute("/(platform)/(home)/")({ component: Page, head: homeHead });
 
 // Real sentences show people that they can describe a problem instead of guessing a keyword.
 const examples = domains.slice(0, 4).map((domain) => domain.search);

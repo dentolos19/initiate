@@ -1,5 +1,5 @@
 User-agent: *
 Allow: /
 Disallow: /api/
-Disallow: /manage
-Disallow: /messages
+
+Sitemap: https://initiate.dennise.me/sitemap.xml

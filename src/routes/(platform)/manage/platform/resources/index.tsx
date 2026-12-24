@@ -9,12 +9,16 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import useBackend from "#/hooks/use-backend";
 import { useRequest } from "#/hooks/use-request";
 import { useStateUrl } from "#/hooks/use-state-url";
+import { pageHead } from "#/lib/seo";
 import DeleteDialog, {
   type DeleteTarget,
 } from "#/routes/(platform)/manage/platform/resources/-components/delete-dialog";
 import ResourceTable from "#/routes/(platform)/manage/platform/resources/-components/resource-table";
 
-export const Route = createFileRoute("/(platform)/manage/platform/resources/")({ component: Page });
+export const Route = createFileRoute("/(platform)/manage/platform/resources/")({
+  component: Page,
+  head: () => pageHead("Manage Resources"),
+});
 
 function Page() {
   const { resources } = useBackend();

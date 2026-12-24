@@ -14,11 +14,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import useBackend from "#/hooks/use-backend";
 import { useRequest } from "#/hooks/use-request";
 import { toPlainText } from "#/lib/sanitize";
+import { pageHead } from "#/lib/seo";
 import { formatAmount, formatCount, formatDate } from "#/lib/utils";
 import ProfileHeader from "#/routes/(platform)/-components/profile-header";
 import Section from "#/routes/(platform)/-components/section";
 
-export const Route = createFileRoute("/(platform)/users/$id/")({ component: Page });
+export const Route = createFileRoute("/(platform)/users/$id/")({ component: Page, head: () => pageHead("Profile") });
 
 function Page() {
   const backend = useBackend();

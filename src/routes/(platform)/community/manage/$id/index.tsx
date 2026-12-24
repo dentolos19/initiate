@@ -23,6 +23,7 @@ import useSearchParams from "#/hooks/use-search-params";
 import { requireSession } from "#/lib/auth/guard";
 import type { CommunityPost } from "#/lib/client/community";
 import topicsValues from "#/lib/options/topics";
+import { pageHead } from "#/lib/seo";
 import { notifyLoading } from "#/lib/utils";
 
 const schema = z.object({
@@ -39,6 +40,7 @@ const schema = z.object({
 export const Route = createFileRoute("/(platform)/community/manage/$id/")({
   beforeLoad: requireSession,
   component: Page,
+  head: () => pageHead("Edit Post"),
 });
 
 function Page() {

@@ -8,11 +8,13 @@ import Empty from "#/components/ui/empty";
 import useSearchParams from "#/hooks/use-search-params";
 import { requireSession } from "#/lib/auth/guard";
 import { getAuthDestination } from "#/lib/auth/redirect";
+import { pageHead } from "#/lib/seo";
 import ProfileOnboarding from "#/routes/(public)/onboarding/-components/profile-onboarding";
 
 export const Route = createFileRoute("/(public)/onboarding/")({
   beforeLoad: requireSession,
   component: Page,
+  head: () => pageHead("Set Up Your Account"),
 });
 
 function Page() {

@@ -3,10 +3,11 @@ import { ExternalLinkIcon } from "lucide-react";
 import { useEffect } from "react";
 
 import { Button } from "#/components/ui/button";
+import { pageHead } from "#/lib/seo";
 
 const termsUrl = "https://docs.google.com/document/d/1J7slDBSx0vYs_axneAgskUaDcfYK0ZgM3DMXBcqptyA/edit?usp=sharing";
 
-export const Route = createFileRoute("/terms/")({ component: Page });
+export const Route = createFileRoute("/terms/")({ component: Page, head: () => pageHead("Terms of Service") });
 
 function Page() {
   useEffect(() => {

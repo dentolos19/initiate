@@ -10,10 +10,17 @@ import useBackend from "#/hooks/use-backend";
 import useSearchParams from "#/hooks/use-search-params";
 import type { Service } from "#/lib/client/schema";
 import domains from "#/lib/options/domains";
+import { pageHead, publicHead } from "#/lib/seo";
 import { getLabel } from "#/lib/utils";
 import ServiceGrid, { ServiceGridSkeleton } from "#/routes/(platform)/-components/service-grid";
 
-export const Route = createFileRoute("/(platform)/market/tags/$id/")({ component: Page });
+export const Route = createFileRoute("/(platform)/market/tags/$id/")({
+  component: Page,
+  head: ({ params }) => {
+    const tag = domains.find((domain) => domain.value === params.id);
+    return tag ? publicHead(`/market/tags/${tag.value}`, tag.label, tag.description) : pageHead("Market");
+  },
+});
 
 const pageSize = 24;
 

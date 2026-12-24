@@ -14,11 +14,15 @@ import useBackend from "#/hooks/use-backend";
 import useSearchParams from "#/hooks/use-search-params";
 import type { Comparison } from "#/lib/client/market";
 import type { Service } from "#/lib/client/schema";
+import { pageHead } from "#/lib/seo";
 
 const limit = 5;
 const storageKey = "comparisonIds";
 
-export const Route = createFileRoute("/(platform)/services/compare/")({ component: Page });
+export const Route = createFileRoute("/(platform)/services/compare/")({
+  component: Page,
+  head: () => pageHead("Compare Services"),
+});
 
 function readIds(): string[] {
   try {

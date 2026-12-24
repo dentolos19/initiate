@@ -14,9 +14,13 @@ import StatusBadge from "#/components/ui/status-badge";
 import useBackend from "#/hooks/use-backend";
 import { useRequest } from "#/hooks/use-request";
 import { formatCard, formatExpiry, isValidCard, isValidExpiry } from "#/lib/card";
+import { pageHead } from "#/lib/seo";
 import { formatAmount, formatDate, getOrderTitle } from "#/lib/utils";
 
-export const Route = createFileRoute("/(platform)/manage/(user)/invoices/$id/")({ component: Page });
+export const Route = createFileRoute("/(platform)/manage/(user)/invoices/$id/")({
+  component: Page,
+  head: () => pageHead("Invoice"),
+});
 
 const outcomes: Record<string, { amount: string; text: string; title: string }> = {
   draft: {

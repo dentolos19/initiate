@@ -28,6 +28,7 @@ import { RichEditor } from "#/components/ui/rich-editor";
 import useBackend from "#/hooks/use-backend";
 import { useImageUpload } from "#/hooks/use-image-upload";
 import industries from "#/lib/options/industries";
+import { pageHead } from "#/lib/seo";
 
 const schema = z.object({
   id: z.string(),
@@ -43,7 +44,10 @@ const schema = z.object({
   description: z.string().optional(),
 });
 
-export const Route = createFileRoute("/(platform)/manage/organization/(main)/")({ component: Page });
+export const Route = createFileRoute("/(platform)/manage/organization/(main)/")({
+  component: Page,
+  head: () => pageHead("Organization Profile"),
+});
 
 function Page() {
   const backend = useBackend();

@@ -9,15 +9,24 @@ import { Button } from "#/components/ui/button";
 import Empty from "#/components/ui/empty";
 import { RichViewer } from "#/components/ui/rich-viewer";
 import useBackend from "#/hooks/use-backend";
+import { getListing } from "#/lib/client/listing.functions";
 import type { Organization, Service } from "#/lib/client/schema";
 import domains from "#/lib/options/domains";
+import { pageHead, publicHead } from "#/lib/seo";
 import { cn, formatCount, getLabel } from "#/lib/utils";
 import ProfileHeader from "#/routes/(platform)/-components/profile-header";
 import Reviews, { type ReviewActions } from "#/routes/(platform)/-components/reviews";
 import Section from "#/routes/(platform)/-components/section";
 import ServiceGrid, { ServiceGridSkeleton } from "#/routes/(platform)/-components/service-grid";
 
-export const Route = createFileRoute("/(platform)/organizations/$id/")({ component: Page });
+export const Route = createFileRoute("/(platform)/organizations/$id/")({
+  loader: ({ params }) => getListing({ data: { kind: "organization", id: params.id } }).catch(() => null),
+  component: Page,
+  head: ({ loaderData, params }) =>
+    loaderData
+      ? publicHead(`/organizations/${params.id}`, loaderData.title, loaderData.description)
+      : pageHead("Organization"),
+});
 
 function Page() {
   const backend = useBackend();

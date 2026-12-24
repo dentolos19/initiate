@@ -3,6 +3,7 @@ import { ArrowUpRightIcon } from "lucide-react";
 
 import { Button } from "#/components/ui/button";
 import { PageShell } from "#/components/ui/page";
+import { publicHead } from "#/lib/seo";
 
 const team = [
   {
@@ -58,7 +59,15 @@ const sides = [
   },
 ];
 
-export const Route = createFileRoute("/(platform)/about/")({ component: Page });
+export const Route = createFileRoute("/(platform)/about/")({
+  component: Page,
+  head: () =>
+    publicHead(
+      "/about",
+      "About",
+      "Why Initiate exists, and how businesses and service providers use it to get work done.",
+    ),
+});
 
 function Page() {
   return (
