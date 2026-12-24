@@ -17,7 +17,6 @@ export function createDatabase(connection: D1Database) {
   return drizzle(connection, { relations });
 }
 
-export const createDrizzleDatabase = createDatabase;
 export type AppDatabase = ReturnType<typeof createDatabase>;
 
 export function runWithDatabase<T>(database: AppDatabase, vectorIndex: VectorizeIndex | undefined, callback: () => T) {

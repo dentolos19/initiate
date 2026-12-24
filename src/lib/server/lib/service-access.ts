@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 
+import { database } from "#/lib/database/database.server.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
-import { database } from "#/lib/server/integrations/database.js";
 import { checkMembership } from "#/lib/server/lib/utils.js";
 
 /** Loads a service and whether the caller belongs to the organization that owns it. */

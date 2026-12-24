@@ -1,10 +1,10 @@
 import { DurableObject } from "cloudflare:workers";
 import z from "zod";
 
+import { createDatabase } from "#/lib/database/database.server.js";
 import { publicUser } from "#/lib/database/query-fragments.js";
 import { message as messageTable } from "#/lib/database/schema.js";
 import { HttpError, logError } from "#/lib/http.server.js";
-import { createDatabase } from "#/lib/server/integrations/database.js";
 import { ownedMessage } from "#/lib/server/lib/owned-message.js";
 import { canAccessRoom } from "#/lib/server/lib/room-access.js";
 import { attachmentSchema } from "#/lib/server/lib/schema.js";

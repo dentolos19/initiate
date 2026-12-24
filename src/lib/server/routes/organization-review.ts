@@ -1,10 +1,10 @@
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 
+import { database } from "#/lib/database/database.server.js";
 import { publicUser } from "#/lib/database/query-fragments.js";
 import { organizationReview } from "#/lib/database/schema.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
-import { database } from "#/lib/server/integrations/database.js";
 import { reviewSchema } from "#/lib/server/lib/schema.js";
 import { checkMembership } from "#/lib/server/lib/utils.js";
 

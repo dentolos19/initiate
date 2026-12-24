@@ -1,7 +1,7 @@
 import server from "@tanstack/react-start/server-entry";
 
+import { createDatabase } from "#/lib/database/database.server";
 import { logError, secureResponse } from "#/lib/http.server";
-import { createDatabase } from "#/lib/server/integrations/database";
 import { deliverNotification, type NotificationMessage } from "#/lib/server/integrations/notification";
 
 export { Messenger } from "#/lib/server/integrations/cloudflare/messenger";

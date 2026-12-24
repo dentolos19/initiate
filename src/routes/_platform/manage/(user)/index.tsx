@@ -38,11 +38,6 @@ const schema = z.object({
   tagline: z.string().max(160, "Keep your tagline under 160 characters.").optional(),
 });
 
-/** Older profiles hold a country code, and the list works with names. */
-function getCountryName(location: string | null | undefined) {
-  return countries.find((country) => country.value === location)?.label ?? location ?? "";
-}
-
 type ProfileValues = z.infer<typeof schema>;
 
 export const Route = createFileRoute("/_platform/manage/(user)/")({ component: Page });
@@ -115,7 +110,7 @@ function Page() {
           firstName: currentUser.firstName,
           imageUrl: currentUser.imageUrl ?? "",
           lastName: currentUser.lastName,
-          location: getCountryName(currentUser.location),
+          location: currentUser.location ?? "",
           prompt: currentUser.prompt ?? "",
           tagline: currentUser.tagline ?? "",
         });

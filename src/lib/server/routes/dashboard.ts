@@ -3,12 +3,12 @@ import { and, eq, gte } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 
+import { database } from "#/lib/database/database.server.js";
 import { publicOrganization, serviceCountExtras } from "#/lib/database/query-fragments.js";
 import { order } from "#/lib/database/schema.js";
 import { logError } from "#/lib/http.server.js";
 import { sumByCurrency } from "#/lib/money.js";
 import { generationOptions } from "#/lib/server/integrations/ai.js";
-import { database } from "#/lib/server/integrations/database.js";
 import { checkMembership, getOrganization, getUser } from "#/lib/server/lib/utils.js";
 import { createLimitMiddleware } from "#/lib/server/middlewares.js";
 import { getOrderTitle } from "#/lib/utils.js";

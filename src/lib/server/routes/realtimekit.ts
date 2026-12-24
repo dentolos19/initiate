@@ -2,10 +2,10 @@ import { and, eq, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 
+import { database } from "#/lib/database/database.server.js";
 import { call as callTable, callParticipant } from "#/lib/database/schema.js";
 import { REALTIMEKIT_PRESET_NAME } from "#/lib/server/environment.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
-import { database } from "#/lib/server/integrations/database.js";
 import { realtimeKitRequest } from "#/lib/server/integrations/realtimekit.js";
 import { canAccessRoom } from "#/lib/server/lib/room-access.js";
 import { checkMembership } from "#/lib/server/lib/utils.js";

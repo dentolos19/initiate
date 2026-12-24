@@ -2,10 +2,10 @@ import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import z from "zod";
 
+import { database } from "#/lib/database/database.server.js";
 import { communityPostCountExtras, publicOrganization, publicUser } from "#/lib/database/query-fragments.js";
 import { communityProposal, order } from "#/lib/database/schema.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
-import { database } from "#/lib/server/integrations/database.js";
 import { checkMembership, getPagination } from "#/lib/server/lib/utils.js";
 
 const communityProblems = new Hono();

@@ -16,7 +16,6 @@ const AdvisorContext = createContext<{
   showAdvisorButton: () => void;
   hideAdvisorButton: () => void;
   showAdvisorPopover: () => void;
-  hideAdvisorPopover: () => void;
   showAdvisorDialog: () => void;
   hideAdvisorDialog: () => void;
   generateSummaryAndApply: (callback?: (summary: string) => void) => Promise<void>;
@@ -27,7 +26,6 @@ const AdvisorContext = createContext<{
   showAdvisorButton: () => {},
   hideAdvisorButton: () => {},
   showAdvisorPopover: () => {},
-  hideAdvisorPopover: () => {},
   showAdvisorDialog: () => {},
   hideAdvisorDialog: () => {},
   generateSummaryAndApply: async () => {},
@@ -81,10 +79,6 @@ export default function AdvisorProvider(props: LayoutProps) {
     setDialogOpen(false);
   }
 
-  function hideAdvisorPopover() {
-    setPopoverOpen(false);
-  }
-
   function showAdvisorDialog() {
     setDialogOpen(true);
     setPopoverOpen(false);
@@ -133,7 +127,6 @@ export default function AdvisorProvider(props: LayoutProps) {
         showAdvisorButton,
         hideAdvisorButton,
         showAdvisorPopover,
-        hideAdvisorPopover,
         showAdvisorDialog,
         hideAdvisorDialog,
         generateSummaryAndApply,

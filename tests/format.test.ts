@@ -77,10 +77,8 @@ test("reads a byte range that lists the keys it did not use", () => {
   expect(getByteRange({ suffix: 30 }, 10)).toEqual({ length: 10, offset: 0 });
 });
 
-test("titles an order by its service, then its own name, then what was proposed", () => {
-  const description = "Faster address step";
-  expect(getOrderTitle({ description, name: "Order", service: { name: "Support Chat" } })).toBe("Support Chat");
-  expect(getOrderTitle({ description, name: "Checkout review", service: null })).toBe("Checkout review");
-  expect(getOrderTitle({ description, name: "Order" })).toBe(description);
+test("titles an order by its service, then its own name", () => {
+  expect(getOrderTitle({ name: "Order", service: { name: "Support Chat" } })).toBe("Support Chat");
+  expect(getOrderTitle({ name: "Checkout review", service: null })).toBe("Checkout review");
   expect(getOrderTitle({})).toBe("Order");
 });

@@ -5,8 +5,6 @@ import { currencySchema, organizationSchema, servicePlanSchema, serviceSchema, u
 
 export const orderMilestoneStatusSchema = z.enum(["draft", "pending", "in_progress", "completed", "cancelled"]);
 
-export type OrderMilestoneStatus = z.infer<typeof orderMilestoneStatusSchema>;
-
 export const orderSchema = z.object({
   id: z.string(),
   userId: z.string().nullish(),

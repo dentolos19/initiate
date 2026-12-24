@@ -1,10 +1,10 @@
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 
+import { createDatabase } from "#/lib/database/database.server.js";
 import { HttpError, logError } from "#/lib/http.server.js";
 import { withinLimit } from "#/lib/rate-limit.server.js";
 import { createAuth } from "#/lib/server/integrations/auth.js";
-import { createDatabase } from "#/lib/server/integrations/database.js";
 import { resolveOrganizationAccess } from "#/lib/server/lib/organization-access.js";
 import { getCallerKey } from "#/lib/server/lib/utils.js";
 

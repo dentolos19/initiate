@@ -2,6 +2,7 @@ import { or, sql } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { Context } from "hono";
 
+import { database, insertEmbedding, searchEmbeddings } from "#/lib/database/database.server.js";
 import {
   communityPostCountExtras,
   organizationCountExtras,
@@ -14,7 +15,6 @@ import { communityPost } from "#/lib/database/schema.js";
 import { logError } from "#/lib/http.server.js";
 import { withinLimit } from "#/lib/rate-limit.server.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
-import { database, insertEmbedding, searchEmbeddings } from "#/lib/server/integrations/database.js";
 
 const MAX_PAGE_SIZE = 100;
 const MAX_QUERY_LENGTH = 200;

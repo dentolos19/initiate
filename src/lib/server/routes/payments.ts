@@ -2,6 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 
+import { database } from "#/lib/database/database.server.js";
 import { publicOrganization } from "#/lib/database/query-fragments.js";
 import {
   orderInvoice,
@@ -11,7 +12,6 @@ import {
   paymentRefund,
 } from "#/lib/database/schema.js";
 import { sumByCurrency } from "#/lib/money.js";
-import { database } from "#/lib/server/integrations/database.js";
 import { createPaymentReference, ensurePaymentAccount } from "#/lib/server/lib/payments.js";
 import { checkMembership, getOrganization, getUser } from "#/lib/server/lib/utils.js";
 
@@ -50,7 +50,7 @@ async function getIntent(invoice: typeof orderInvoice.$inferSelect) {
       customerReference: invoice.customerReference,
       invoiceId: invoice.id,
       paymentAccountId: invoice.paymentAccountId,
-      status: invoice.status === "paid" || invoice.status === "refunded" ? "succeeded" : "requires_payment_method",
+      status: "requires_payment_method",
     })
     .onConflictDoNothing({ target: paymentIntent.invoiceId })
     .returning();
@@ -205,33 +205,15 @@ payments.post("/invoices/:invoiceId/refund", async (c) => {
     where: { invoiceId: invoice.id, status: "succeeded" },
     orderBy: { createdAt: "desc" },
   });
-  const intent = charge ? undefined : await getIntent(invoice);
-  const chargeId = charge?.id ?? createPaymentReference("charge");
+  if (!charge) return c.json({ message: "No payment was found for this invoice." }, 400);
+  const chargeId = charge.id;
   const refundId = createPaymentReference("refund");
-  // A legacy charge is inserted immediately after the status update, only when that update succeeded.
   const [updatedInvoices] = await database.batch([
     database
       .update(orderInvoice)
       .set({ status: "refunded" })
       .where(and(eq(orderInvoice.id, invoice.id), eq(orderInvoice.status, "paid")))
       .returning(),
-    ...(intent
-      ? [
-          database.insert(paymentCharge).select(
-            database
-              .select({
-                id: sql<string>`${chargeId}`.as("id"),
-                amount: orderInvoice.amount,
-                currency: orderInvoice.currency,
-                invoiceId: orderInvoice.id,
-                paymentIntentId: sql<string>`${intent.id}`.as("paymentIntentId"),
-                status: sql<string>`${"succeeded"}`.as("status"),
-              })
-              .from(orderInvoice)
-              .where(and(eq(orderInvoice.id, invoice.id), sql`changes() = 1`)),
-          ),
-        ]
-      : []),
     database.insert(paymentRefund).select(
       database
         .select({
@@ -245,27 +227,6 @@ payments.post("/invoices/:invoiceId/refund", async (c) => {
         .from(orderInvoice)
         .where(and(eq(orderInvoice.id, invoice.id), sql`changes() = 1`)),
     ),
-    ...(intent
-      ? [
-          database
-            .update(paymentIntent)
-            .set({ latestChargeId: chargeId, status: "succeeded", updatedAt: new Date() })
-            .where(and(eq(paymentIntent.id, intent.id), sql`changes() = 1`)),
-          database.insert(paymentBalanceTransaction).select(
-            database
-              .select({
-                id: sql<string>`${createPaymentReference("transaction")}`.as("id"),
-                amount: paymentCharge.amount,
-                currency: paymentCharge.currency,
-                paymentAccountId: sql<string>`${invoice.paymentAccountId}`.as("paymentAccountId"),
-                sourceId: paymentCharge.id,
-                type: sql<string>`${"charge"}`.as("type"),
-              })
-              .from(paymentCharge)
-              .where(and(eq(paymentCharge.id, chargeId), sql`changes() = 1`)),
-          ),
-        ]
-      : []),
     database
       .update(paymentCharge)
       .set({ refundedAmount: invoice.amount })

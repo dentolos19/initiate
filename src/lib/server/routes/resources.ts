@@ -2,9 +2,9 @@ import { eq } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 
+import { database, insertEmbedding } from "#/lib/database/database.server.js";
 import { resourceDocumentation, resourceGrant } from "#/lib/database/schema.js";
 import { HttpError } from "#/lib/http.server.js";
-import { database, insertEmbedding } from "#/lib/server/integrations/database.js";
 import { indexEmbeddings } from "#/lib/server/lib/embeddings.js";
 import { getUser } from "#/lib/server/lib/utils.js";
 import { createLimitMiddleware } from "#/lib/server/middlewares.js";

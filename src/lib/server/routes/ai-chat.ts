@@ -11,11 +11,11 @@ import {
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 
+import { database } from "#/lib/database/database.server.js";
 import { HttpError, logError } from "#/lib/http.server.js";
 import { sumByCurrency } from "#/lib/money.js";
 import { generationOptions } from "#/lib/server/integrations/ai.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
-import { database } from "#/lib/server/integrations/database.js";
 import { createCommunityPost, getOrganization, searchGrants, searchServices } from "#/lib/server/lib/utils.js";
 import { createLimitMiddleware } from "#/lib/server/middlewares.js";
 import { getOrderTitle } from "#/lib/utils.js";

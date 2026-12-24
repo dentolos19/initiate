@@ -3,10 +3,10 @@ import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import z from "zod";
 
+import { database, searchEmbeddings } from "#/lib/database/database.server.js";
 import { publicOrganization, serviceCountExtras } from "#/lib/database/query-fragments.js";
 import { generationOptions } from "#/lib/server/integrations/ai.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
-import { database, searchEmbeddings } from "#/lib/server/integrations/database.js";
 import { generateEmbedding } from "#/lib/server/lib/embeddings.js";
 import { getPagination, getUser } from "#/lib/server/lib/utils.js";
 import { createLimitMiddleware } from "#/lib/server/middlewares.js";

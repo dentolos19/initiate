@@ -1,7 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 
+import { database } from "#/lib/database/database.server.js";
 import { organization as organizationTable } from "#/lib/database/schema.js";
-import { database } from "#/lib/server/integrations/database.js";
 
 export function createPaymentReference(
   prefix: "account" | "charge" | "customer" | "invoice" | "intent" | "price" | "product" | "refund" | "transaction",

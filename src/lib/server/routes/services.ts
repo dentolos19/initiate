@@ -2,12 +2,12 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 
+import { database, insertEmbedding, searchEmbeddings } from "#/lib/database/database.server.js";
 import { publicUser, serviceCountExtras } from "#/lib/database/query-fragments.js";
 import { service as serviceTable, serviceLike } from "#/lib/database/schema.js";
 import { logError } from "#/lib/http.server.js";
 import { withinLimit } from "#/lib/rate-limit.server.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
-import { database, insertEmbedding, searchEmbeddings } from "#/lib/server/integrations/database.js";
 import { aggregateEmbeddings, generateEmbeddings, indexEmbeddings } from "#/lib/server/lib/embeddings.js";
 import { createPaymentReference } from "#/lib/server/lib/payments.js";
 import { findVisibleService, getServiceAccess } from "#/lib/server/lib/service-access.js";

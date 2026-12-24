@@ -1,6 +1,6 @@
 import { WorkflowEntrypoint, type WorkflowEvent, WorkflowStep } from "cloudflare:workers";
 
-import { createDatabase, insertEmbedding } from "#/lib/server/integrations/database.js";
+import { createDatabase, insertEmbedding } from "#/lib/database/database.server.js";
 import { aggregateEmbeddings, generateEmbeddings } from "#/lib/server/lib/embeddings.js";
 import { forceSerializable } from "#/lib/server/lib/utils.js";
 

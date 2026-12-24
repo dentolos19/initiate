@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 
+import { database } from "#/lib/database/database.server.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
-import { database } from "#/lib/server/integrations/database.js";
 
 type OrderParties = {
   userId: string | null;

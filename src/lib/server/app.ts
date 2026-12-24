@@ -1,9 +1,9 @@
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 
+import { createDatabase, runWithDatabase } from "#/lib/database/database.server.js";
 // Routes
 import { createBucketClient } from "#/lib/server/integrations/bucket.js";
-import { createDatabase, runWithDatabase } from "#/lib/server/integrations/database.js";
 import { createNotificationClient } from "#/lib/server/integrations/notification.js";
 import { createSessionMiddleware, handleError } from "#/lib/server/middlewares.js";
 import admin from "#/lib/server/routes/admin.js";

@@ -2,13 +2,13 @@ import { and, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import z from "zod";
 
+import { database } from "#/lib/database/database.server.js";
 import { publicOrganization, publicUser } from "#/lib/database/query-fragments.js";
 import { order as orderTable, orderInvoice } from "#/lib/database/schema.js";
 import ServiceCancelledMail from "#/lib/server/components/service-cancelled-mail.js";
 import ServiceCompletedMail from "#/lib/server/components/service-completed-mail.js";
 import ServiceConfirmedMail from "#/lib/server/components/service-confirmed-mail.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
-import { database } from "#/lib/server/integrations/database.js";
 import { canChangeOrderStatus, getOrderAccess } from "#/lib/server/lib/order-access.js";
 import { getOrderTitle } from "#/lib/utils.js";
 

@@ -2,12 +2,12 @@ import { generateText } from "ai";
 import { Hono } from "hono";
 import z from "zod";
 
+import { database } from "#/lib/database/database.server.js";
 import { publicOrganization, publicUser } from "#/lib/database/query-fragments.js";
 import { messageRoom, roomOrganizationParticipant, roomUserParticipant } from "#/lib/database/schema.js";
 import { logError } from "#/lib/http.server.js";
 import { generationOptions } from "#/lib/server/integrations/ai.js";
 import { getAuth } from "#/lib/server/integrations/auth.js";
-import { database } from "#/lib/server/integrations/database.js";
 import { canAccessRoom, isSameOrigin } from "#/lib/server/lib/room-access.js";
 import { checkMembership, getOrganizationId } from "#/lib/server/lib/utils.js";
 import { createLimitMiddleware } from "#/lib/server/middlewares.js";

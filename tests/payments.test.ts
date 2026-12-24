@@ -224,37 +224,6 @@ test("only one concurrent refund is recorded for an existing charge", async () =
   expect(result.transactions).toContainEqual({ type: "refund", amount: -12500, sourceId: result.refunds[0].id });
 });
 
-test("concurrent refunds backfill one legacy charge atomically", async () => {
-  await addInvoice("legacy-refund", "paid");
-  let intentReads = 0;
-  const waitForIntentReads = barrier();
-  const db = databaseWithHooks({
-    afterIntentRead: async () => {
-      intentReads++;
-      await waitForIntentReads();
-    },
-    beforeBatch: barrier(),
-  });
-  const responses = await Promise.all([
-    request(db, "legacy-refund", "refund", "provider"),
-    request(db, "legacy-refund", "refund", "provider"),
-  ]);
-  expect(intentReads).toBe(2);
-  expect(responses.map((response) => response.status).sort()).toEqual([200, 400]);
-  const result = await ledger("legacy-refund");
-  expect(result.invoice?.status).toBe("refunded");
-  expect(result.intents).toHaveLength(1);
-  expect(result.intents[0].status).toBe("succeeded");
-  expect(result.charges).toHaveLength(1);
-  expect(result.charges[0]).toMatchObject({ status: "succeeded", amount: 12500, refundedAmount: 12500 });
-  expect(result.intents[0].latestChargeId).toBe(result.charges[0].id);
-  expect(result.refunds).toHaveLength(1);
-  expect(result.refunds[0]).toMatchObject({ amount: 12500, chargeId: result.charges[0].id });
-  expect(result.transactions).toHaveLength(2);
-  expect(result.transactions).toContainEqual({ type: "charge", amount: 12500, sourceId: result.charges[0].id });
-  expect(result.transactions).toContainEqual({ type: "refund", amount: -12500, sourceId: result.refunds[0].id });
-});
-
 test("cancellation before the payment batch leaves no charge or balance entries", async () => {
   for (const outcome of ["approved", "declined"]) {
     const id = `cancel-${outcome}`;
@@ -272,20 +241,30 @@ test("cancellation before the payment batch leaves no charge or balance entries"
   }
 });
 
-test("a failed legacy refund rolls back the invoice and backfilled charge", async () => {
-  await addInvoice("legacy-rollback", "paid");
+test("a paid invoice without a charge cannot be refunded", async () => {
+  await addInvoice("no-charge", "paid");
+  expect((await request(database, "no-charge", "refund", "provider")).status).toBe(400);
+  const result = await ledger("no-charge");
+  expect(result.invoice?.status).toBe("paid");
+  expect(result.refunds).toHaveLength(0);
+});
+
+test("a failed refund leaves the invoice paid and the charge untouched", async () => {
+  await addInvoice("refund-rollback", "open");
+  expect((await request(database, "refund-rollback", "pay", "buyer", "approved")).status).toBe(200);
   await bindings.DATABASE.prepare(
     `CREATE TRIGGER block_refund_balance BEFORE INSERT ON payment_balance_transactions
     WHEN NEW.type = 'refund' BEGIN SELECT RAISE(ABORT, 'blocked refund'); END`,
   ).run();
   try {
-    const response = await request(database, "legacy-rollback", "refund", "provider");
+    const response = await request(database, "refund-rollback", "refund", "provider");
     expect(response.status).toBe(500);
-    const result = await ledger("legacy-rollback");
+    const result = await ledger("refund-rollback");
     expect(result.invoice?.status).toBe("paid");
-    expect(result.charges).toHaveLength(0);
+    expect(result.charges).toHaveLength(1);
+    expect(result.charges[0]).toMatchObject({ amount: 12500, refundedAmount: 0 });
     expect(result.refunds).toHaveLength(0);
-    expect(result.transactions).toHaveLength(0);
+    expect(result.transactions).toEqual([{ type: "charge", amount: 12500, sourceId: result.charges[0].id }]);
   } finally {
     await bindings.DATABASE.prepare("DROP TRIGGER block_refund_balance").run();
   }

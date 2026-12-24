@@ -9,7 +9,6 @@ import {
   organizationLike,
   service,
   serviceLike,
-  serviceReview,
   user,
   userFollow,
 } from "#/lib/database/schema";
@@ -37,8 +36,6 @@ export const serviceCountExtras = {
     sql<number>`(select count(*) from ${serviceLike} where ${serviceLike.serviceId} = ${row.id})`.mapWith(Number),
   ordersCount: (row: typeof service) =>
     sql<number>`(select count(*) from ${order} where ${order.serviceId} = ${row.id})`.mapWith(Number),
-  reviewsCount: (row: typeof service) =>
-    sql<number>`(select count(*) from ${serviceReview} where ${serviceReview.serviceId} = ${row.id})`.mapWith(Number),
 };
 
 export const userCountExtras = {

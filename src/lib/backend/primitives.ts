@@ -159,5 +159,3 @@ export function generateMappings(primitives: BackendPrimitives) {
     user: mapConnectors_user(primitives),
   };
 }
-
-export type BackendMappings = ReturnType<typeof generateMappings>;

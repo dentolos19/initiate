@@ -1,8 +1,8 @@
 import type { Context } from "hono";
 
+import type { createDatabase } from "#/lib/database/database.server.js";
 import type { RequestAuth } from "#/lib/server/integrations/auth.js";
 import type { createBucketClient } from "#/lib/server/integrations/bucket.js";
-import type { createDatabase } from "#/lib/server/integrations/database.js";
 import type { createNotificationClient } from "#/lib/server/integrations/notification.js";
 
 declare module "hono" {
