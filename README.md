@@ -4,8 +4,6 @@
 
 Initiate is an AI-assisted marketplace where small and medium-sized enterprises find, compare, buy, and manage AI and digital services from solution providers. Buyers start from a business need, narrow the options with semantic search and an AI advisor, then carry the match through messaging, ordering, and delivery in one place.
 
-It is a TanStack Start app with a Hono API, deployed with Alchemy as a single Cloudflare Worker backed by D1, R2, Vectorize, Queues, Durable Objects, and Workflows.
-
 ## Features
 
 - **Marketplace**: Search services by keyword or meaning, get recommendations, and compare up to five services.
