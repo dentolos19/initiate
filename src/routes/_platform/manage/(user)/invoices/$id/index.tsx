@@ -212,9 +212,14 @@ function Page() {
             </>
           )}
           {invoice.status !== "open" && (
-            <Button asChild className={"mt-4"} variant={"outline"}>
-              <Link href={"/manage/invoices"}>All Invoices</Link>
-            </Button>
+            <div className={"mt-4 flex flex-wrap gap-2"}>
+              <Button asChild variant={invoice.status === "paid" ? "default" : "outline"}>
+                <Link href={`/manage/orders/${invoice.orderId}`}>View Order</Link>
+              </Button>
+              <Button asChild variant={invoice.status === "paid" ? "outline" : "ghost"}>
+                <Link href={"/manage/invoices"}>All Invoices</Link>
+              </Button>
+            </div>
           )}
         </section>
       </div>

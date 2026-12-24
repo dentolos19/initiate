@@ -74,6 +74,11 @@ export default function Reviews(props: {
     void loadReviews();
   }, [loadReviews]);
 
+  // The page is still loading when a link to #reviews opens it, so the browser finds nothing to scroll to.
+  useEffect(() => {
+    if (status === "ready" && window.location.hash === "#reviews") document.getElementById("reviews")?.scrollIntoView();
+  }, [status]);
+
   const average = reviews.reduce((total, review) => total + review.stars, 0) / (reviews.length || 1);
   const canReview =
     status === "ready" &&
@@ -83,6 +88,7 @@ export default function Reviews(props: {
 
   return (
     <Section
+      id={"reviews"}
       title={"Reviews"}
       description={
         reviews.length > 0

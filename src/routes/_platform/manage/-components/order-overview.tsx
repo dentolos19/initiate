@@ -9,8 +9,17 @@ import useBackend from "#/lib/backend/client";
 import { Order } from "#/lib/backend/connectors/orders";
 import Link, { useRouter } from "#/lib/navigation";
 import { formatDate, formatDateTime, formatPrice } from "#/lib/utils";
+import OrderNextStep from "#/routes/_platform/manage/-components/order-next-step";
 
-export default function OrderOverview({ order, side }: { order: Order; side: "buyer" | "seller" }) {
+export default function OrderOverview({
+  order,
+  side,
+  onOpenTab,
+}: {
+  order: Order;
+  side: "buyer" | "seller";
+  onOpenTab: (tab: string) => void;
+}) {
   const backend = useBackend();
   const router = useRouter();
   const [opening, setOpening] = useState(false);
@@ -39,67 +48,70 @@ export default function OrderOverview({ order, side }: { order: Order; side: "bu
   };
 
   return (
-    <div className={"grid border-b lg:grid-cols-[minmax(0,1fr)_22rem] lg:divide-x"}>
-      <div className={"flex min-w-0 flex-col divide-y max-lg:order-last max-lg:border-t"}>
-        <section className={"px-4 py-6 sm:px-6"}>
-          <h2 className={"mb-3 font-semibold"}>Description</h2>
-          {order.description ? (
-            <RichViewer content={order.description} />
-          ) : (
-            <p className={"text-sm text-muted-foreground"}>No description.</p>
-          )}
-        </section>
-        <section className={"px-4 py-6 sm:px-6"}>
-          <h2 className={"mb-3 font-semibold"}>{side === "buyer" ? "Your Instructions" : "Buyer's Instructions"}</h2>
-          {order.instructions ? (
-            <RichViewer content={order.instructions} />
-          ) : (
-            <p className={"text-sm text-muted-foreground"}>No instructions.</p>
+    <>
+      <OrderNextStep order={order} side={side} onOpenTab={onOpenTab} />
+      <div className={"grid border-b lg:grid-cols-[minmax(0,1fr)_22rem] lg:divide-x"}>
+        <div className={"flex min-w-0 flex-col divide-y max-lg:order-last max-lg:border-t"}>
+          <section className={"px-4 py-6 sm:px-6"}>
+            <h2 className={"mb-3 font-semibold"}>Description</h2>
+            {order.description ? (
+              <RichViewer content={order.description} />
+            ) : (
+              <p className={"text-sm text-muted-foreground"}>No description.</p>
+            )}
+          </section>
+          <section className={"px-4 py-6 sm:px-6"}>
+            <h2 className={"mb-3 font-semibold"}>{side === "buyer" ? "Your Instructions" : "Buyer's Instructions"}</h2>
+            {order.instructions ? (
+              <RichViewer content={order.instructions} />
+            ) : (
+              <p className={"text-sm text-muted-foreground"}>No instructions.</p>
+            )}
+          </section>
+        </div>
+        <section className={"min-w-0 px-4 py-6 sm:px-6"}>
+          <h2 className={"mb-3 font-semibold"}>Details</h2>
+          <Details>
+            <Detail label={side === "buyer" ? "Seller" : "Buyer"}>
+              {side === "buyer" && organization && (
+                <Link className={"hover:underline"} href={`/organizations/${organization.id}`}>
+                  {organization.name}
+                </Link>
+              )}
+              {side === "seller" && order.user && (
+                <Link className={"hover:underline"} href={`/users/${order.user.id}`}>
+                  {buyer}
+                </Link>
+              )}
+              {(side === "buyer" ? !organization : !order.user) && "Not available"}
+            </Detail>
+            {order.service && (
+              <Detail label={"Service"}>
+                <Link className={"hover:underline"} href={`/services/${order.service.id}`}>
+                  {order.service.name}
+                </Link>
+              </Detail>
+            )}
+            {order.plan && <Detail label={"Plan"}>{order.plan.name}</Detail>}
+            {order.plan?.priceData && (
+              <Detail className={"tabular-nums"} label={"Plan Price"}>
+                {formatPrice(order.plan.priceData)}
+              </Detail>
+            )}
+            {order.dueAt && <Detail label={"Due"}>{formatDate(order.dueAt)}</Detail>}
+            <Detail label={"Placed"}>{formatDateTime(order.createdAt)}</Detail>
+            <Detail label={"Order ID"}>
+              <span className={"font-mono text-xs"}>{order.id}</span>
+            </Detail>
+          </Details>
+          {canMessage && (
+            <Button className={"mt-5 w-full"} disabled={opening} variant={"outline"} onClick={handleMessage}>
+              <MessageCircleIcon />
+              {side === "buyer" ? "Message Seller" : "Message Buyer"}
+            </Button>
           )}
         </section>
       </div>
-      <section className={"min-w-0 px-4 py-6 sm:px-6"}>
-        <h2 className={"mb-3 font-semibold"}>Details</h2>
-        <Details>
-          <Detail label={side === "buyer" ? "Seller" : "Buyer"}>
-            {side === "buyer" && organization && (
-              <Link className={"hover:underline"} href={`/organizations/${organization.id}`}>
-                {organization.name}
-              </Link>
-            )}
-            {side === "seller" && order.user && (
-              <Link className={"hover:underline"} href={`/users/${order.user.id}`}>
-                {buyer}
-              </Link>
-            )}
-            {(side === "buyer" ? !organization : !order.user) && "Not available"}
-          </Detail>
-          {order.service && (
-            <Detail label={"Service"}>
-              <Link className={"hover:underline"} href={`/services/${order.service.id}`}>
-                {order.service.name}
-              </Link>
-            </Detail>
-          )}
-          {order.plan && <Detail label={"Plan"}>{order.plan.name}</Detail>}
-          {order.plan?.priceData && (
-            <Detail className={"tabular-nums"} label={"Plan Price"}>
-              {formatPrice(order.plan.priceData)}
-            </Detail>
-          )}
-          {order.dueAt && <Detail label={"Due"}>{formatDate(order.dueAt)}</Detail>}
-          <Detail label={"Placed"}>{formatDateTime(order.createdAt)}</Detail>
-          <Detail label={"Order ID"}>
-            <span className={"font-mono text-xs"}>{order.id}</span>
-          </Detail>
-        </Details>
-        {canMessage && (
-          <Button className={"mt-5 w-full"} disabled={opening} variant={"outline"} onClick={handleMessage}>
-            <MessageCircleIcon />
-            {side === "buyer" ? "Message Seller" : "Message Buyer"}
-          </Button>
-        )}
-      </section>
-    </div>
+    </>
   );
 }

@@ -25,7 +25,6 @@ const actions: Record<Side, Partial<Record<string, Action[]>>> = {
     confirmed: ["cancel"],
     pending: ["cancel"],
     proposed: ["reject", "confirm"],
-    rejected: ["cancel"],
   },
   seller: {
     confirmed: ["cancel", "complete"],
@@ -128,21 +127,23 @@ export default function OrderPage({
           </div>
           <PageDescription>Placed on {formatDate(order.createdAt)}</PageDescription>
         </PageHeading>
-        <div className={"flex flex-wrap gap-2"}>
-          {actions[side][order.status]?.map((action) => (
-            <Button
-              key={action}
-              className={copy[action].destructive ? "text-destructive" : undefined}
-              disabled={busy}
-              variant={copy[action].destructive ? "outline" : "default"}
-              onClick={() => handleAction(action)}
-            >
-              {action === "propose" && <SendIcon />}
-              {(action === "accept" || action === "complete" || action === "confirm") && <CheckIcon />}
-              {copy[action].label}
-            </Button>
-          ))}
-        </div>
+        {!!actions[side][order.status]?.length && (
+          <div className={"flex flex-wrap gap-2"}>
+            {actions[side][order.status]?.map((action) => (
+              <Button
+                key={action}
+                className={copy[action].destructive ? "text-destructive" : undefined}
+                disabled={busy}
+                variant={copy[action].destructive ? "outline" : "default"}
+                onClick={() => handleAction(action)}
+              >
+                {action === "propose" && <SendIcon />}
+                {(action === "accept" || action === "complete" || action === "confirm") && <CheckIcon />}
+                {copy[action].label}
+              </Button>
+            ))}
+          </div>
+        )}
       </PageHeader>
 
       <Tabs className={"gap-0"} value={tab} onValueChange={setTab}>
@@ -152,7 +153,7 @@ export default function OrderPage({
           <TabsTrigger value={"invoices"}>Invoices</TabsTrigger>
         </TabsList>
         <TabsContent value={"overview"}>
-          <OrderOverview order={order} side={side} />
+          <OrderOverview order={order} side={side} onOpenTab={setTab} />
         </TabsContent>
         <TabsContent value={"milestones"}>{tabs.milestones}</TabsContent>
         <TabsContent value={"invoices"}>{tabs.invoices}</TabsContent>
