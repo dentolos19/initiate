@@ -2,7 +2,7 @@ import { motion, useMotionValueEvent, useScroll, useTransform } from "motion/rea
 import { useRef, useState } from "react";
 
 import { Card, CardContent } from "#/components/ui/card";
-import ImageWrapper from "#/components/ui/wrappers/image";
+import ImageWrapper from "#/components/ui/image-wrapper";
 import { cn } from "#/lib/utils";
 
 export default function Services() {

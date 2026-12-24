@@ -3,11 +3,10 @@ import { useEffect, useState } from "react";
 
 import PathLink from "#/components/path-link";
 import { useSession } from "#/components/providers/session";
-import { Avatar, AvatarFallback } from "#/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
 import Empty from "#/components/ui/empty";
 import { Skeleton } from "#/components/ui/skeleton";
-import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/hooks/use-backend";
 import { MessageRoom } from "#/lib/client/messages";
 import { formatShortDate, getRoomPeer } from "#/routes/(platform)/messages/-components/rooms";
@@ -116,7 +115,7 @@ export default function RoomList(props: { context: "organization" | "personal"; 
               }
             >
               <Avatar className={"size-10"}>
-                <ImageWrapper avatar src={peer.imageUrl} />
+                <AvatarImage src={peer.imageUrl} />
                 <AvatarFallback>{peer.name.charAt(0).toUpperCase()}</AvatarFallback>
               </Avatar>
               <span className={"min-w-0 flex-1"}>

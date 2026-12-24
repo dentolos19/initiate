@@ -9,16 +9,23 @@ import { z } from "zod";
 import Loading from "#/components/loading";
 import { useSession } from "#/components/providers/session";
 import { Button } from "#/components/ui/button";
-import ImageField from "#/components/ui/custom/image-field";
-import { RichEditor } from "#/components/ui/custom/rich";
 import Empty from "#/components/ui/empty";
-import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "#/components/ui/form";
+import {
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+  FormWrapper,
+} from "#/components/ui/form";
 import { FormActions, FormSection } from "#/components/ui/form-section";
+import ImageField from "#/components/ui/image-field";
 import { Input } from "#/components/ui/input";
 import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
+import { RichEditor } from "#/components/ui/rich-editor";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { Textarea } from "#/components/ui/textarea";
-import FormWrapper from "#/components/ui/wrappers/form";
 import useBackend from "#/hooks/use-backend";
 import { useImageUpload } from "#/hooks/use-image-upload";
 import { authClient } from "#/lib/auth/auth";

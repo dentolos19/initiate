@@ -11,23 +11,13 @@ import { useAdvisor } from "#/components/providers/advisor";
 import { usePrompt } from "#/components/providers/prompt";
 import { useSession } from "#/components/providers/session";
 import { Button } from "#/components/ui/button";
-import { RichEditor } from "#/components/ui/custom/rich";
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "#/components/ui/form";
+import { CommandEmpty, CommandGroup } from "#/components/ui/command";
+import { FormControl, FormField, FormItem, FormLabel, FormMessage, FormWrapper } from "#/components/ui/form";
 import { Input } from "#/components/ui/input";
-import {
-  Tags,
-  TagsContent,
-  TagsEmpty,
-  TagsGroup,
-  TagsInput,
-  TagsItem,
-  TagsList,
-  TagsTrigger,
-  TagsValue,
-} from "#/components/ui/kibo/tags";
 import { PageContent, PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
+import { RichEditor } from "#/components/ui/rich-editor";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
-import FormWrapper from "#/components/ui/wrappers/form";
+import { Tags, TagsContent, TagsInput, TagsItem, TagsList, TagsTrigger, TagsValue } from "#/components/ui/tags";
 import useBackend from "#/hooks/use-backend";
 import useSearchParams from "#/hooks/use-search-params";
 import { getSession } from "#/lib/auth/auth.functions";
@@ -113,11 +103,6 @@ function Page() {
   };
 
   const handleGenerateDraftFromChat = async () => {
-    if (advisor.messages.length <= 1) {
-      toast.error("Talk to the advisor first, then generate a draft.");
-      return;
-    }
-
     await advisor.generateSummaryAndApply((summary) => {
       form.setValue("content", summary);
     });
@@ -249,7 +234,7 @@ function Page() {
                     <TagsContent>
                       <TagsInput placeholder={"Search tag…"} disabled={formState.isSubmitting} onValueChange={setTag} />
                       <TagsList>
-                        <TagsEmpty>
+                        <CommandEmpty>
                           <button
                             type="button"
                             disabled={formState.isSubmitting || field.value?.includes(tag)}
@@ -262,8 +247,8 @@ function Page() {
                           >
                             Add “{tag}”
                           </button>
-                        </TagsEmpty>
-                        <TagsGroup>
+                        </CommandEmpty>
+                        <CommandGroup>
                           {topicsValues.map((tag) => (
                             <TagsItem
                               key={tag}
@@ -276,7 +261,7 @@ function Page() {
                               {tag}
                             </TagsItem>
                           ))}
-                        </TagsGroup>
+                        </CommandGroup>
                       </TagsList>
                     </TagsContent>
                   </Tags>
@@ -357,7 +342,7 @@ function Page() {
                   <SparklesIcon />
                   <span>Improve My Draft</span>
                 </Button>
-                {advisor.messages.length > 1 && (
+                {advisor.hasConversation && (
                   <Button
                     type={"button"}
                     variant={"outline"}

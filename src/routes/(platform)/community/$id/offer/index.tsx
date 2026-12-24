@@ -7,12 +7,19 @@ import z from "zod";
 
 import Loading from "#/components/loading";
 import { Button } from "#/components/ui/button";
-import { RichEditor } from "#/components/ui/custom/rich";
-import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "#/components/ui/form";
+import {
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+  FormWrapper,
+} from "#/components/ui/form";
 import { Input } from "#/components/ui/input";
 import { PageContent, PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
+import { RichEditor } from "#/components/ui/rich-editor";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
-import FormWrapper from "#/components/ui/wrappers/form";
 import useBackend from "#/hooks/use-backend";
 import useSearchParams from "#/hooks/use-search-params";
 import { getSession } from "#/lib/auth/auth.functions";

@@ -25,7 +25,7 @@ import Loading from "#/components/loading";
 import PathLink from "#/components/path-link";
 import { useSession } from "#/components/providers/session";
 import SectionMenu from "#/components/section-menu";
-import { Avatar, AvatarFallback } from "#/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -50,7 +50,6 @@ import {
   SidebarProvider,
   useSidebar,
 } from "#/components/ui/sidebar";
-import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/hooks/use-backend";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { getSession } from "#/lib/auth/auth.functions";
@@ -245,7 +244,7 @@ function NestedLayout(props: PropsWithChildren) {
                   <DropdownMenuTrigger asChild>
                     <SidebarMenuButton size={"lg"}>
                       <Avatar className={"size-8 rounded-md"}>
-                        <ImageWrapper src={session.organization?.imageUrl} avatar />
+                        <AvatarImage src={session.organization?.imageUrl} />
                         <AvatarFallback>{session.organization.name[0]}</AvatarFallback>
                       </Avatar>
                       <div className={"truncate font-medium"}>{session.organization.name}</div>

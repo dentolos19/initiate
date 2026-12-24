@@ -1,5 +1,5 @@
-export const ENVIRONMENT = process.env.NODE_ENV === "production" ? "production" : "development";
-export const PLATFORM_URL = ENVIRONMENT === "production" ? "https://initiate.dennise.me" : "http://localhost:3000";
+const ENVIRONMENT = process.env.NODE_ENV === "production" ? "production" : "development";
+const PLATFORM_URL = ENVIRONMENT === "production" ? "https://initiate.dennise.me" : "http://localhost:3000";
 
 // Better Auth
 export const BETTER_AUTH_SECRET = process.env.BETTER_AUTH_SECRET as string;

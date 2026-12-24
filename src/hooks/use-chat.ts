@@ -6,16 +6,15 @@ import { useState } from "react";
 import useBackend from "#/hooks/use-backend";
 import { BACKEND_URL } from "#/lib/client/request";
 
-export function useChat(options: UseChatOptions<UIMessage> & { api?: string } = {}) {
+export function useChat(options: UseChatOptions<UIMessage>) {
   const backend = useBackend();
   const [input, setInput] = useState("");
-  const { api = `${BACKEND_URL}/ai/chat`, ...chatOptions } = options;
   const chat = useAiChat({
-    ...chatOptions,
-    transport: new DefaultChatTransport({ api, fetch: backend.fetch as typeof fetch }),
+    ...options,
+    transport: new DefaultChatTransport({ api: `${BACKEND_URL}/ai/chat`, fetch: backend.fetch as typeof fetch }),
   });
-  function handleSubmit(event?: SyntheticEvent) {
-    event?.preventDefault();
+  function handleSubmit(event: SyntheticEvent) {
+    event.preventDefault();
     if (!input.trim() || chat.status === "submitted" || chat.status === "streaming") return;
     void chat.sendMessage({ text: input });
     setInput("");
@@ -23,9 +22,8 @@ export function useChat(options: UseChatOptions<UIMessage> & { api?: string } = 
   return {
     ...chat,
     input,
-    setInput,
     handleSubmit,
-    handleInputChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setInput(event.target.value),
+    handleInputChange: (event: ChangeEvent<HTMLInputElement>) => setInput(event.target.value),
     isLoading: chat.status === "submitted" || chat.status === "streaming",
   };
 }

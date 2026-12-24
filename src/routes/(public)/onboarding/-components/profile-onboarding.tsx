@@ -8,10 +8,9 @@ import { z } from "zod";
 import { useSession } from "#/components/providers/session";
 import { Button } from "#/components/ui/button";
 import { Checkbox } from "#/components/ui/checkbox";
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "#/components/ui/form";
+import { FormControl, FormField, FormItem, FormLabel, FormMessage, FormWrapper } from "#/components/ui/form";
 import { Input } from "#/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
-import FormWrapper from "#/components/ui/wrappers/form";
 import useBackend from "#/hooks/use-backend";
 import countries from "#/lib/options/countries";
 

@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { BackendRequests } from "#/lib/client/request";
 
 // Email Preferences Schema
-export const emailPreferencesSchema = z.object({
+const emailPreferencesSchema = z.object({
   newsletters: z.boolean(),
   reviewReceived: z.boolean(),
   reviewResponse: z.boolean(),

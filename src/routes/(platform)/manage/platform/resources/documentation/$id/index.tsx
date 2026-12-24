@@ -4,12 +4,12 @@ import { toast } from "sonner";
 
 import Loading from "#/components/loading";
 import { Button } from "#/components/ui/button";
-import { RichEditor } from "#/components/ui/custom/rich";
 import Empty from "#/components/ui/empty";
 import { FormActions, FormSection } from "#/components/ui/form-section";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
+import { RichEditor } from "#/components/ui/rich-editor";
 import useBackend from "#/hooks/use-backend";
 import { useRequest } from "#/hooks/use-request";
 import type { ResourceDocumentation } from "#/lib/client/schema";

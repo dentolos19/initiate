@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 
 import { Badge } from "#/components/ui/badge";
-import ImageWrapper from "#/components/ui/wrappers/image";
+import ImageWrapper from "#/components/ui/image-wrapper";
 import VerifiedBadge from "#/components/verified-badge";
 
 /** The top of a service, organization, or person's page. */

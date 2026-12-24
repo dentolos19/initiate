@@ -1,15 +1,13 @@
-import { type ImgHTMLAttributes, type SyntheticEvent, useState } from "react";
+import { useState } from "react";
 
-import { AvatarImage } from "#/components/ui/avatar";
 import { cn } from "#/lib/utils";
 
-type ImageWrapperProps = Omit<ImgHTMLAttributes<HTMLImageElement>, "src" | "alt"> & {
-  src?: string | null;
-  alt?: string;
-  avatar?: boolean;
-  fill?: boolean;
+type ImageWrapperProps = {
+  alt: string;
+  className?: string;
+  /** Set for an image people see first, so it does not wait for the page to load. */
   priority?: boolean;
-  unoptimized?: boolean;
+  src?: string | null;
 };
 
 function getInitials(name: string) {
@@ -21,17 +19,8 @@ function getInitials(name: string) {
 }
 
 /** Shows an image, or the initials of what it stands for when there is none or it fails to load. */
-export default function ImageWrapper(props: ImageWrapperProps) {
+export default function ImageWrapper({ alt, className, priority, src }: ImageWrapperProps) {
   const [failedSource, setFailedSource] = useState<string>();
-
-  const { alt = "", avatar, fill, priority, src, unoptimized: _unoptimized, onError, ...imageProps } = props;
-
-  if (avatar) return <AvatarImage className={props.className} src={src ?? undefined} alt={alt} />;
-
-  function handleError(event: SyntheticEvent<HTMLImageElement>) {
-    setFailedSource(src ?? undefined);
-    onError?.(event);
-  }
 
   if (!src || src === failedSource) {
     return (
@@ -41,7 +30,7 @@ export default function ImageWrapper(props: ImageWrapperProps) {
         aria-hidden={alt ? undefined : true}
         className={cn(
           "@container-size grid place-items-center overflow-hidden bg-accent text-accent-foreground select-none",
-          props.className,
+          className,
         )}
       >
         <span
@@ -56,14 +45,11 @@ export default function ImageWrapper(props: ImageWrapperProps) {
 
   return (
     <img
-      {...imageProps}
-      className={cn("block object-cover", props.className)}
+      className={cn("block object-cover", className)}
       src={src}
       alt={alt}
-      width={fill ? undefined : props.width}
-      height={fill ? undefined : props.height}
       loading={priority ? "eager" : "lazy"}
-      onError={handleError}
+      onError={() => setFailedSource(src)}
     />
   );
 }

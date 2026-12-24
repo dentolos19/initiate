@@ -13,13 +13,13 @@ export function MultiSelect({
   disabled,
   onValueChange,
   options,
-  placeholder = "Add",
+  placeholder,
   value,
   ...props
 }: Omit<React.ComponentProps<"button">, "value"> & {
   onValueChange: (value: string[]) => void;
   options: Option[];
-  placeholder?: string;
+  placeholder: string;
   value: string[];
 }) {
   const toggle = (item: string) =>

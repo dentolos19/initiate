@@ -3,10 +3,9 @@ import { formatDistanceToNow } from "date-fns";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Avatar, AvatarFallback } from "#/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
 import { Textarea } from "#/components/ui/textarea";
-import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/hooks/use-backend";
 import { CommunityComment } from "#/lib/client/community";
 import { User } from "#/lib/client/schema";
@@ -142,7 +141,7 @@ function CommentThread({
     <div className={cn(level === 1 && "ml-4 border-l pl-4 sm:ml-10")}>
       <div className={"flex items-start gap-3"}>
         <Avatar>
-          <ImageWrapper src={comment.user.imageUrl} avatar />
+          <AvatarImage src={comment.user.imageUrl} />
           <AvatarFallback className={"text-xs"}>{comment.user.firstName[0]}</AvatarFallback>
         </Avatar>
         <div className={"min-w-0 flex-1"}>

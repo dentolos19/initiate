@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 
 import Loading from "#/components/loading";
-import { RichViewer } from "#/components/ui/custom/rich";
 import Empty from "#/components/ui/empty";
+import { RichViewer } from "#/components/ui/rich-viewer";
 import useBackend from "#/hooks/use-backend";
 import { ResourceDocumentation } from "#/lib/client/schema";
 import { formatDate } from "#/lib/utils";

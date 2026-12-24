@@ -16,7 +16,7 @@ import { toast } from "sonner";
 
 import { useSession } from "#/components/providers/session";
 import { useTheme } from "#/components/providers/theme";
-import { Avatar, AvatarFallback } from "#/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,7 +28,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
-import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/hooks/use-backend";
 import { Organization } from "#/lib/client/schema";
 
@@ -61,7 +60,7 @@ export default function AppProfile() {
         className="grid size-10 place-items-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:size-11"
       >
         <Avatar>
-          <ImageWrapper src={user?.imageUrl} avatar />
+          <AvatarImage src={user?.imageUrl} />
           <AvatarFallback>{initial}</AvatarFallback>
         </Avatar>
       </DropdownMenuTrigger>
@@ -69,7 +68,7 @@ export default function AppProfile() {
         <DropdownMenuLabel className={"p-0"}>
           <div className={"flex items-center gap-2 p-2 text-sm"}>
             <Avatar className={"size-8"}>
-              <ImageWrapper src={user?.imageUrl ?? undefined} alt="" avatar />
+              <AvatarImage src={user?.imageUrl} />
               <AvatarFallback>{initial}</AvatarFallback>
             </Avatar>
             <div className={"grid min-w-0 flex-1"}>

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { BACKEND_URL, type BackendRequests } from "#/lib/client/request";
 import { organizationSchema, userSchema } from "#/lib/client/schema";
 
-export const attachmentSchema = z.object({
+const attachmentSchema = z.object({
   id: z.string(),
   name: z.string(),
   type: z.string(),
@@ -24,7 +24,7 @@ export const messageSchema = z.object({
 
 export type Attachment = z.infer<typeof attachmentSchema>;
 
-export const messageRoomSchema = z.object({
+const messageRoomSchema = z.object({
   id: z.string(),
 
   // Relationships

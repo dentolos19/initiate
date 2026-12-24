@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { usePrompt } from "#/components/providers/prompt";
 import { useSession } from "#/components/providers/session";
 import { Button } from "#/components/ui/button";
-import { RichViewer } from "#/components/ui/custom/rich";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,9 +13,10 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
 import Empty from "#/components/ui/empty";
+import ImageWrapper from "#/components/ui/image-wrapper";
+import { RichViewer } from "#/components/ui/rich-viewer";
 import { Skeleton } from "#/components/ui/skeleton";
 import StatusBadge from "#/components/ui/status-badge";
-import ImageWrapper from "#/components/ui/wrappers/image";
 import useBackend from "#/hooks/use-backend";
 import { CommunityProposal } from "#/lib/client/community";
 import { formatAmount, formatCount, formatDate, notifyLoading } from "#/lib/utils";

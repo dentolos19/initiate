@@ -1,5 +1,6 @@
-import React, { ComponentPropsWithoutRef, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { useTheme } from "#/components/providers/theme";
 import { cn } from "#/lib/utils";
 
 interface MousePosition {
@@ -7,7 +8,7 @@ interface MousePosition {
   y: number;
 }
 
-function MousePosition(): MousePosition {
+function useMousePosition() {
   const [mousePosition, setMousePosition] = useState<MousePosition>({
     x: 0,
     y: 0,
@@ -28,35 +29,6 @@ function MousePosition(): MousePosition {
   return mousePosition;
 }
 
-interface ParticlesProps extends ComponentPropsWithoutRef<"div"> {
-  className?: string;
-  quantity?: number;
-  staticity?: number;
-  ease?: number;
-  size?: number;
-  refresh?: boolean;
-  color?: string;
-  vx?: number;
-  vy?: number;
-}
-
-function hexToRgb(hex: string): number[] {
-  hex = hex.replace("#", "");
-
-  if (hex.length === 3) {
-    hex = hex
-      .split("")
-      .map((char) => char + char)
-      .join("");
-  }
-
-  const hexInt = parseInt(hex, 16);
-  const red = (hexInt >> 16) & 255;
-  const green = (hexInt >> 8) & 255;
-  const blue = hexInt & 255;
-  return [red, green, blue];
-}
-
 type Circle = {
   x: number;
   y: number;
@@ -70,23 +42,20 @@ type Circle = {
   magnetism: number;
 };
 
-export const Particles: React.FC<ParticlesProps> = ({
-  className = "",
-  quantity = 100,
-  staticity = 50,
-  ease = 50,
-  size = 0.4,
-  refresh = false,
-  color = "#ffffff",
-  vx = 0,
-  vy = 0,
-  ...props
-}) => {
+const quantity = 100;
+const staticity = 50;
+const ease = 50;
+const size = 0.4;
+
+/** Dots that drift behind a page and lean toward the pointer, in the color of the current theme. */
+export function Particles({ className }: { className?: string }) {
+  const { resolvedTheme } = useTheme();
+  const channel = resolvedTheme === "dark" ? 255 : 0;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const canvasContainerRef = useRef<HTMLDivElement>(null);
   const context = useRef<CanvasRenderingContext2D | null>(null);
   const circles = useRef<Circle[]>([]);
-  const mousePosition = MousePosition();
+  const mousePosition = useMousePosition();
   const mouse = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const canvasSize = useRef<{ w: number; h: number }>({ w: 0, h: 0 });
   const dpr = typeof window !== "undefined" ? window.devicePixelRatio : 1;
@@ -139,15 +108,13 @@ export const Particles: React.FC<ParticlesProps> = ({
       };
     };
 
-    const rgb = hexToRgb(color);
-
     const drawCircle = (circle: Circle, update = false) => {
       if (context.current) {
         const { x, y, translateX, translateY, size, alpha } = circle;
         context.current.translate(translateX, translateY);
         context.current.beginPath();
         context.current.arc(x, y, size, 0, 2 * Math.PI);
-        context.current.fillStyle = `rgba(${rgb.join(", ")}, ${alpha})`;
+        context.current.fillStyle = `rgba(${channel}, ${channel}, ${channel}, ${alpha})`;
         context.current.fill();
         context.current.setTransform(dpr, 0, 0, dpr, 0, 0);
 
@@ -165,8 +132,7 @@ export const Particles: React.FC<ParticlesProps> = ({
 
     const drawParticles = () => {
       clearContext();
-      const particleCount = quantity;
-      for (let i = 0; i < particleCount; i++) {
+      for (let i = 0; i < quantity; i++) {
         const circle = circleParams();
         drawCircle(circle);
       }
@@ -197,8 +163,8 @@ export const Particles: React.FC<ParticlesProps> = ({
         } else {
           circle.alpha = circle.targetAlpha * remapClosestEdge;
         }
-        circle.x += circle.dx + vx;
-        circle.y += circle.dy + vy;
+        circle.x += circle.dx;
+        circle.y += circle.dy;
         circle.translateX += (mouse.current.x / (staticity / circle.magnetism) - circle.translateX) / ease;
         circle.translateY += (mouse.current.y / (staticity / circle.magnetism) - circle.translateY) / ease;
 
@@ -247,7 +213,7 @@ export const Particles: React.FC<ParticlesProps> = ({
       }
       window.removeEventListener("resize", handleResize);
     };
-  }, [color, quantity, staticity, ease, size, refresh, vx, vy, dpr]);
+  }, [channel, dpr]);
 
   useEffect(() => {
     if (canvasRef.current) {
@@ -264,8 +230,12 @@ export const Particles: React.FC<ParticlesProps> = ({
   }, [mousePosition.x, mousePosition.y]);
 
   return (
-    <div className={cn("pointer-events-none", className)} ref={canvasContainerRef} aria-hidden="true" {...props}>
+    <div
+      className={cn("pointer-events-none motion-reduce:hidden", className)}
+      ref={canvasContainerRef}
+      aria-hidden="true"
+    >
       <canvas ref={canvasRef} className="size-full" />
     </div>
   );
-};
+}

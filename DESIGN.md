@@ -165,7 +165,7 @@ Borders are one pixel and use the semantic rule color for the active theme. Avoi
 - **Disabled**: Reduce opacity and remove pointer interaction. Preserve readable labels.
 - **Groups**: Keep related fields in a simple grid or divided section. Do not wrap each field in its own card.
 - **Editors**: Group long forms with `FormSection` and end them with `FormActions` from [`form-section.tsx`](src/components/ui/form-section.tsx). The actions stay in view above the concept notice.
-- **Pictures**: Use [`image-field.tsx`](src/components/ui/custom/image-field.tsx), which checks the type and size before an upload.
+- **Pictures**: Use [`image-field.tsx`](src/components/ui/image-field.tsx), which checks the type and size before an upload.
 
 ### Badges And Status
 

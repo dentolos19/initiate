@@ -2,12 +2,12 @@ import { Loader2Icon } from "lucide-react";
 import type { ChangeEvent } from "react";
 
 import { Button } from "#/components/ui/button";
-import ImageField from "#/components/ui/custom/image-field";
-import { MultiSelect } from "#/components/ui/custom/multi-select";
-import { RichEditor } from "#/components/ui/custom/rich";
 import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "#/components/ui/form";
 import { FormActions, FormSection } from "#/components/ui/form-section";
+import ImageField from "#/components/ui/image-field";
 import { Input } from "#/components/ui/input";
+import { MultiSelect } from "#/components/ui/multi-select";
+import { RichEditor } from "#/components/ui/rich-editor";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { useImageUpload } from "#/hooks/use-image-upload";
 import domains from "#/lib/options/domains";

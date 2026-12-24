@@ -3,13 +3,13 @@ import { Loader2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
 import PathLink from "#/components/path-link";
-import { Turnstile } from "#/components/turnstile";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import useSearchParams from "#/hooks/use-search-params";
 import { authClient } from "#/lib/auth/auth";
 import { getAuthDestination } from "#/lib/auth/redirect";
+import { Turnstile } from "#/routes/(public)/auth/-components/turnstile";
 
 const authRoute = getRouteApi("/(public)/auth");
 

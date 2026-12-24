@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { BackendRequests } from "#/lib/client/request";
 
-export const realtimeKitRoomSchema = z.object({
+const realtimeKitRoomSchema = z.object({
   meetingId: z.string(),
   authToken: z.string(),
   room: z.object({
@@ -11,7 +11,7 @@ export const realtimeKitRoomSchema = z.object({
   }),
 });
 
-export const realtimeKitCallHistorySchema = z.object({
+const realtimeKitCallHistorySchema = z.object({
   calls: z.array(
     z.object({
       id: z.string(),

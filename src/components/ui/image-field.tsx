@@ -1,7 +1,7 @@
 import { ImagePlusIcon, Loader2Icon } from "lucide-react";
 import type { ChangeEvent } from "react";
 
-import ImageWrapper from "#/components/ui/wrappers/image";
+import ImageWrapper from "#/components/ui/image-wrapper";
 import { cn } from "#/lib/utils";
 
 /** A file input that looks like the image it holds. Its size comes from `className`. */

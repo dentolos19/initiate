@@ -4,15 +4,9 @@ import useSearchParams from "#/hooks/use-search-params";
 
 export function useStateUrl(key: string, initial: string) {
   const searchParams = useSearchParams();
-  const [value, setValue] = useState<string>(initial);
+  const [value, setValue] = useState(initial);
 
   const keyValue = searchParams.get(key);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const paramValue = params.get(key);
-    if (paramValue) setValue(paramValue);
-  }, [key]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -28,11 +22,7 @@ export function useStateUrl(key: string, initial: string) {
   }, [key, value, initial]);
 
   useEffect(() => {
-    if (keyValue) {
-      setValue(keyValue);
-    } else {
-      setValue(initial);
-    }
+    setValue(keyValue || initial);
   }, [keyValue, initial]);
 
   return [value, setValue] as const;

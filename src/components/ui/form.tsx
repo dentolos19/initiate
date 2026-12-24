@@ -8,6 +8,7 @@ import {
   type FieldValues,
   FormProvider,
   useFormContext,
+  type UseFormReturn,
   useFormState,
 } from "react-hook-form";
 
@@ -133,4 +134,17 @@ function FormMessage({ className, ...props }: React.ComponentProps<"p">) {
   );
 }
 
-export { useFormField, Form, FormItem, FormLabel, FormControl, FormDescription, FormMessage, FormField };
+/** A form element with its state, for forms that need nothing between the two. */
+function FormWrapper<T extends FieldValues>({
+  form,
+  children,
+  ...props
+}: React.ComponentProps<"form"> & { form: UseFormReturn<T> }) {
+  return (
+    <Form {...form}>
+      <form {...props}>{children}</form>
+    </Form>
+  );
+}
+
+export { Form, FormItem, FormLabel, FormControl, FormDescription, FormMessage, FormField, FormWrapper };

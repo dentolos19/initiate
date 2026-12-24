@@ -3,7 +3,7 @@ import z from "zod";
 import type { BackendRequests } from "#/lib/client/request";
 import { currencySchema, organizationSchema, servicePlanSchema, serviceSchema, userSchema } from "#/lib/client/schema";
 
-export const orderMilestoneStatusSchema = z.enum(["draft", "pending", "in_progress", "completed", "cancelled"]);
+const orderMilestoneStatusSchema = z.enum(["draft", "pending", "in_progress", "completed", "cancelled"]);
 
 export const orderSchema = z.object({
   id: z.string(),
@@ -48,7 +48,7 @@ export const orderInvoiceSchema = z.object({
   order: orderSchema.nullish(),
 });
 
-export const orderMilestoneSchema = z.object({
+const orderMilestoneSchema = z.object({
   id: z.string(),
   orderId: z.string(),
   name: z.string(),

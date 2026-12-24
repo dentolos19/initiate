@@ -13,9 +13,21 @@ function Avatar({ className, ...props }: React.ComponentProps<typeof AvatarPrimi
   );
 }
 
-function AvatarImage({ className, ...props }: React.ComponentProps<typeof AvatarPrimitive.Image>) {
+/** Accepts a person without a picture, who then gets the fallback. */
+function AvatarImage({
+  alt = "",
+  className,
+  src,
+  ...props
+}: Omit<React.ComponentProps<typeof AvatarPrimitive.Image>, "src"> & { src?: string | null }) {
   return (
-    <AvatarPrimitive.Image data-slot="avatar-image" className={cn("aspect-square size-full", className)} {...props} />
+    <AvatarPrimitive.Image
+      data-slot="avatar-image"
+      className={cn("aspect-square size-full", className)}
+      src={src ?? undefined}
+      alt={alt}
+      {...props}
+    />
   );
 }
 

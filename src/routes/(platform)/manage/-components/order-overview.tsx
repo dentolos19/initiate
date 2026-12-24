@@ -4,8 +4,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "#/components/ui/button";
-import { RichViewer } from "#/components/ui/custom/rich";
 import { Detail, Details } from "#/components/ui/details";
+import { RichViewer } from "#/components/ui/rich-viewer";
 import useBackend from "#/hooks/use-backend";
 import { Order } from "#/lib/client/orders";
 import { formatDate, formatDateTime, formatPrice } from "#/lib/utils";

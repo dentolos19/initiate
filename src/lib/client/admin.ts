@@ -2,7 +2,7 @@ import z from "zod";
 
 import type { BackendRequests } from "#/lib/client/request";
 
-export const statisticsSchema = z.object({
+const statisticsSchema = z.object({
   counts: z.object({
     users: z.number(),
     organizations: z.number(),

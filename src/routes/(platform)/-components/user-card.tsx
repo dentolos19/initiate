@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ComponentProps } from "react";
 
-import ImageWrapper from "#/components/ui/wrappers/image";
+import ImageWrapper from "#/components/ui/image-wrapper";
 import { User } from "#/lib/client/schema";
 import { cn, formatCount } from "#/lib/utils";
 

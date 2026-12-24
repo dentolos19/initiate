@@ -8,11 +8,18 @@ import { z } from "zod";
 import Loading from "#/components/loading";
 import { Button } from "#/components/ui/button";
 import Empty from "#/components/ui/empty";
-import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "#/components/ui/form";
+import {
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+  FormWrapper,
+} from "#/components/ui/form";
+import Image from "#/components/ui/image-wrapper";
 import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import { Textarea } from "#/components/ui/textarea";
-import Form from "#/components/ui/wrappers/form";
-import Image from "#/components/ui/wrappers/image";
 import useBackend from "#/hooks/use-backend";
 import useSearchParams from "#/hooks/use-search-params";
 import { getSession } from "#/lib/auth/auth.functions";
@@ -149,7 +156,7 @@ function Page() {
           <PageDescription>Tell the provider what you need, then continue to payment.</PageDescription>
         </PageHeading>
       </PageHeader>
-      <Form className={"grid lg:grid-cols-[minmax(0,1fr)_22rem]"} form={form} onSubmit={createSubmitHandler()}>
+      <FormWrapper className={"grid lg:grid-cols-[minmax(0,1fr)_22rem]"} form={form} onSubmit={createSubmitHandler()}>
         <div className={"space-y-6 p-4 sm:p-6"}>
           <div className={"flex items-center gap-4"}>
             <Image className={"size-16 shrink-0 rounded-lg border"} src={service.imageUrl} alt={service.name} />
@@ -208,7 +215,7 @@ function Page() {
             </Button>
           </div>
         </aside>
-      </Form>
+      </FormWrapper>
     </PageShell>
   );
 }

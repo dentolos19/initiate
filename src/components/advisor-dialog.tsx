@@ -10,7 +10,6 @@ import { useChat } from "#/hooks/use-chat";
 import { cn } from "#/lib/utils";
 
 export default function AdvisorDialog({
-  children,
   data,
   onSummaryGenerated,
   ...props
@@ -65,7 +64,6 @@ export default function AdvisorDialog({
 
   return (
     <Dialog {...props}>
-      {children}
       <DialogContent
         className={"flex h-[min(48rem,calc(100dvh-2rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl"}
       >

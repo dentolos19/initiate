@@ -1,5 +1,3 @@
-import "#/components/ui/custom/rich/rich.styles.css";
-
 import { ComponentProps } from "react";
 
 import { sanitizeHtml } from "#/lib/sanitize";

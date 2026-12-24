@@ -19,7 +19,7 @@ const SessionContext = createContext<{
   organization: null,
   refreshUser: async () => {},
   refreshOrganization: async () => {},
-  switchOrganization: async (_id: string) => {},
+  switchOrganization: () => {},
   signOut: async () => {},
 });
 

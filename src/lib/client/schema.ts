@@ -36,7 +36,7 @@ const tieredPriceSchema = baseSchema.extend({
     .nonempty(),
 });
 
-export const priceSchema = z.discriminatedUnion("type", [oneTimePriceSchema, recurringPriceSchema, tieredPriceSchema]);
+const priceSchema = z.discriminatedUnion("type", [oneTimePriceSchema, recurringPriceSchema, tieredPriceSchema]);
 
 export type Price = z.infer<typeof priceSchema>;
 
@@ -47,23 +47,14 @@ export type Currency = z.infer<typeof currencySchema>;
 /** An amount in cents, as `sumByCurrency` gives it. */
 export const sumSchema = z.object({ amount: z.number(), currency: z.string() });
 
-export const userTypeSchema = z.enum(["user", "customer", "investor", "company", "admin"]);
-export const organizationTypeSchema = z.enum(["startup", "business"]);
-export const serviceTypeSchema = z.enum(["api", "mcp", "saas", "other"]);
-export const serviceStatusSchema = z.enum(["draft", "unlisted", "published"]);
-export const orderStatusSchema = z.enum([
-  "draft",
-  "pending",
-  "proposed",
-  "confirmed",
-  "completed",
-  "cancelled",
-  "rejected",
-]);
+const userTypeSchema = z.enum(["user", "customer", "investor", "company", "admin"]);
+const organizationTypeSchema = z.enum(["startup", "business"]);
+const serviceTypeSchema = z.enum(["api", "mcp", "saas", "other"]);
+const serviceStatusSchema = z.enum(["draft", "unlisted", "published"]);
 
 export type ServiceType = z.infer<typeof serviceTypeSchema>;
 export type ServiceStatus = z.infer<typeof serviceStatusSchema>;
-export type OrderStatus = z.infer<typeof orderStatusSchema>;
+export type OrderStatus = "draft" | "pending" | "proposed" | "confirmed" | "completed" | "cancelled" | "rejected";
 
 export const stringArraySchema = z
   .string()

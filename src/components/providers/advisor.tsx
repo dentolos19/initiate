@@ -1,4 +1,3 @@
-import type { UIMessage } from "ai";
 import { BotMessageSquareIcon } from "lucide-react";
 import { createContext, useCallback, useContext, useState } from "react";
 import type { PropsWithChildren } from "react";
@@ -12,25 +11,26 @@ import { useChat } from "#/hooks/use-chat";
 import { cn, notifyLoading } from "#/lib/utils";
 
 const AdvisorContext = createContext<{
-  askAdvisor: (message?: string) => void;
+  askAdvisor: (message: string) => void;
   showAdvisorButton: () => void;
   hideAdvisorButton: () => void;
   showAdvisorPopover: () => void;
   showAdvisorDialog: () => void;
-  hideAdvisorDialog: () => void;
-  generateSummaryAndApply: (callback?: (summary: string) => void) => Promise<void>;
-  askAdvisorWithSummaryCallback: (message?: string, callback?: (summary: string) => void) => void;
-  messages: UIMessage[];
+  /** Whether the person has written to the Advisor yet. */
+  hasConversation: boolean;
+  /** Writes a draft from the conversation so far. */
+  generateSummaryAndApply: (callback: (summary: string) => void) => Promise<void>;
+  /** Starts a conversation whose dialog can hand over a draft. */
+  askAdvisorWithSummaryCallback: (message: string, callback: (summary: string) => void) => void;
 }>({
   askAdvisor: () => {},
+  hasConversation: false,
   showAdvisorButton: () => {},
   hideAdvisorButton: () => {},
   showAdvisorPopover: () => {},
   showAdvisorDialog: () => {},
-  hideAdvisorDialog: () => {},
   generateSummaryAndApply: async () => {},
   askAdvisorWithSummaryCallback: () => {},
-  messages: [],
 });
 
 export function useAdvisor() {
@@ -39,9 +39,9 @@ export function useAdvisor() {
 
 export default function AdvisorProvider(props: PropsWithChildren) {
   const backend = useBackend();
-  const [buttonVisible, setButtonVisible] = useState<boolean>(true);
-  const [popoverOpen, setPopoverOpen] = useState<boolean>(false);
-  const [dialogOpen, setDialogOpen] = useState<boolean>(false);
+  const [buttonVisible, setButtonVisible] = useState(true);
+  const [popoverOpen, setPopoverOpen] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
   const [summaryCallback, setSummaryCallback] = useState<((summary: string) => void) | undefined>();
 
   const chat = useChat({
@@ -52,18 +52,12 @@ export default function AdvisorProvider(props: PropsWithChildren) {
         parts: [{ type: "text", text: "Tell me what your business needs, and I can look for services that fit." }],
       },
     ],
-    onError: (error) => {
-      toast.error(error.message);
-    },
+    onError: (error) => toast.error(error.message),
   });
 
-  function askAdvisor(message?: string) {
+  function askAdvisor(message: string) {
     setPopoverOpen(true);
-    if (message) {
-      chat.sendMessage({
-        text: message,
-      });
-    }
+    if (message) chat.sendMessage({ text: message });
   }
 
   const showAdvisorButton = useCallback(() => {
@@ -84,35 +78,17 @@ export default function AdvisorProvider(props: PropsWithChildren) {
     setPopoverOpen(false);
   }
 
-  function hideAdvisorDialog() {
-    setDialogOpen(false);
-    setSummaryCallback(undefined);
-  }
-
-  function askAdvisorWithSummaryCallback(message?: string, callback?: (summary: string) => void) {
+  function askAdvisorWithSummaryCallback(message: string, callback: (summary: string) => void) {
     setSummaryCallback(() => callback);
-    setDialogOpen(true);
-    setPopoverOpen(false);
-    if (message) {
-      chat.sendMessage({
-        text: message,
-      });
-    }
+    showAdvisorDialog();
+    chat.sendMessage({ text: message });
   }
 
-  async function generateSummaryAndApply(callback?: (summary: string) => void) {
-    if (chat.messages.length <= 1) {
-      toast.error("Tell the Advisor about your problem first.");
-      return;
-    }
-
-    if (!callback) {
-      setDialogOpen(true);
-      return;
-    }
+  async function generateSummaryAndApply(callback: (summary: string) => void) {
     try {
       callback(await notifyLoading("Writing your draft…", backend.ai.generateProblemStatementSummary(chat.messages)));
-      hideAdvisorDialog();
+      setDialogOpen(false);
+      setSummaryCallback(undefined);
       toast.success("Draft added to your post.");
     } catch (error) {
       console.error("Failed to write the draft.", error);
@@ -124,19 +100,17 @@ export default function AdvisorProvider(props: PropsWithChildren) {
     <AdvisorContext.Provider
       value={{
         askAdvisor,
+        hasConversation: chat.messages.length > 1,
         showAdvisorButton,
         hideAdvisorButton,
         showAdvisorPopover,
         showAdvisorDialog,
-        hideAdvisorDialog,
         generateSummaryAndApply,
         askAdvisorWithSummaryCallback,
-        messages: chat.messages,
       }}
     >
       {props.children}
 
-      {/* Advisor Popover */}
       <AdvisorPopover open={popoverOpen} onOpenChange={setPopoverOpen} data={chat}>
         <PopoverTrigger asChild>
           <button
@@ -154,7 +128,6 @@ export default function AdvisorProvider(props: PropsWithChildren) {
         </PopoverTrigger>
       </AdvisorPopover>
 
-      {/* Advisor Dialog */}
       <AdvisorDialog open={dialogOpen} onOpenChange={setDialogOpen} data={chat} onSummaryGenerated={summaryCallback} />
     </AdvisorContext.Provider>
   );

@@ -2,14 +2,14 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import LogoTitle from "#/components/logo-title";
-import ThemeParticles from "#/components/theme-particles";
+import { Particles } from "#/components/ui/particles";
 
 /** Holds the forms people meet before the app: the form on one side, and what Initiate is on the other. */
 export default function StandaloneFrame({ children }: { children: ReactNode }) {
   return (
     <div className={"grid min-h-full lg:grid-cols-2"}>
       <div className={"relative hidden flex-col justify-between overflow-hidden border-r bg-muted/40 p-10 lg:flex"}>
-        <ThemeParticles className={"pointer-events-none absolute inset-0 opacity-40"} />
+        <Particles className={"absolute inset-0 opacity-40"} />
         <div className={"relative z-10"}>
           <HomeLink />
         </div>

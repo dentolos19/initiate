@@ -2,13 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback } from "react";
 
 import { useSession } from "#/components/providers/session";
-import { Avatar, AvatarFallback } from "#/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import Empty from "#/components/ui/empty";
 import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import { Skeleton } from "#/components/ui/skeleton";
-import ImageWrapper from "#/components/ui/wrappers/image";
 import { useRequest } from "#/hooks/use-request";
 import { authClient } from "#/lib/auth/auth";
 
@@ -63,7 +62,7 @@ function Page() {
           {members.data.map((member) => (
             <li key={member.id} className={"flex min-w-0 items-center gap-3 px-4 py-3 sm:px-6"}>
               <Avatar className={"size-9"}>
-                <ImageWrapper src={member.user.image} alt={member.user.name} avatar />
+                <AvatarImage src={member.user.image} alt={member.user.name} />
                 <AvatarFallback>{member.user.name.slice(0, 1).toUpperCase()}</AvatarFallback>
               </Avatar>
               <div className={"min-w-0 flex-1"}>

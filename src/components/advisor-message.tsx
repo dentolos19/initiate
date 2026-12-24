@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { getToolName, isToolUIPart, type UIMessage as Message } from "ai";
 import Markdown from "react-markdown";
 
-import ImageWrapper from "#/components/ui/wrappers/image";
+import ImageWrapper from "#/components/ui/image-wrapper";
 import { Service, serviceSchema } from "#/lib/client/schema";
 
 function ServiceResults({ services }: { services: Service[] }) {

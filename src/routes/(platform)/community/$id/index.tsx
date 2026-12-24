@@ -5,13 +5,13 @@ import { toast } from "sonner";
 
 import Loading from "#/components/loading";
 import { useRequireUser, useSession } from "#/components/providers/session";
-import { Avatar, AvatarFallback } from "#/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
-import { RichViewer } from "#/components/ui/custom/rich";
 import Empty from "#/components/ui/empty";
+import ImageWrapper from "#/components/ui/image-wrapper";
 import { PageShell } from "#/components/ui/page";
-import ImageWrapper from "#/components/ui/wrappers/image";
+import { RichViewer } from "#/components/ui/rich-viewer";
 import useBackend from "#/hooks/use-backend";
 import { CommunityPost } from "#/lib/client/community";
 import { cn, formatAmount, formatCount, formatDate } from "#/lib/utils";
@@ -84,7 +84,7 @@ function Page() {
           </h1>
           <div className={"mt-4 flex items-center gap-3"}>
             <Avatar className={"size-10"}>
-              <ImageWrapper src={post.user.imageUrl} avatar />
+              <AvatarImage src={post.user.imageUrl} />
               <AvatarFallback>{post.user.firstName[0]}</AvatarFallback>
             </Avatar>
             <div className={"min-w-0 text-sm"}>

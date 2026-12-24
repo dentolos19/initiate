@@ -42,7 +42,7 @@ const communityCommentBaseSchema = z.object({
 });
 
 export type CommunityComment = z.infer<typeof communityCommentBaseSchema> & { replies?: CommunityComment[] | null };
-export const communityCommentSchema: z.ZodType<CommunityComment> = communityCommentBaseSchema.extend({
+const communityCommentSchema: z.ZodType<CommunityComment> = communityCommentBaseSchema.extend({
   replies: z.lazy(() => communityCommentSchema.array()).nullish(),
 });
 

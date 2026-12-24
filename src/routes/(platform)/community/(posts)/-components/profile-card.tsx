@@ -1,9 +1,8 @@
 import { Link } from "@tanstack/react-router";
 
 import { useSession } from "#/components/providers/session";
-import { Avatar, AvatarFallback } from "#/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
-import ImageWrapper from "#/components/ui/wrappers/image";
 import { formatCount } from "#/lib/utils";
 
 export default function ProfileCard() {
@@ -29,7 +28,7 @@ export default function ProfileCard() {
     <section className={"border-b p-5"} aria-label={"Your Profile"}>
       <div className={"flex items-center gap-3"}>
         <Avatar className={"size-10"}>
-          <ImageWrapper src={user.imageUrl} avatar />
+          <AvatarImage src={user.imageUrl} />
           <AvatarFallback>{user.firstName[0]}</AvatarFallback>
         </Avatar>
         <div className={"min-w-0"}>

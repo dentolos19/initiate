@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ComponentProps } from "react";
 
 import { Badge } from "#/components/ui/badge";
-import ImageWrapper from "#/components/ui/wrappers/image";
+import ImageWrapper from "#/components/ui/image-wrapper";
 import VerifiedBadge from "#/components/verified-badge";
 import { Service } from "#/lib/client/schema";
 import domains from "#/lib/options/domains";

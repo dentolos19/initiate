@@ -2,7 +2,6 @@ import { ArchiveIcon, ArchiveRestoreIcon } from "lucide-react";
 
 import PathLink from "#/components/path-link";
 import { Button } from "#/components/ui/button";
-import { RichViewer } from "#/components/ui/custom/rich";
 import {
   Dialog,
   DialogContent,
@@ -11,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "#/components/ui/dialog";
+import { RichViewer } from "#/components/ui/rich-viewer";
 import { Notification } from "#/lib/client/notifications";
 import { formatDateTime } from "#/lib/utils";
 

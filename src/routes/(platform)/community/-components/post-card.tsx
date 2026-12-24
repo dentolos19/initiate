@@ -5,11 +5,10 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { useRequireUser, useSession } from "#/components/providers/session";
-import { Avatar, AvatarFallback } from "#/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
-import { RichViewer } from "#/components/ui/custom/rich";
-import ImageWrapper from "#/components/ui/wrappers/image";
+import { RichViewer } from "#/components/ui/rich-viewer";
 import useBackend from "#/hooks/use-backend";
 import { CommunityPost } from "#/lib/client/community";
 import { cn, formatAmount, formatCount } from "#/lib/utils";
@@ -49,7 +48,7 @@ export default function PostCard({ post }: { post: CommunityPost }) {
     <article className={"relative border-b px-4 pt-5 pb-3 transition-colors hover:bg-muted/50 sm:px-6"}>
       <div className={"flex items-center gap-2 text-sm text-muted-foreground"}>
         <Avatar className={"size-6"}>
-          <ImageWrapper src={post.user.imageUrl} avatar />
+          <AvatarImage src={post.user.imageUrl} />
           <AvatarFallback className={"text-xs"}>{post.user.firstName[0]}</AvatarFallback>
         </Avatar>
         <Link

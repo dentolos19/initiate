@@ -6,11 +6,10 @@ import { toast } from "sonner";
 import { usePrompt } from "#/components/providers/prompt";
 import { useSession } from "#/components/providers/session";
 import Stars from "#/components/stars";
-import { Avatar, AvatarFallback } from "#/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
 import Empty from "#/components/ui/empty";
 import { Skeleton } from "#/components/ui/skeleton";
-import ImageWrapper from "#/components/ui/wrappers/image";
 import { OrganizationReview, ServiceReview } from "#/lib/client/schema";
 import { formatCount, formatDate, notifyLoading } from "#/lib/utils";
 import ReviewDialog, { type ReviewValues } from "#/routes/(platform)/-components/review-dialog";
@@ -127,7 +126,7 @@ export default function Reviews(props: {
           {reviews.map((review) => (
             <li key={review.id} className={"flex gap-3 py-4"}>
               <Avatar className={"size-10"}>
-                <ImageWrapper src={review.user.imageUrl} avatar />
+                <AvatarImage src={review.user.imageUrl} />
                 <AvatarFallback>{review.user.firstName[0]}</AvatarFallback>
               </Avatar>
               <div className={"min-w-0 flex-1"}>

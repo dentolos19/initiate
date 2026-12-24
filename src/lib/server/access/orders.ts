@@ -21,7 +21,7 @@ export type OrderAccess = {
   provider: boolean;
 };
 
-export async function resolveOrderAccess(
+async function resolveOrderAccess(
   order: OrderParties,
   user: OrderUser,
   isMember: (userId: string, organizationId: string) => Promise<boolean>,
@@ -33,7 +33,7 @@ export async function resolveOrderAccess(
   };
 }
 
-export async function getOrderAccess(context: Context, orderId: string) {
+async function getOrderAccess(context: Context, orderId: string) {
   const userId = getAuth(context).userId;
   if (!userId) return null;
   const user = await database.query.user.findFirst({

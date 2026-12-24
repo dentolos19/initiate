@@ -14,10 +14,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "#/components/ui/dialog";
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "#/components/ui/form";
+import { FormControl, FormField, FormItem, FormLabel, FormMessage, FormWrapper } from "#/components/ui/form";
 import { Input } from "#/components/ui/input";
 import { Textarea } from "#/components/ui/textarea";
-import Form from "#/components/ui/wrappers/form";
 import { cn } from "#/lib/utils";
 
 const schema = z.object({
@@ -60,7 +59,7 @@ export default function ReviewDialog(props: {
   return (
     <Dialog open={open} onOpenChange={props.onOpenChange}>
       <DialogContent>
-        <Form className={"grid gap-5"} form={form} onSubmit={submit}>
+        <FormWrapper className={"grid gap-5"} form={form} onSubmit={submit}>
           <DialogHeader>
             <DialogTitle>{review ? "Edit Review" : "Write a Review"}</DialogTitle>
             <DialogDescription>Your name appears next to your review of this {props.subject}.</DialogDescription>
@@ -139,7 +138,7 @@ export default function ReviewDialog(props: {
               {submitting ? "Saving…" : review ? "Save Changes" : "Post Review"}
             </Button>
           </DialogFooter>
-        </Form>
+        </FormWrapper>
       </DialogContent>
     </Dialog>
   );

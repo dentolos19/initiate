@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { AuthForm } from "#/components/auth-form";
 import StandaloneFrame from "#/components/standalone-frame";
+import { AuthForm } from "#/routes/(public)/auth/-components/auth-form";
 
 export const Route = createFileRoute("/(public)/auth/new/")({ component: Page });
 

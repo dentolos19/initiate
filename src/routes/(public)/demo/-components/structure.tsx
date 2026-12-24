@@ -2,9 +2,8 @@ import { AvatarFallback } from "@radix-ui/react-avatar";
 import { motion, useScroll, useTransform } from "motion/react";
 import { useRef } from "react";
 
-import { Avatar } from "#/components/ui/avatar";
-import { AnimatedBeam } from "#/components/ui/magic/animated-beam";
-import ImageWrapper from "#/components/ui/wrappers/image";
+import { AnimatedBeam } from "#/components/ui/animated-beam";
+import { Avatar, AvatarImage } from "#/components/ui/avatar";
 import { cn } from "#/lib/utils";
 
 export default function Structure() {
@@ -33,7 +32,7 @@ export default function Structure() {
         <div className={"z-10 flex flex-col justify-center"}>
           <div className={"flex flex-col items-center justify-center gap-4"}>
             <Avatar ref={youRef} className={"size-16"}>
-              <ImageWrapper src={"/assets/people/dennise.jpg"} avatar />
+              <AvatarImage src={"/assets/people/dennise.jpg"} />
               <AvatarFallback>U</AvatarFallback>
             </Avatar>
             <div className={"font-medium"}>You</div>
@@ -42,7 +41,7 @@ export default function Structure() {
         <div className={"z-10 flex items-center justify-center"}>
           <div className={"flex flex-col items-center justify-center gap-4"}>
             <Avatar ref={centerRef} className={"size-16"}>
-              <ImageWrapper src={"/assets/logo.png"} avatar />
+              <AvatarImage src={"/assets/logo.png"} />
               <AvatarFallback>I</AvatarFallback>
             </Avatar>
             <div className={"font-medium"}>Initiate</div>
@@ -51,21 +50,21 @@ export default function Structure() {
         <div className={"z-10 flex justify-between md:flex-col"}>
           <div className={"flex items-center gap-4 max-md:flex-col"}>
             <Avatar ref={them1Ref} className={"size-16"}>
-              <ImageWrapper src={"/assets/logo.png"} avatar />
+              <AvatarImage src={"/assets/logo.png"} />
               <AvatarFallback>A</AvatarFallback>
             </Avatar>
             <div className={"font-medium"}>Startups</div>
           </div>
           <div className={"flex items-center gap-4 max-md:flex-col"}>
             <Avatar ref={them2Ref} className={"size-16"}>
-              <ImageWrapper src={"/assets/logo.png"} avatar />
+              <AvatarImage src={"/assets/logo.png"} />
               <AvatarFallback>B</AvatarFallback>
             </Avatar>
             <div className={"font-medium"}>Businesses</div>
           </div>
           <div className={"flex items-center gap-4 max-md:flex-col"}>
             <Avatar ref={them3Ref} className={"size-16"}>
-              <ImageWrapper src={"/assets/logo.png"} avatar />
+              <AvatarImage src={"/assets/logo.png"} />
               <AvatarFallback>C</AvatarFallback>
             </Avatar>
             <div className={"font-medium"}>Partners</div>

@@ -4,26 +4,26 @@ import type { BackendRequests } from "#/lib/client/request";
 import { sumSchema } from "#/lib/client/schema";
 
 // dashboard schemas
-export const dashboardMetricsSchema = z.object({
+const dashboardMetricsSchema = z.object({
   averageOrder: sumSchema.array(),
   orders: z.number(),
   revenue: sumSchema.array(),
   totalRevenue: sumSchema.array(),
 });
 
-export const dashboardChartDataSchema = z.object({
+const dashboardChartDataSchema = z.object({
   dates: z.string().array(),
   series: z.object({ amounts: z.number().array(), currency: z.string() }).array(),
 });
 
-export const dashboardServiceSchema = z.object({
+const dashboardServiceSchema = z.object({
   id: z.string(),
   name: z.string(),
   sales: z.number(),
   revenue: sumSchema.array(),
 });
 
-export const dashboardTransactionSchema = z.object({
+const dashboardTransactionSchema = z.object({
   id: z.string(),
   date: z.string(),
   customer: z.string(),
@@ -37,7 +37,7 @@ export type DashboardMetrics = z.infer<typeof dashboardMetricsSchema>;
 export type DashboardChartData = z.infer<typeof dashboardChartDataSchema>;
 export type DashboardService = z.infer<typeof dashboardServiceSchema>;
 export type DashboardTransaction = z.infer<typeof dashboardTransactionSchema>;
-export const dashboardInsightsSchema = z.object({
+const dashboardInsightsSchema = z.object({
   insights: z.string(),
   dataAnalyzed: z.object({
     // In whole units of the currency, not cents.
