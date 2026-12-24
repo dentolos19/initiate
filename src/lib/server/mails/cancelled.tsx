@@ -1,33 +1,16 @@
-import { BaseMail } from "./base";
+import { BaseMail, MailDetails, MailText } from "./base";
 
 export default function ServiceCancelledMail(props: { userName: string; serviceName: string; orderNumber: string }) {
   return (
     <BaseMail title={"Service Order Cancelled"} titleColor={"#e74c3c"} greeting={`Hello ${props.userName},`}>
-      <p style={{ color: "#34495e", fontSize: "16px", lineHeight: "1.6" }}>
-        We're writing to inform you that your service order has been cancelled.
-      </p>
-
-      <div
-        style={{
-          backgroundColor: "#ffeaa7",
-          padding: "20px",
-          borderRadius: "6px",
-          margin: "20px 0",
-          border: "2px solid #fdcb6e",
-        }}
-      >
-        <h2 style={{ color: "#2c3e50", fontSize: "18px", marginBottom: "15px" }}>Cancellation Details</h2>
-        <p style={{ margin: "8px 0", color: "#34495e" }}>
-          <strong>Service:</strong> {props.serviceName}
-        </p>
-        <p style={{ margin: "8px 0", color: "#34495e" }}>
-          <strong>Order Number:</strong> {props.orderNumber}
-        </p>
-      </div>
-
-      <p style={{ color: "#34495e", fontSize: "16px", lineHeight: "1.6" }}>
-        If you have any questions about this cancellation, please don't hesitate to contact our support team.
-      </p>
+      <MailText>Your service order was cancelled.</MailText>
+      <MailDetails
+        title={"Order Details"}
+        backgroundColor={"#ffeaa7"}
+        borderColor={"#fdcb6e"}
+        details={{ Service: props.serviceName, "Order Number": props.orderNumber }}
+      />
+      <MailText>If you have questions about this, message the provider.</MailText>
     </BaseMail>
   );
 }

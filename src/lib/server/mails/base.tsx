@@ -32,3 +32,35 @@ export function BaseMail(props: { title: string; titleColor?: string; greeting: 
     </div>
   );
 }
+
+/** A line of body text. */
+export function MailText(props: { children: React.ReactNode }) {
+  return <p style={{ color: "#34495e", fontSize: "16px", lineHeight: "1.6" }}>{props.children}</p>;
+}
+
+/** The facts of an order, one labelled line each. */
+export function MailDetails(props: {
+  title: string;
+  backgroundColor: string;
+  borderColor?: string;
+  details: Record<string, string>;
+}) {
+  return (
+    <div
+      style={{
+        backgroundColor: props.backgroundColor,
+        padding: "20px",
+        borderRadius: "6px",
+        margin: "20px 0",
+        border: props.borderColor && `2px solid ${props.borderColor}`,
+      }}
+    >
+      <h2 style={{ color: "#2c3e50", fontSize: "18px", marginBottom: "15px" }}>{props.title}</h2>
+      {Object.entries(props.details).map(([label, value]) => (
+        <p key={label} style={{ margin: "8px 0", color: "#34495e" }}>
+          <strong>{label}:</strong> {value}
+        </p>
+      ))}
+    </div>
+  );
+}
