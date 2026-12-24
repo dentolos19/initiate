@@ -10,6 +10,7 @@ Initiate is a workspace. Pages read as one continuous canvas for scanning, compa
 ## Colors
 
 - Blue means action, focus, and selection, and nothing else. Do not add accent colors, gradients, or glass effects to management pages.
+- `brand` and `brand-foreground` are the logo's teal and cream. They fill the home page's opening band and nothing else.
 - Red marks deletion, irreversible actions, and errors. Green, amber, and red may show a state, but never fill large areas.
 - Use `text-primary` and `text-destructive` for colored text, never the fill colors. They have their own tokens that meet WCAG AA in both themes.
 
