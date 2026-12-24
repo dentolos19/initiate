@@ -28,7 +28,6 @@ async function getOrder(id: string) {
   return order;
 }
 
-// Get order
 orders.get("/:id", async (c) => {
   const id = c.req.param("id");
   await requireOrderAccess(c, id);
@@ -36,7 +35,6 @@ orders.get("/:id", async (c) => {
   return c.json(await getOrder(id));
 });
 
-// Update order
 orders.put("/:id", async (c) => {
   const id = c.req.param("id");
   const { order: current } = await requireOrderManager(c, id);
@@ -71,7 +69,6 @@ orders.put("/:id", async (c) => {
   return c.json(await getOrder(id));
 });
 
-// Update order's status
 orders.patch("/:id/status", async (c) => {
   const { notification } = c.var.integrations;
 

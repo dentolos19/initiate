@@ -9,7 +9,6 @@ import { getPagination } from "#/lib/server/utils";
 
 const communityTopics = new Hono();
 
-// Get most commonly used tags (topics) used in posts
 communityTopics.get("/topics", async (c) => {
   const topics = await database.all<{ tag: string }>(sql`
     select tags.value as tag
@@ -22,7 +21,6 @@ communityTopics.get("/topics", async (c) => {
   return c.json(topics.map((topic) => topic.tag));
 });
 
-// Get all posts by tag
 communityTopics.get("/topic/:topic", async (c) => {
   const auth = getAuth(c);
   const topic = c.req.param("topic");
@@ -43,7 +41,6 @@ communityTopics.get("/topic/:topic", async (c) => {
   return c.json(posts);
 });
 
-// Follow a topic
 communityTopics.post("/topic/:tag/follow", async (c) => {
   const auth = getAuth(c);
   const tag = c.req.param("tag");
@@ -62,7 +59,6 @@ communityTopics.post("/topic/:tag/follow", async (c) => {
   return c.json({ message: `Followed topic: ${tag}` });
 });
 
-// Unfollow a topic
 communityTopics.post("/topic/:tag/unfollow", async (c) => {
   const auth = getAuth(c);
   const tag = c.req.param("tag");
@@ -85,7 +81,6 @@ communityTopics.post("/topic/:tag/unfollow", async (c) => {
   return c.json({ message: `Unfollowed topic: ${tag}` });
 });
 
-// Get followed topics for the current user
 communityTopics.get("/me/following", async (c) => {
   const auth = getAuth(c);
 
@@ -101,7 +96,6 @@ communityTopics.get("/me/following", async (c) => {
   return c.json(tags);
 });
 
-// Get posts from followed topics only
 communityTopics.get("/feed/following", async (c) => {
   const auth = getAuth(c);
   const { page, limit } = getPagination(c);
@@ -140,7 +134,6 @@ communityTopics.get("/feed/following", async (c) => {
   return c.json(posts);
 });
 
-// Check if a topic is followed by the current user
 communityTopics.get("/topic/:tag/following-status", async (c) => {
   const auth = getAuth(c);
   const tag = c.req.param("tag");

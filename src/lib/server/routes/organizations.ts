@@ -37,7 +37,6 @@ async function getMemberOrganizationId(c: Context, id: string) {
   throw new HttpError(403, "You are not a member of this organization.");
 }
 
-// Search organizations
 organizations.get("/search", async (c) => {
   const query = c.req.query("query");
   const { page, limit } = getPagination(c);
@@ -50,7 +49,6 @@ organizations.get("/search", async (c) => {
   return c.json(result);
 });
 
-// Query organizations
 organizations.get("/", async (c) => {
   const auth = getAuth(c);
   const query = c.req.query("query");
@@ -67,7 +65,6 @@ organizations.get("/", async (c) => {
   return c.json(organizations.map(toOrganization));
 });
 
-// Get popular organizations
 organizations.get("/popular", async (c) => {
   const auth = getAuth(c);
   const { page, limit } = getPagination(c);
@@ -87,7 +84,6 @@ organizations.get("/popular", async (c) => {
   return c.json(organizations);
 });
 
-// Update organization
 organizations.put("/:id", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   const auth = getAuth(c);
 
@@ -127,7 +123,6 @@ organizations.put("/:id", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   return c.json(toOrganization(organization!));
 });
 
-// Get organization
 organizations.get("/:id", async (c) => {
   const id = resolveOrganizationId(c, c.req.param("id"));
 
@@ -145,7 +140,6 @@ organizations.get("/:id", async (c) => {
   return c.json(toOrganization(organization));
 });
 
-// Get organization's services
 organizations.get("/:id/services", async (c) => {
   const auth = getAuth(c);
 
@@ -169,7 +163,6 @@ organizations.get("/:id/services", async (c) => {
   return c.json(services);
 });
 
-// Get organization's orders
 organizations.get("/:id/orders", async (c) => {
   const id = await getMemberOrganizationId(c, c.req.param("id"));
 
@@ -194,7 +187,6 @@ organizations.get("/:id/orders", async (c) => {
   return c.json(orders);
 });
 
-// Get organization's order statistics
 organizations.get("/:id/orders/statistics", async (c) => {
   const id = await getMemberOrganizationId(c, c.req.param("id"));
 
@@ -213,7 +205,6 @@ organizations.get("/:id/orders/statistics", async (c) => {
   });
 });
 
-// Like organization
 organizations.post("/:id/like", async (c) => {
   const auth = getAuth(c);
 
@@ -252,7 +243,6 @@ organizations.post("/:id/like", async (c) => {
   });
 });
 
-// Unlike organization
 organizations.post("/:id/unlike", async (c) => {
   const auth = getAuth(c);
 

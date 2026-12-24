@@ -6,7 +6,6 @@ import { getAuth } from "#/lib/server/auth";
 
 const admin = new Hono<{ Bindings: Env }>();
 
-// Setup middleware
 admin.use("*", async (c, next) => {
   const auth = getAuth(c);
 
@@ -30,7 +29,6 @@ admin.use("*", async (c, next) => {
   await next();
 });
 
-// Get platform statistics
 admin.get("/statistics", async (c) => {
   const [usersCount, organizationsCount, servicesCount] = await Promise.all([
     database.$count(user),
@@ -47,7 +45,6 @@ admin.get("/statistics", async (c) => {
   });
 });
 
-// Synchronize embeddings
 admin.post("/synchronize", async (c) => {
   const instance = await c.env.SYNCHRONIZER.create();
   return c.json({

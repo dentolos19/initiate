@@ -9,7 +9,8 @@ import { getAuth } from "#/lib/server/auth";
 
 const communityComments = new Hono();
 
-// Create a comment on a post
+const commentSchema = z.object({ content: z.string().trim().min(1).max(10_000) });
+
 communityComments.post("/:id/comments", async (c) => {
   const auth = getAuth(c);
   const postId = c.req.param("id");
@@ -19,11 +20,7 @@ communityComments.post("/:id/comments", async (c) => {
   }
 
   const body = await c.req.json();
-  const { success, data } = z
-    .object({
-      content: z.string().trim().min(1).max(10_000),
-    })
-    .safeParse(body);
+  const { success, data } = commentSchema.safeParse(body);
 
   if (!success) {
     return c.json({ message: "Invalid body." }, 400);
@@ -55,7 +52,6 @@ communityComments.post("/:id/comments", async (c) => {
   return c.json(comment);
 });
 
-// Create a reply to a comment
 communityComments.post("/:id/comments/:commentId/reply", async (c) => {
   const auth = getAuth(c);
   const postId = c.req.param("id");
@@ -66,11 +62,7 @@ communityComments.post("/:id/comments/:commentId/reply", async (c) => {
   }
 
   const body = await c.req.json();
-  const { success, data } = z
-    .object({
-      content: z.string().trim().min(1).max(10_000),
-    })
-    .safeParse(body);
+  const { success, data } = commentSchema.safeParse(body);
 
   if (!success) {
     return c.json({ message: "Invalid body." }, 400);
@@ -111,7 +103,6 @@ communityComments.post("/:id/comments/:commentId/reply", async (c) => {
   return c.json(reply);
 });
 
-// Get all comments for a post
 communityComments.get("/:id/comments/thread", async (c) => {
   const postId = c.req.param("id");
 
@@ -160,7 +151,6 @@ communityComments.get("/:id/comments/thread", async (c) => {
   });
 });
 
-// Update a comment
 communityComments.put("/comments/:commentId", async (c) => {
   const auth = getAuth(c);
   const commentId = c.req.param("commentId");
@@ -170,11 +160,7 @@ communityComments.put("/comments/:commentId", async (c) => {
   }
 
   const body = await c.req.json();
-  const { success, data } = z
-    .object({
-      content: z.string().trim().min(1).max(10_000),
-    })
-    .safeParse(body);
+  const { success, data } = commentSchema.safeParse(body);
 
   if (!success) {
     return c.json({ message: "Invalid content." }, 400);
@@ -202,7 +188,6 @@ communityComments.put("/comments/:commentId", async (c) => {
   return c.json(updatedComment);
 });
 
-// Delete a comment
 communityComments.delete("/:id/comments/:commentId", async (c) => {
   const auth = getAuth(c);
   const commentId = c.req.param("commentId");

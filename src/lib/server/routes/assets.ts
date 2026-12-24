@@ -14,7 +14,6 @@ const uploadSchema = z.object({
   roomId: z.string().min(1).max(100).optional(),
 });
 
-// Upload file
 assets.post("/", createLimitMiddleware("UPLOAD_LIMIT"), async (c) => {
   const { auth } = c.var;
   const { bucket } = c.var.integrations;
@@ -43,7 +42,6 @@ assets.post("/", createLimitMiddleware("UPLOAD_LIMIT"), async (c) => {
   return c.json(result);
 });
 
-// Get file
 assets.get("/:id", async (c) => {
   const { auth } = c.var;
   const { bucket } = c.var.integrations;

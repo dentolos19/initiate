@@ -43,7 +43,6 @@ async function setArchived(c: Context, id: string, isArchived: boolean) {
   }
 }
 
-// Get notifications
 notifications.get("/", async (c) => {
   const owner = getOwner(c, "view");
   const filter = getFilter(c.req.query("filter"));
@@ -63,13 +62,11 @@ notifications.get("/", async (c) => {
   );
 });
 
-// Archive a notification
 notifications.patch("/:notificationId/archive", async (c) => {
   await setArchived(c, c.req.param("notificationId"), true);
   return c.json({ message: "Notification archived." });
 });
 
-// Unarchive a notification
 notifications.patch("/:notificationId/unarchive", async (c) => {
   await setArchived(c, c.req.param("notificationId"), false);
   return c.json({ message: "Notification unarchived." });

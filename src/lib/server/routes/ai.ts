@@ -9,7 +9,6 @@ import { createLimitMiddleware } from "#/lib/server/middlewares";
 
 const ai = new Hono();
 
-// Determine grant suitability
 ai.post("/grant/suitability", createLimitMiddleware("AI_LIMIT"), async (c) => {
   // get organisation details
   const orgId = getAuth(c).orgId;
@@ -99,7 +98,6 @@ ai.post("/grant/suitability", createLimitMiddleware("AI_LIMIT"), async (c) => {
   return c.json({ result: result.object });
 });
 
-// Enhance problem statement content
 ai.post("/enhance-problem", createLimitMiddleware("AI_LIMIT"), async (c) => {
   if (!getAuth(c).userId) return c.json({ message: "Please login." }, 401);
 

@@ -22,7 +22,6 @@ async function getMilestone(id: string) {
 
 const statusSchema = z.enum(["draft", "pending", "in_progress", "completed", "cancelled"]);
 
-// Create a new milestone for an order
 orderMilestones.post("/:orderId/milestones", async (c) => {
   const orderId = c.req.param("orderId");
 
@@ -57,7 +56,6 @@ orderMilestones.post("/:orderId/milestones", async (c) => {
   return c.json(await getMilestone(createdMilestone.id));
 });
 
-// Get all milestones for an order
 orderMilestones.get("/:orderId/milestones", async (c) => {
   const orderId = c.req.param("orderId");
 
@@ -78,7 +76,6 @@ orderMilestones.get("/:orderId/milestones", async (c) => {
   return c.json(milestones);
 });
 
-// Get a specific milestone
 orderMilestones.get("/:orderId/milestones/:milestoneId", async (c) => {
   const orderId = c.req.param("orderId");
   const milestoneId = c.req.param("milestoneId");
@@ -111,7 +108,6 @@ orderMilestones.get("/:orderId/milestones/:milestoneId", async (c) => {
   return c.json(milestone);
 });
 
-// Update a milestone
 orderMilestones.put("/:orderId/milestones/:milestoneId", async (c) => {
   const orderId = c.req.param("orderId");
   const milestoneId = c.req.param("milestoneId");
@@ -148,7 +144,6 @@ orderMilestones.put("/:orderId/milestones/:milestoneId", async (c) => {
   return c.json(await getMilestone(milestoneId));
 });
 
-// Patch a milestone for status updates
 orderMilestones.patch("/:orderId/milestones/:milestoneId", async (c) => {
   const orderId = c.req.param("orderId");
   const milestoneId = c.req.param("milestoneId");
@@ -174,7 +169,6 @@ orderMilestones.patch("/:orderId/milestones/:milestoneId", async (c) => {
   return c.json(await getMilestone(milestoneId));
 });
 
-// Delete a milestone
 orderMilestones.delete("/:orderId/milestones/:milestoneId", async (c) => {
   const orderId = c.req.param("orderId");
   const milestoneId = c.req.param("milestoneId");

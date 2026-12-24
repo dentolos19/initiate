@@ -13,7 +13,6 @@ import { getPagination } from "#/lib/server/utils";
 
 const community = new Hono();
 
-// Get latest posts
 community.get("/latest", async (c) => {
   const auth = getAuth(c);
   const { page, limit } = getPagination(c);
@@ -32,7 +31,6 @@ community.get("/latest", async (c) => {
   return c.json(posts);
 });
 
-// Get popular posts
 community.get("/popular", async (c) => {
   const auth = getAuth(c);
   const { page, limit } = getPagination(c);
@@ -49,7 +47,6 @@ community.get("/popular", async (c) => {
   return c.json(posts);
 });
 
-// Create a new post
 community.post("/", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   const auth = getAuth(c);
 
@@ -90,7 +87,6 @@ community.post("/", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   );
 });
 
-// Update a post
 community.put("/:id", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   const auth = getAuth(c);
 
@@ -148,7 +144,6 @@ community.put("/:id", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   return c.json(await refreshPost(id, auth.userId));
 });
 
-// Get a post
 community.get("/:id", async (c) => {
   const auth = getAuth(c);
   const id = c.req.param("id");
@@ -167,7 +162,6 @@ community.get("/:id", async (c) => {
   return c.json(toPost(post));
 });
 
-// Delete a post
 community.delete("/:id", async (c) => {
   const auth = getAuth(c);
   const id = c.req.param("id");
@@ -200,7 +194,6 @@ community.delete("/:id", async (c) => {
   return c.json({ message: "Post deleted successfully." });
 });
 
-// Like a post
 community.post("/:id/like", async (c) => {
   const auth = getAuth(c);
   const id = c.req.param("id");
@@ -235,7 +228,6 @@ community.post("/:id/like", async (c) => {
   return c.json({ message: "Post liked." });
 });
 
-// Unlike a post
 community.post("/:id/unlike", async (c) => {
   const auth = getAuth(c);
   const id = c.req.param("id");

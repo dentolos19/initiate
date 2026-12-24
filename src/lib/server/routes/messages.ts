@@ -45,7 +45,6 @@ async function createMessageRoom(userIds: string[], organizationId?: string) {
   return database.query.messageRoom.findFirst({ where: { id: roomId }, with: roomRelations });
 }
 
-// Create a new chat room
 messages.post("/rooms", async (c) => {
   const auth = getAuth(c);
 
@@ -111,7 +110,6 @@ messages.post("/rooms", async (c) => {
   return c.json(room ?? (await createMessageRoom(userIds, data.organizationId)));
 });
 
-// Get all chat rooms
 messages.get("/rooms", async (c) => {
   const auth = getAuth(c);
 
@@ -137,7 +135,6 @@ messages.get("/rooms", async (c) => {
   return c.json(sortRooms(rooms));
 });
 
-// Get a specific chat room
 messages.get("/rooms/:roomId", async (c) => {
   const auth = getAuth(c);
 
@@ -168,7 +165,6 @@ messages.get("/rooms/:roomId", async (c) => {
   return c.json({ ...room, messages: room.messages.toReversed() });
 });
 
-// Enable communication via Durable Objects
 messages.get("/rooms/:roomId/connect", async (c) => {
   const auth = getAuth(c);
   if (!auth.userId) return c.json({ message: "Unauthorized." }, 401);
@@ -208,7 +204,6 @@ messages.get("/rooms/:roomId/connect", async (c) => {
   return stub.fetch(request);
 });
 
-// Summarize a chat room
 messages.post("/rooms/:roomId/summary", createLimitMiddleware("AI_LIMIT"), async (c) => {
   const auth = getAuth(c);
 

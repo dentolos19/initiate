@@ -63,7 +63,6 @@ async function requireAdmin(c: Context) {
   if (user?.type !== "admin") throw new HttpError(user ? 403 : 401, "Only administrators can change resources.");
 }
 
-// Create a grant
 resources.post("/grants", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   await requireAdmin(c);
 
@@ -80,13 +79,11 @@ resources.post("/grants", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   return c.json(grant);
 });
 
-// Get all grants
 resources.get("/grants", async (c) => {
   const grants = await database.query.resourceGrant.findMany({ orderBy: { createdAt: "desc" } });
   return c.json(grants);
 });
 
-// Update a grant
 resources.put("/grants/:id", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   await requireAdmin(c);
 
@@ -105,7 +102,6 @@ resources.put("/grants/:id", createLimitMiddleware("SEARCH_LIMIT"), async (c) =>
   return c.json(grant);
 });
 
-// Delete a grant
 resources.delete("/grants/:id", async (c) => {
   await requireAdmin(c);
 
@@ -119,7 +115,6 @@ resources.delete("/grants/:id", async (c) => {
   return c.json({ message: "Grant deleted.", deletedId: id });
 });
 
-// Create a documentation
 resources.post("/documentation", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   await requireAdmin(c);
 
@@ -133,7 +128,6 @@ resources.post("/documentation", createLimitMiddleware("SEARCH_LIMIT"), async (c
   return c.json(document);
 });
 
-// Update a documentation
 resources.put("/documentation/:id", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   await requireAdmin(c);
 
@@ -148,7 +142,6 @@ resources.put("/documentation/:id", createLimitMiddleware("SEARCH_LIMIT"), async
   return document ? c.json(document) : c.json({ message: "Documentation not found." }, 404);
 });
 
-// Delete a documentation
 resources.delete("/documentation/:id", async (c) => {
   await requireAdmin(c);
 
@@ -162,7 +155,6 @@ resources.delete("/documentation/:id", async (c) => {
   return c.json({ message: "Documentation deleted.", deletedId: id });
 });
 
-// Get all documentation
 resources.get("/documentation", async (c) => {
   const docs = await database.query.resourceDocumentation.findMany({ orderBy: { createdAt: "desc" } });
   return c.json(docs);

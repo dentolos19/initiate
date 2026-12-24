@@ -16,7 +16,6 @@ async function canManageProposal(userId: string, proposal: { userId: string; org
   return proposal.organizationId ? checkMembership(userId, proposal.organizationId) : false;
 }
 
-// Get problem posts
 communityProblems.get("/problems", async (c) => {
   const auth = getAuth(c);
   const { page, limit } = getPagination(c);
@@ -38,7 +37,6 @@ communityProblems.get("/problems", async (c) => {
   return c.json(posts);
 });
 
-// Create a proposal
 communityProblems.post("/:postId/proposals", async (c) => {
   const auth = getAuth(c);
 
@@ -98,7 +96,6 @@ communityProblems.post("/:postId/proposals", async (c) => {
   return c.json(proposal);
 });
 
-// Get proposals
 communityProblems.get("/:postId/proposals", async (c) => {
   const postId = c.req.param("postId");
 
@@ -115,7 +112,6 @@ communityProblems.get("/:postId/proposals", async (c) => {
   return c.json(proposals);
 });
 
-// Update a proposal
 communityProblems.put("/proposals/:proposalId", async (c) => {
   const auth = getAuth(c);
 
@@ -169,7 +165,6 @@ communityProblems.put("/proposals/:proposalId", async (c) => {
   return c.json(proposal);
 });
 
-// Delete a proposal
 communityProblems.delete("/proposals/:proposalId", async (c) => {
   const auth = getAuth(c);
 
@@ -198,7 +193,6 @@ communityProblems.delete("/proposals/:proposalId", async (c) => {
   return c.json({ message: "Proposal deleted successfully." });
 });
 
-// Accept or reject a proposal
 communityProblems.patch("/proposals/:proposalId/status", async (c) => {
   const auth = getAuth(c);
 

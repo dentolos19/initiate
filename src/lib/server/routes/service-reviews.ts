@@ -10,7 +10,6 @@ import { reviewSchema } from "#/lib/server/schema";
 
 const serviceReviews = new Hono();
 
-// Create a review
 serviceReviews.post("/:serviceId/reviews", async (c) => {
   const auth = getAuth(c);
 
@@ -85,7 +84,6 @@ serviceReviews.post("/:serviceId/reviews", async (c) => {
   return c.json(review);
 });
 
-// Update a review
 serviceReviews.put("/:serviceId/reviews/:reviewId", async (c) => {
   const auth = getAuth(c);
   const serviceId = c.req.param("serviceId");
@@ -127,7 +125,6 @@ serviceReviews.put("/:serviceId/reviews/:reviewId", async (c) => {
   return c.json(updatedReview);
 });
 
-// Delete a review
 serviceReviews.delete("/:serviceId/reviews/:reviewId", async (c) => {
   const auth = getAuth(c);
   const serviceId = c.req.param("serviceId");
@@ -157,7 +154,6 @@ serviceReviews.delete("/:serviceId/reviews/:reviewId", async (c) => {
   return c.json({ message: "Review deleted successfully." });
 });
 
-// Get all reviews for a service
 serviceReviews.get("/:serviceId/reviews", async (c) => {
   const serviceId = c.req.param("serviceId");
 

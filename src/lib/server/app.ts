@@ -31,7 +31,6 @@ import serviceReviews from "#/lib/server/routes/service-reviews";
 import services from "#/lib/server/routes/services";
 import users from "#/lib/server/routes/users";
 
-// Initialize Hono Application
 const app = new Hono<{ Bindings: Env }>();
 
 function rejectBody(c: Context) {
@@ -48,11 +47,9 @@ app.use(async (c, next) => {
 // Resolve the Better Auth session once for every embedded API request.
 app.use(createSessionMiddleware());
 
-// Setup Error Handling
 app.onError(handleError);
 app.notFound((c) => c.json({ message: "Not found." }, 404));
 
-// Setup App Integrations
 app.use(async (c, next) => {
   const database = createDatabase(c.env.DATABASE);
   c.set("integrations", { bucket: createBucketClient(c), notification: createNotificationClient(c) });
@@ -60,7 +57,6 @@ app.use(async (c, next) => {
   await runWithDatabase(database, c.env.VECTORIZE, next);
 });
 
-// Setup Routes
 app.route("/admin", admin);
 app.route("/ai", ai);
 app.route("/ai", aiChat);

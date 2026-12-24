@@ -68,7 +68,6 @@ async function getPopularServices(userId: string | null | undefined, page: numbe
   ).map(toService);
 }
 
-// Search services
 services.get("/search", async (c) => {
   const query = c.req.query("query");
   const { page, limit } = getPagination(c);
@@ -81,7 +80,6 @@ services.get("/search", async (c) => {
   return c.json(result);
 });
 
-// Query services
 services.get("/", async (c) => {
   const auth = getAuth(c);
   const query = c.req.query("query");
@@ -100,7 +98,6 @@ services.get("/", async (c) => {
   return c.json(services.map(toService));
 });
 
-// Get latest services
 services.get("/latest", async (c) => {
   const { userId } = getAuth(c);
   const { page, limit } = getPagination(c);
@@ -122,7 +119,6 @@ services.get("/latest", async (c) => {
   return c.json(services);
 });
 
-// Get popular services
 services.get("/popular", async (c) => {
   const { userId } = getAuth(c);
   const { page, limit } = getPagination(c);
@@ -130,7 +126,6 @@ services.get("/popular", async (c) => {
   return c.json(await getPopularServices(userId, page, limit));
 });
 
-// Get relevant services
 services.get("/relevant", async (c) => {
   const user = await getUser(c);
   const { page, limit } = getPagination(c);
@@ -151,7 +146,6 @@ services.get("/relevant", async (c) => {
   return c.json(await getSimilarServices(user.id, similarities));
 });
 
-// Create service
 services.post("/", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   const user = await getUser(c);
   const organization = await getOrganization(c);
@@ -190,7 +184,6 @@ services.post("/", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   });
 });
 
-// Update service
 services.put("/:id", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   const user = await getUser(c);
   const organization = await getOrganization(c);
@@ -230,7 +223,6 @@ services.put("/:id", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   return c.json(toService(service));
 });
 
-// Get service
 services.get("/:id", async (c) => {
   const { userId } = getAuth(c);
   const id = c.req.param("id");
@@ -250,7 +242,6 @@ services.get("/:id", async (c) => {
   return c.json(toService(service));
 });
 
-// Delete service
 services.delete("/:id", async (c) => {
   const user = await getUser(c);
   const organization = await getOrganization(c);
@@ -268,7 +259,6 @@ services.delete("/:id", async (c) => {
   return c.json({ message: "Service deleted." });
 });
 
-// Get service's orders
 services.get("/:id/orders", async (c) => {
   const id = c.req.param("id");
   if (!getAuth(c).userId) return c.json({ message: "Unauthorized." }, 401);
@@ -294,7 +284,6 @@ services.get("/:id/orders", async (c) => {
   return c.json(orders);
 });
 
-// Get similar services
 services.get("/:id/similar", async (c) => {
   const id = c.req.param("id");
 
@@ -324,7 +313,6 @@ services.get("/:id/similar", async (c) => {
   return c.json(services.filter((service) => service.id !== id));
 });
 
-// Like service
 services.post("/:id/like", async (c) => {
   const user = await getUser(c);
 
@@ -353,7 +341,6 @@ services.post("/:id/like", async (c) => {
   return c.json({ message: "Service liked." });
 });
 
-// Unlike service
 services.post("/:id/unlike", async (c) => {
   const user = await getUser(c);
 

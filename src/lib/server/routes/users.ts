@@ -45,7 +45,6 @@ async function userExists(id: string) {
   return Boolean(await database.query.user.findFirst({ where: { id }, columns: { id: true } }));
 }
 
-// Search users
 users.get("/search", async (c) => {
   const query = c.req.query("query");
   const { page, limit } = getPagination(c);
@@ -58,7 +57,6 @@ users.get("/search", async (c) => {
   return c.json(result);
 });
 
-// Query users
 users.get("/", async (c) => {
   const auth = getAuth(c);
   const query = c.req.query("query");
@@ -76,7 +74,6 @@ users.get("/", async (c) => {
   return c.json(users.map(toUser));
 });
 
-// Get user
 users.get("/:id", async (c) => {
   const auth = getAuth(c);
 
@@ -96,7 +93,6 @@ users.get("/:id", async (c) => {
   return c.json(toUser(user));
 });
 
-// Update user
 users.put("/:id", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   const auth = getAuth(c);
   if (!auth.userId) {
@@ -141,7 +137,6 @@ users.put("/:id", createLimitMiddleware("SEARCH_LIMIT"), async (c) => {
   return c.json(toUser(user));
 });
 
-// Get user's organizations
 users.get("/:id/organizations", async (c) => {
   const auth = getAuth(c);
 
@@ -165,7 +160,6 @@ users.get("/:id/organizations", async (c) => {
   return c.json(organizations);
 });
 
-// Get user's services
 users.get("/:id/services", async (c) => {
   const auth = getAuth(c);
 
@@ -192,7 +186,6 @@ users.get("/:id/services", async (c) => {
   return c.json(services);
 });
 
-// Get user's orders
 users.get("/:id/orders", async (c) => {
   const id = getOwnUserId(c, c.req.param("id"), "orders");
 
@@ -220,7 +213,6 @@ users.get("/:id/orders", async (c) => {
   return c.json(orders);
 });
 
-// Get user's order statistics
 users.get("/:id/orders/statistics", async (c) => {
   const id = getOwnUserId(c, c.req.param("id"), "orders");
 
@@ -239,7 +231,6 @@ users.get("/:id/orders/statistics", async (c) => {
   });
 });
 
-// Get user's community posts
 users.get("/:id/posts", async (c) => {
   const auth = getAuth(c);
 
@@ -264,7 +255,6 @@ users.get("/:id/posts", async (c) => {
   return c.json(posts);
 });
 
-// Get user's proposals
 users.get("/:id/proposals", async (c) => {
   const id = resolveUserId(c, c.req.param("id"));
 
@@ -294,7 +284,6 @@ users.get("/:id/proposals", async (c) => {
   return c.json(proposals);
 });
 
-// Get user's invoices
 users.get("/:id/invoices", async (c) => {
   const id = getOwnUserId(c, c.req.param("id"), "invoices");
 
@@ -327,7 +316,6 @@ users.get("/:id/invoices", async (c) => {
   return c.json(invoices);
 });
 
-// Get user's invoice statistics
 users.get("/:id/invoices/statistics", async (c) => {
   const id = getOwnUserId(c, c.req.param("id"), "invoices");
 
@@ -353,7 +341,6 @@ users.get("/:id/invoices/statistics", async (c) => {
   });
 });
 
-// Get user followings
 users.get("/:id/followers", async (c) => {
   const id = resolveUserId(c, c.req.param("id"));
 
@@ -375,7 +362,6 @@ users.get("/:id/followers", async (c) => {
   return c.json(relations.map((follow) => follow.user));
 });
 
-// Get user followers
 users.get("/:id/followings", async (c) => {
   const id = resolveUserId(c, c.req.param("id"));
 
@@ -397,7 +383,6 @@ users.get("/:id/followings", async (c) => {
   return c.json(relations.map((follow) => follow.follow));
 });
 
-// Follow user
 users.post("/:id/follow", async (c) => {
   const auth = getAuth(c);
 
@@ -441,7 +426,6 @@ users.post("/:id/follow", async (c) => {
   });
 });
 
-// Unfollow user
 users.post("/:id/unfollow", async (c) => {
   const auth = getAuth(c);
 

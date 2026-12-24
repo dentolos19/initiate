@@ -35,7 +35,6 @@ async function getMemberOrganization(c: Context) {
   throw new HttpError(403, "Organization membership required.");
 }
 
-// Get core financial metrics
 dashboard.get("/metrics", async (c) => {
   const organization = await getMemberOrganization(c);
 
@@ -64,7 +63,6 @@ dashboard.get("/metrics", async (c) => {
   }
 });
 
-// Get revenue chart data
 dashboard.get("/charts/revenue", async (c) => {
   const organization = await getMemberOrganization(c);
 
@@ -95,7 +93,6 @@ dashboard.get("/charts/revenue", async (c) => {
   }
 });
 
-// Get signups in the last 7 days
 dashboard.get("/charts/signups", async (c) => {
   const user = await getUser(c);
 
@@ -144,7 +141,6 @@ dashboard.get("/charts/signups", async (c) => {
   }
 });
 
-// Get top-selling services
 dashboard.get("/services/top", async (c) => {
   const organization = await getMemberOrganization(c);
 
@@ -185,7 +181,6 @@ dashboard.get("/services/top", async (c) => {
   }
 });
 
-// Get recent transactions
 dashboard.get("/transactions/recent", async (c) => {
   const organization = await getMemberOrganization(c);
 
@@ -242,7 +237,6 @@ dashboard.get("/transactions/recent", async (c) => {
   }
 });
 
-// Get insights written by a model
 dashboard.get("/insights", createLimitMiddleware("AI_LIMIT"), async (c) => {
   const organization = await getMemberOrganization(c);
 

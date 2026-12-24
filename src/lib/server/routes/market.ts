@@ -15,7 +15,6 @@ const market = new Hono();
 
 const MAX_COMPARED = 5;
 
-// Curate services
 market.get("/curate", createLimitMiddleware("AI_LIMIT"), async (c) => {
   const auth = getAuth(c);
   const query = c.req.query("query")?.trim().slice(0, 200);
@@ -64,7 +63,6 @@ market.get("/curate", createLimitMiddleware("AI_LIMIT"), async (c) => {
   });
 });
 
-// Compare services
 market.get("/compare", createLimitMiddleware("AI_LIMIT"), async (c) => {
   const ids = c.req.query("ids");
 
@@ -191,7 +189,6 @@ market.get("/compare", createLimitMiddleware("AI_LIMIT"), async (c) => {
   });
 });
 
-// Get services by tag
 market.get("/tag/:tag", async (c) => {
   const { userId } = getAuth(c);
   const tag = c.req.param("tag");

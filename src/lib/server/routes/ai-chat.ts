@@ -93,7 +93,7 @@ async function createCommunityPost(c: Context, data: z.infer<typeof postSchema>)
       deadline: postData.deadline ? new Date(postData.deadline) : null,
       userId,
     });
-    return { success: true, message: "Post created successfully!", redirectUrl: `/community/${post.id}`, post };
+    return { success: true, message: "Post created.", redirectUrl: `/community/${post.id}`, post };
   } catch (error) {
     logError("post_creation_failed", error, { userId });
     return { success: false, message: "Failed to create post. Please try again." };
@@ -447,7 +447,6 @@ aiChat.post("/chat", createLimitMiddleware("AI_LIMIT"), async (c) => {
   return createUIMessageStreamResponse({ stream: toUIMessageStream({ stream: result.stream }) });
 });
 
-// generate problem statement summary from chat conversation
 aiChat.post("/chat/generate-summary", createLimitMiddleware("AI_LIMIT"), async (c) => {
   const auth = getAuth(c);
   if (!auth.userId) return c.json({ message: "Please login." }, 401);
@@ -482,7 +481,6 @@ aiChat.post("/chat/generate-summary", createLimitMiddleware("AI_LIMIT"), async (
   return c.json(result.object);
 });
 
-// Generate follow-up suggestions
 aiChat.post("/chat/suggest", createLimitMiddleware("AI_LIMIT"), async (c) => {
   const messages = await readMessages(c);
 
