@@ -22,7 +22,7 @@ import {
 } from "#/components/ui/table";
 import useBackend from "#/hooks/use-backend";
 import { useRequest } from "#/hooks/use-request";
-import { Service } from "#/lib/client/schema";
+import type { Service } from "#/lib/client/schema";
 import serviceStatus from "#/lib/options/service-status";
 import serviceTypes from "#/lib/options/service-types";
 import { getLabel } from "#/lib/utils";

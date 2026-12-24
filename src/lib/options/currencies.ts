@@ -1,4 +1,4 @@
-import { Currency } from "#/lib/client/schema";
+import type { Currency } from "#/lib/client/schema";
 
 const currencies = [
   {

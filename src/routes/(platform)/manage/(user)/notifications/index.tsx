@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import useBackend from "#/hooks/use-backend";
 import { useRequest } from "#/hooks/use-request";
 import { useStateUrl } from "#/hooks/use-state-url";
-import { Notification } from "#/lib/client/notifications";
+import type { Notification } from "#/lib/client/notifications";
 import { formatDateTime } from "#/lib/utils";
 import NotificationDialog from "#/routes/(platform)/manage/(user)/notifications/-components/notification-dialog";
 

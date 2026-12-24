@@ -29,7 +29,7 @@ import { Textarea } from "#/components/ui/textarea";
 import useBackend from "#/hooks/use-backend";
 import { useImageUpload } from "#/hooks/use-image-upload";
 import { authClient } from "#/lib/auth/auth";
-import { User } from "#/lib/client/schema";
+import type { User } from "#/lib/client/schema";
 import countries from "#/lib/options/countries";
 import PasswordForm from "#/routes/(platform)/manage/(user)/-components/password-form";
 

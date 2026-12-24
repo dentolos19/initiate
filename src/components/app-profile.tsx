@@ -29,7 +29,7 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
 import useBackend from "#/hooks/use-backend";
-import { Organization } from "#/lib/client/schema";
+import type { Organization } from "#/lib/client/schema";
 
 export default function AppProfile() {
   const { resolvedTheme, setTheme } = useTheme();

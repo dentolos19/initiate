@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#
 import { useImageUpload } from "#/hooks/use-image-upload";
 import domains from "#/lib/options/domains";
 import serviceStatus from "#/lib/options/service-status";
-import { FormController } from "#/routes/(platform)/manage/organization/services/$id/-form";
+import type { FormController } from "#/routes/(platform)/manage/organization/services/$id/-form";
 
 export default function OverviewTab({ form, isNew }: { form: FormController; isNew: boolean }) {
   const { upload, uploading } = useImageUpload<"banner" | "image">();

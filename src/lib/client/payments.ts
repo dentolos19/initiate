@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { OrderInvoice, orderInvoiceSchema } from "#/lib/client/orders";
+import { type OrderInvoice, orderInvoiceSchema } from "#/lib/client/orders";
 import type { BackendRequests } from "#/lib/client/request";
 
 const resultSchema = z.object({

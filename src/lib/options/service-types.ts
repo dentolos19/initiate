@@ -1,4 +1,4 @@
-import { ServiceType } from "#/lib/client/schema";
+import type { ServiceType } from "#/lib/client/schema";
 
 const serviceTypes = [
   {

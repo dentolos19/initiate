@@ -8,7 +8,7 @@ import { Button } from "#/components/ui/button";
 import { Skeleton } from "#/components/ui/skeleton";
 import { Textarea } from "#/components/ui/textarea";
 import useBackend from "#/hooks/use-backend";
-import { CommunityComment, CommunityPost } from "#/lib/client/community";
+import type { CommunityComment, CommunityPost } from "#/lib/client/community";
 import { formatCount } from "#/lib/utils";
 import Section from "#/routes/(platform)/-components/section";
 import CommentItems from "#/routes/(platform)/community/$id/-components/comment-items";

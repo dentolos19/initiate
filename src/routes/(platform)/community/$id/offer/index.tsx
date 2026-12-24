@@ -24,7 +24,7 @@ import useBackend from "#/hooks/use-backend";
 import useSearchParams from "#/hooks/use-search-params";
 import { requireSession } from "#/lib/auth/guard";
 import type { CommunityPost } from "#/lib/client/community";
-import { Organization } from "#/lib/client/schema";
+import type { Organization } from "#/lib/client/schema";
 import { notifyLoading } from "#/lib/utils";
 
 const schema = z.object({

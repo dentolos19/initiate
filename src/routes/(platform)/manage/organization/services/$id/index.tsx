@@ -13,10 +13,10 @@ import { Form } from "#/components/ui/form";
 import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import useBackend from "#/hooks/use-backend";
-import { Service } from "#/lib/client/schema";
+import type { Service } from "#/lib/client/schema";
 import OverviewTab from "#/routes/(platform)/manage/organization/services/$id/-components/overview-tab";
 import PlansTab from "#/routes/(platform)/manage/organization/services/$id/-components/plans-tab";
-import { formSchema, FormValues } from "#/routes/(platform)/manage/organization/services/$id/-form";
+import { formSchema, type FormValues } from "#/routes/(platform)/manage/organization/services/$id/-form";
 
 export const Route = createFileRoute("/(platform)/manage/organization/services/$id/")({ component: Page });
 

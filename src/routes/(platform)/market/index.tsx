@@ -7,7 +7,7 @@ import { Button } from "#/components/ui/button";
 import Empty from "#/components/ui/empty";
 import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import useBackend from "#/hooks/use-backend";
-import { Service } from "#/lib/client/schema";
+import type { Service } from "#/lib/client/schema";
 import domains from "#/lib/options/domains";
 import Section from "#/routes/(platform)/-components/section";
 import ServiceGrid, { ServiceGridSkeleton } from "#/routes/(platform)/-components/service-grid";

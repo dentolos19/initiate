@@ -1,5 +1,5 @@
 import { Maximize2Icon } from "lucide-react";
-import { ComponentProps } from "react";
+import type { ComponentProps } from "react";
 
 import AdvisorChat from "#/components/advisor-chat";
 import { useAdvisor } from "#/components/providers/advisor";

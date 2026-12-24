@@ -4,7 +4,7 @@ import { Button } from "#/components/ui/button";
 import Empty from "#/components/ui/empty";
 import { PageContent, PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import { useRequest } from "#/hooks/use-request";
-import { Service } from "#/lib/client/schema";
+import type { Service } from "#/lib/client/schema";
 import ServiceGrid, { ServiceGridSkeleton } from "#/routes/(platform)/-components/service-grid";
 
 /** A full list behind one of the market's sections. */

@@ -6,7 +6,7 @@ import { Button } from "#/components/ui/button";
 import Empty from "#/components/ui/empty";
 import { Skeleton } from "#/components/ui/skeleton";
 import useBackend from "#/hooks/use-backend";
-import { Service } from "#/lib/client/schema";
+import type { Service } from "#/lib/client/schema";
 import ServiceStack from "#/routes/(platform)/-components/service-stack";
 
 export default function LikesTab() {

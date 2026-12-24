@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import ImageWrapper from "#/components/ui/image-wrapper";
-import { User } from "#/lib/client/schema";
+import type { User } from "#/lib/client/schema";
 import { formatCount } from "#/lib/utils";
 
 export default function UserCard(props: { data: User }) {

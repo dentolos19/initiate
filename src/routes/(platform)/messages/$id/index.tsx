@@ -14,8 +14,8 @@ import Empty from "#/components/ui/empty";
 import { Skeleton } from "#/components/ui/skeleton";
 import useBackend from "#/hooks/use-backend";
 import useSearchParams from "#/hooks/use-search-params";
-import { Attachment, Message, MessageRoom, messageSchema } from "#/lib/client/messages";
-import { RealtimeKitRoom } from "#/lib/client/realtimekit";
+import { type Attachment, type Message, type MessageRoom, messageSchema } from "#/lib/client/messages";
+import type { RealtimeKitRoom } from "#/lib/client/realtimekit";
 import { useMessagesContext } from "#/routes/(platform)/messages/-components/messages-context";
 import { formatDay, getPersonName, getRoomPeer } from "#/routes/(platform)/messages/-components/rooms";
 

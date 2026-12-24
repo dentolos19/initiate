@@ -10,7 +10,7 @@ import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { RichViewer } from "#/components/ui/rich-viewer";
 import useBackend from "#/hooks/use-backend";
-import { CommunityPost } from "#/lib/client/community";
+import type { CommunityPost } from "#/lib/client/community";
 import { cn, formatAmount, formatCount } from "#/lib/utils";
 import { sharePost } from "#/routes/(platform)/community/-components/share-post";
 

@@ -23,8 +23,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import useBackend from "#/hooks/use-backend";
 import { useRequest } from "#/hooks/use-request";
 import { useStateUrl } from "#/hooks/use-state-url";
-import { Order } from "#/lib/client/orders";
-import { OrderStatus } from "#/lib/client/schema";
+import type { Order } from "#/lib/client/orders";
+import type { OrderStatus } from "#/lib/client/schema";
 import { formatDate, getFullName, getOrderTitle } from "#/lib/utils";
 import useOrderConversation from "#/routes/(platform)/manage/-components/use-order-conversation";
 

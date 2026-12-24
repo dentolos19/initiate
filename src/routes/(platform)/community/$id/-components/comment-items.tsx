@@ -7,8 +7,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
 import { Textarea } from "#/components/ui/textarea";
 import useBackend from "#/hooks/use-backend";
-import { CommunityComment } from "#/lib/client/community";
-import { User } from "#/lib/client/schema";
+import type { CommunityComment } from "#/lib/client/community";
+import type { User } from "#/lib/client/schema";
 import { cn } from "#/lib/utils";
 
 type CommentActions = {

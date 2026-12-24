@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 
 import ImageWrapper from "#/components/ui/image-wrapper";
 import VerifiedBadge from "#/components/verified-badge";
-import { Service } from "#/lib/client/schema";
+import type { Service } from "#/lib/client/schema";
 import { formatCount, formatPrice } from "#/lib/utils";
 
 export default function ServiceStack(props: { data: Service }) {

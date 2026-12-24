@@ -1,12 +1,12 @@
-import { Order, orderSchema, orderStatisticsSchema } from "#/lib/client/orders";
+import { type Order, orderSchema, orderStatisticsSchema } from "#/lib/client/orders";
 import { type BackendRequests, toQuery } from "#/lib/client/request";
 import {
-  OrderStatus,
-  Organization,
-  OrganizationReview,
+  type OrderStatus,
+  type Organization,
+  type OrganizationReview,
   organizationReviewSchema,
   organizationSchema,
-  Service,
+  type Service,
   serviceSchema,
 } from "#/lib/client/schema";
 

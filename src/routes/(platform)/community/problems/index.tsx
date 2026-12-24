@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
 import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import useBackend from "#/hooks/use-backend";
-import { CommunityPost } from "#/lib/client/community";
+import type { CommunityPost } from "#/lib/client/community";
 import PostList from "#/routes/(platform)/community/-components/post-list";
 
 export const Route = createFileRoute("/(platform)/community/problems/")({ component: Page });

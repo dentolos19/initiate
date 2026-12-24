@@ -12,8 +12,8 @@ import { Skeleton } from "#/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table";
 import useBackend from "#/hooks/use-backend";
 import useSearchParams from "#/hooks/use-search-params";
-import { Comparison } from "#/lib/client/market";
-import { Service } from "#/lib/client/schema";
+import type { Comparison } from "#/lib/client/market";
+import type { Service } from "#/lib/client/schema";
 
 const limit = 5;
 const storageKey = "comparisonIds";

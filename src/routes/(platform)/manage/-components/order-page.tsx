@@ -14,7 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import useBackend from "#/hooks/use-backend";
 import { useRequest } from "#/hooks/use-request";
 import { useStateUrl } from "#/hooks/use-state-url";
-import { Order } from "#/lib/client/orders";
+import type { Order } from "#/lib/client/orders";
 import { formatDate, getOrderTitle } from "#/lib/utils";
 import OrderOverview from "#/routes/(platform)/manage/-components/order-overview";
 

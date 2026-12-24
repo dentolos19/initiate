@@ -1,5 +1,5 @@
 import { ChevronDownIcon } from "lucide-react";
-import { ComponentProps, useEffect, useState } from "react";
+import { type ComponentProps, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import AdvisorChat from "#/components/advisor-chat";

@@ -2,7 +2,7 @@ import type { UIMessage as Message } from "ai";
 import z from "zod";
 
 import type { BackendRequests } from "#/lib/client/request";
-import { ResourceGrant } from "#/lib/client/schema";
+import type { ResourceGrant } from "#/lib/client/schema";
 
 export default function createAiClient(requests: BackendRequests) {
   return {

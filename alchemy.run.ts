@@ -165,7 +165,7 @@ export const App = Cloudflare.Website.Vite(
         TURNSTILE_SITE_KEY: captcha.siteKey,
 
         // Counts sign-in, sign-up, and password reset attempts per client IP. See decision 0006.
-        AUTH_LIMITER: Cloudflare.RateLimit("AUTH_LIMITER", { namespaceId: 1100, simple: { limit: 10, period: 60 } }),
+        AUTH_LIMIT: Cloudflare.RateLimit("AUTH_LIMIT", { namespaceId: 1100, simple: { limit: 10, period: 60 } }),
         // These cap what one signed-in user, or one guest IP, can spend: AI answers, searches (each embeds the query),
         // and uploads to the bucket.
         AI_LIMIT: Cloudflare.RateLimit("AI_LIMIT", { namespaceId: 1101, simple: { limit: 20, period: 60 } }),

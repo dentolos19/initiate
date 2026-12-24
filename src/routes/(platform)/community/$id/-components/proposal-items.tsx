@@ -19,7 +19,7 @@ import { Skeleton } from "#/components/ui/skeleton";
 import StatusBadge from "#/components/ui/status-badge";
 import useBackend from "#/hooks/use-backend";
 import { useRequest } from "#/hooks/use-request";
-import { CommunityProposal } from "#/lib/client/community";
+import type { CommunityProposal } from "#/lib/client/community";
 import { formatAmount, formatCount, formatDate, notifyLoading } from "#/lib/utils";
 
 export default function ProposalItems({ isProblemOwner, problemId }: { isProblemOwner: boolean; problemId: string }) {

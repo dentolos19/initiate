@@ -7,7 +7,7 @@ import Empty from "#/components/ui/empty";
 import { Skeleton } from "#/components/ui/skeleton";
 import useBackend from "#/hooks/use-backend";
 import { useRequest } from "#/hooks/use-request";
-import { Service, ServicePlan } from "#/lib/client/schema";
+import type { Service, ServicePlan } from "#/lib/client/schema";
 import { formatPrice } from "#/lib/utils";
 import PlanDialog from "#/routes/(platform)/manage/organization/services/$id/-components/plan-dialog";
 

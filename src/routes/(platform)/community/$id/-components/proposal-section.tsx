@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 
 import { useSession } from "#/components/providers/session";
 import { Button } from "#/components/ui/button";
-import { CommunityPost } from "#/lib/client/community";
+import type { CommunityPost } from "#/lib/client/community";
 import Section from "#/routes/(platform)/-components/section";
 import ProposalItems from "#/routes/(platform)/community/$id/-components/proposal-items";
 

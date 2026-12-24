@@ -4,7 +4,7 @@ import { toast } from "sonner";
 
 import { Button } from "#/components/ui/button";
 import useBackend from "#/hooks/use-backend";
-import { Attachment } from "#/lib/client/messages";
+import type { Attachment } from "#/lib/client/messages";
 
 const maxFileSize = 50 * 1024 * 1024;
 

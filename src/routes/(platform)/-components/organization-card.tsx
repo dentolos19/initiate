@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 
 import ImageWrapper from "#/components/ui/image-wrapper";
 import VerifiedBadge from "#/components/verified-badge";
-import { Organization } from "#/lib/client/schema";
+import type { Organization } from "#/lib/client/schema";
 import industries from "#/lib/options/industries";
 import { formatCount, getLabel } from "#/lib/utils";
 

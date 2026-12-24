@@ -5,7 +5,7 @@ import { createAuth } from "#/lib/auth/auth.server";
 import { limitAuthRequest } from "#/lib/rate-limit.server";
 
 async function handle(request: Request) {
-  return (await limitAuthRequest(request, env.AUTH_LIMITER)) ?? createAuth(env.DATABASE).handler(request);
+  return (await limitAuthRequest(request, env.AUTH_LIMIT)) ?? createAuth(env.DATABASE).handler(request);
 }
 
 export const Route = createFileRoute("/api/auth/$")({

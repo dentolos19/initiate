@@ -19,7 +19,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "#/components/ui/input";
 import { Textarea } from "#/components/ui/textarea";
 import useBackend from "#/hooks/use-backend";
-import { Service, ServicePlan } from "#/lib/client/schema";
+import type { Service, ServicePlan } from "#/lib/client/schema";
 import { toMinorUnits } from "#/lib/utils";
 import PlanPricing from "#/routes/(platform)/manage/organization/services/$id/-components/plan-pricing";
 

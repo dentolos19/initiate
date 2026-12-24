@@ -11,7 +11,7 @@ import { Button } from "#/components/ui/button";
 import Empty from "#/components/ui/empty";
 import { Skeleton } from "#/components/ui/skeleton";
 import { useRequest } from "#/hooks/use-request";
-import { OrganizationReview, ServiceReview } from "#/lib/client/schema";
+import type { OrganizationReview, ServiceReview } from "#/lib/client/schema";
 import { formatCount, formatDate, notifyLoading } from "#/lib/utils";
 import ReviewDialog, { type ReviewValues } from "#/routes/(platform)/-components/review-dialog";
 import Section from "#/routes/(platform)/-components/section";

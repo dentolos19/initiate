@@ -18,7 +18,7 @@ import {
 } from "#/components/ui/table";
 import useBackend from "#/hooks/use-backend";
 import { useRequest } from "#/hooks/use-request";
-import { Order, OrderInvoice } from "#/lib/client/orders";
+import type { Order, OrderInvoice } from "#/lib/client/orders";
 import { formatAmount } from "#/lib/utils";
 import InvoiceDialog from "#/routes/(platform)/manage/organization/orders/$id/-components/invoice-dialog";
 

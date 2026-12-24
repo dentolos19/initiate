@@ -52,7 +52,7 @@ import {
 import useBackend from "#/hooks/use-backend";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { requireSession } from "#/lib/auth/guard";
-import { Organization } from "#/lib/client/schema";
+import type { Organization } from "#/lib/client/schema";
 
 const userLinks = [
   {

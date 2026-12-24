@@ -33,8 +33,8 @@ Initiate is an AI-assisted marketplace where small and medium-sized enterprises 
 
 ### Prerequisites
 
-- [Bun](https://bun.sh) 1.4 or newer
-- [Node.js](https://nodejs.org) 22.18 or newer
+- [Bun](https://bun.sh) 1.5 or newer
+- [Node.js](https://nodejs.org) 22.23 or newer
 - [Just](https://just.systems)
 - A Cloudflare account ID and API token in the shell, since local semantic search uses a Vectorize index in Cloudflare
 

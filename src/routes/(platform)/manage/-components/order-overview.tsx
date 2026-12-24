@@ -4,7 +4,7 @@ import { MessageCircleIcon } from "lucide-react";
 import { Button } from "#/components/ui/button";
 import { Detail, Details } from "#/components/ui/details";
 import { RichViewer } from "#/components/ui/rich-viewer";
-import { Order } from "#/lib/client/orders";
+import type { Order } from "#/lib/client/orders";
 import { formatDate, formatDateTime, formatPrice, getFullName } from "#/lib/utils";
 import OrderNextStep from "#/routes/(platform)/manage/-components/order-next-step";
 import useOrderConversation from "#/routes/(platform)/manage/-components/use-order-conversation";

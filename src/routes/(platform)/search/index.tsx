@@ -11,7 +11,7 @@ import { PageContent, PageDescription, PageHeader, PageHeading, PageShell, PageT
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import useBackend from "#/hooks/use-backend";
 import useSearchParams from "#/hooks/use-search-params";
-import { Organization, Service, User } from "#/lib/client/schema";
+import type { Organization, Service, User } from "#/lib/client/schema";
 import OrganizationCard from "#/routes/(platform)/-components/organization-card";
 import ServiceGrid, { ServiceGridSkeleton } from "#/routes/(platform)/-components/service-grid";
 import UserCard from "#/routes/(platform)/-components/user-card";

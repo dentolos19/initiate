@@ -1,4 +1,4 @@
-import { ServiceStatus } from "#/lib/client/schema";
+import type { ServiceStatus } from "#/lib/client/schema";
 
 const serviceStatus = [
   {

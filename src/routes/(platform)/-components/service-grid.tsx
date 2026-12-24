@@ -1,5 +1,5 @@
 import { Skeleton } from "#/components/ui/skeleton";
-import { Service } from "#/lib/client/schema";
+import type { Service } from "#/lib/client/schema";
 import { cn } from "#/lib/utils";
 import ServiceCard from "#/routes/(platform)/-components/service-card";
 

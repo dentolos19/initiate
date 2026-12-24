@@ -9,7 +9,7 @@ import { Button } from "#/components/ui/button";
 import Empty from "#/components/ui/empty";
 import { RichViewer } from "#/components/ui/rich-viewer";
 import useBackend from "#/hooks/use-backend";
-import { Organization, Service, ServicePlan } from "#/lib/client/schema";
+import type { Organization, Service, ServicePlan } from "#/lib/client/schema";
 import domains from "#/lib/options/domains";
 import { cn, formatCount, formatPrice, formatPriceModel, getLabel } from "#/lib/utils";
 import ProfileHeader from "#/routes/(platform)/-components/profile-header";

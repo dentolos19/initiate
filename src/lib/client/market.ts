@@ -1,7 +1,7 @@
 import z from "zod";
 
 import { type BackendRequests, toQuery } from "#/lib/client/request";
-import { Service, serviceSchema } from "#/lib/client/schema";
+import { type Service, serviceSchema } from "#/lib/client/schema";
 
 const comparisonSchema = z.object({
   summary: z.string(),

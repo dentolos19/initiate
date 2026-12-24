@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from "#/components/ui/dialog";
 import { RichViewer } from "#/components/ui/rich-viewer";
-import { Notification } from "#/lib/client/notifications";
+import type { Notification } from "#/lib/client/notifications";
 import { formatDateTime } from "#/lib/utils";
 
 /** Names the page a notification is about. Anything outside the app gets no link. */

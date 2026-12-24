@@ -8,7 +8,7 @@ import Empty from "#/components/ui/empty";
 import { Skeleton } from "#/components/ui/skeleton";
 import useBackend from "#/hooks/use-backend";
 import type { MessageRoom } from "#/lib/client/messages";
-import { RealtimeKitCallHistory } from "#/lib/client/realtimekit";
+import type { RealtimeKitCallHistory } from "#/lib/client/realtimekit";
 import { cn } from "#/lib/utils";
 import { formatShortDate, getPersonName } from "#/routes/(platform)/messages/-components/rooms";
 

@@ -8,7 +8,7 @@ import { Button } from "#/components/ui/button";
 import { PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import useBackend from "#/hooks/use-backend";
 import { useStateUrl } from "#/hooks/use-state-url";
-import { CommunityPost } from "#/lib/client/community";
+import type { CommunityPost } from "#/lib/client/community";
 import ProfileCard from "#/routes/(platform)/community/(posts)/-components/profile-card";
 import TopicsCard from "#/routes/(platform)/community/(posts)/-components/topics-card";
 import PostList from "#/routes/(platform)/community/-components/post-list";

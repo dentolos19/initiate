@@ -8,7 +8,7 @@ import { Button } from "#/components/ui/button";
 import Empty from "#/components/ui/empty";
 import { Skeleton } from "#/components/ui/skeleton";
 import useBackend from "#/hooks/use-backend";
-import { MessageRoom } from "#/lib/client/messages";
+import type { MessageRoom } from "#/lib/client/messages";
 import { formatShortDate, getRoomPeer } from "#/routes/(platform)/messages/-components/rooms";
 
 function getPreview(message: NonNullable<MessageRoom["messages"]>[number] | undefined, isMine: boolean) {

@@ -1,16 +1,27 @@
 import { z } from "zod";
 
-import { CommunityPost, communityPostSchema, CommunityProposal, communityProposalSchema } from "#/lib/client/community";
-import { Order, OrderInvoice, orderInvoiceSchema, orderSchema, orderStatisticsSchema } from "#/lib/client/orders";
+import {
+  type CommunityPost,
+  communityPostSchema,
+  type CommunityProposal,
+  communityProposalSchema,
+} from "#/lib/client/community";
+import {
+  type Order,
+  type OrderInvoice,
+  orderInvoiceSchema,
+  orderSchema,
+  orderStatisticsSchema,
+} from "#/lib/client/orders";
 import { type BackendRequests, toQuery } from "#/lib/client/request";
 import {
-  OrderStatus,
-  Organization,
+  type OrderStatus,
+  type Organization,
   organizationSchema,
-  Service,
+  type Service,
   serviceSchema,
   sumSchema,
-  User,
+  type User,
   userSchema,
 } from "#/lib/client/schema";
 

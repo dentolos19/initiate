@@ -8,7 +8,7 @@ import Empty from "#/components/ui/empty";
 import { PageContent, PageDescription, PageHeader, PageHeading, PageShell, PageTitle } from "#/components/ui/page";
 import useBackend from "#/hooks/use-backend";
 import useSearchParams from "#/hooks/use-search-params";
-import { Service } from "#/lib/client/schema";
+import type { Service } from "#/lib/client/schema";
 import domains from "#/lib/options/domains";
 import { getLabel } from "#/lib/utils";
 import ServiceGrid, { ServiceGridSkeleton } from "#/routes/(platform)/-components/service-grid";

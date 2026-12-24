@@ -19,7 +19,7 @@ import {
 } from "#/components/ui/table";
 import useBackend from "#/hooks/use-backend";
 import { useRequest } from "#/hooks/use-request";
-import { Order, OrderMilestone } from "#/lib/client/orders";
+import type { Order, OrderMilestone } from "#/lib/client/orders";
 import milestoneStatus from "#/lib/options/milestone-status";
 import { formatDate } from "#/lib/utils";
 import MilestoneDialog from "#/routes/(platform)/manage/organization/orders/$id/-components/milestone-dialog";

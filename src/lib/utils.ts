@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 
-import { Price } from "#/lib/client/schema";
+import type { Price } from "#/lib/client/schema";
 import type { Sum } from "#/lib/money";
 
 export { cn } from "cn";

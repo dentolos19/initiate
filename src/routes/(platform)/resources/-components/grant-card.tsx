@@ -14,7 +14,7 @@ import {
   DialogTitle,
 } from "#/components/ui/dialog";
 import useBackend from "#/hooks/use-backend";
-import { ResourceGrant } from "#/lib/client/schema";
+import type { ResourceGrant } from "#/lib/client/schema";
 import { formatDate, formatFunding, toWebUrl } from "#/lib/utils";
 
 const day = 24 * 60 * 60 * 1000;

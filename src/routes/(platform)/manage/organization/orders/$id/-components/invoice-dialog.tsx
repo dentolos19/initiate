@@ -18,7 +18,7 @@ import { Input } from "#/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { Textarea } from "#/components/ui/textarea";
 import useBackend from "#/hooks/use-backend";
-import { OrderInvoice, OrderMilestone } from "#/lib/client/orders";
+import type { OrderInvoice, OrderMilestone } from "#/lib/client/orders";
 import { currencySchema } from "#/lib/client/schema";
 import currencies from "#/lib/options/currencies";
 import { toMinorUnits } from "#/lib/utils";

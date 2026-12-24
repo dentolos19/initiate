@@ -12,7 +12,7 @@ import {
   TableRow,
   TableSkeleton,
 } from "#/components/ui/table";
-import { OrderInvoice } from "#/lib/client/orders";
+import type { OrderInvoice } from "#/lib/client/orders";
 import { formatAmount, formatDate, getOrderTitle } from "#/lib/utils";
 
 /** Invoices a buyer received. Set `showOrder` where they come from more than one order. */

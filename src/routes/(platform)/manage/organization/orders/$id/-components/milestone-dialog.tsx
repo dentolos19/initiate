@@ -20,7 +20,7 @@ import { Input } from "#/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover";
 import { Textarea } from "#/components/ui/textarea";
 import useBackend from "#/hooks/use-backend";
-import { OrderMilestone } from "#/lib/client/orders";
+import type { OrderMilestone } from "#/lib/client/orders";
 import { cn, formatDate } from "#/lib/utils";
 
 const schema = z.object({

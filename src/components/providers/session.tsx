@@ -1,9 +1,9 @@
 import { useNavigate } from "@tanstack/react-router";
-import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 
 import useBackend from "#/hooks/use-backend";
 import { authClient } from "#/lib/auth/auth";
-import { Organization, User } from "#/lib/client/schema";
+import type { Organization, User } from "#/lib/client/schema";
 
 const SessionContext = createContext<{
   loading: boolean;

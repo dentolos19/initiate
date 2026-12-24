@@ -1,4 +1,4 @@
-import { ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import AdvisorProvider from "#/components/providers/advisor";
 import { PromptProvider } from "#/components/providers/prompt";

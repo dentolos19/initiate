@@ -23,7 +23,7 @@ import { Textarea } from "#/components/ui/textarea";
 import useBackend from "#/hooks/use-backend";
 import useSearchParams from "#/hooks/use-search-params";
 import { requireSession } from "#/lib/auth/guard";
-import { Service, ServicePlan } from "#/lib/client/schema";
+import type { Service, ServicePlan } from "#/lib/client/schema";
 import { formatPrice, formatPriceModel } from "#/lib/utils";
 
 const schema = z.object({

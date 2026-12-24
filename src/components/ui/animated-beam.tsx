@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { RefObject, useEffect, useId, useState } from "react";
+import { type RefObject, useEffect, useId, useState } from "react";
 
 /** Draws a line between two elements, with light that runs along it. */
 export function AnimatedBeam({
