@@ -48,6 +48,7 @@ Application secrets live in the `initiate` Infisical project, `prod` for product
 - Deploying with `--adopt` would take over any live Worker that shares the App's name, so the App keeps a name no other Worker uses. The stack no longer adopts by default; see [0006](0006-protect-production-and-harden-auth.md).
 - Rolling back means redeploying `3cf8eb4` with the `cf` CLI and a `.env.production` rebuilt from Infisical `prod`, which recreates the `initiate` Worker, and moving the domains, consumer, and workflow back to it. Writes made after the cutover stay in D1, R2, and Vectorize.
 - The GitHub `Production` environment's secrets and variables became unused at the cutover and were removed.
+- On December 25, 2026, the production Worker was renamed in place from `initiate-app` to `initiate`, because the app's main resources share its plain name. Cloudflare kept the Worker's ID, domains, and data. Mentions of `initiate-app` in earlier text use the old name.
 
 ### References
 

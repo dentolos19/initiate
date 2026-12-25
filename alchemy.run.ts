@@ -20,10 +20,9 @@ const domain = { name: "initiate.dennise.me", aliases: ["initiate.global"] };
 const title = "Initiate";
 
 /**
- * Derives every resource name from `workerName`: the app Worker is `initiate-app`, the index `initiate-search`, and
- * the database and bucket `initiate`. Production keeps the data resources deployed before Alchemy, so adopting them
- * keeps their data, and every other stage appends its own name, so `initiate-app` becomes `initiate-app-staging`.
- * Names only allow lowercase letters, digits, and hyphens, so `dev_dennise` becomes `dev-dennise`.
+ * Derives every resource name from `workerName`: the app Worker, database, and bucket are `initiate`, and the index
+ * `initiate-search`. Every other stage appends its own name, so `initiate` becomes `initiate-staging`. Names only allow
+ * lowercase letters, digits, and hyphens, so `dev_dennise` becomes `dev-dennise`.
  */
 const names = Effect.gen(function* () {
   const { stage } = yield* Stack;
@@ -125,9 +124,9 @@ export const App = Cloudflare.Website.Vite(
     // The name on emails and OpenRouter requests, marked outside production so they are told apart.
     const displayName = production ? title : `${title} (${development ? "Development" : "Preview"})`;
     return {
-      // A new Worker that replaced the `initiate` Worker deployed before Alchemy. Keep this name unused by any other
-      // live Worker, since deploying with `--adopt` would take it over. See decision 0002.
-      name: name("app"),
+      // Keep this name unused by any other live Worker, since deploying with `--adopt` would take it over. See
+      // decision 0002.
+      name: name(),
       main: "./src/server.ts",
       compatibility: { date: "2026-10-01", flags: ["nodejs_compat"] },
       // Production is served only on its custom domains; other stages use their workers.dev URL.
