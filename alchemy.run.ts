@@ -79,7 +79,9 @@ export const SearchIndex = Effect.gen(function* () {
 export const Captcha = Effect.gen(function* () {
   const { stage } = yield* Stack;
   if (stage !== productionStage) return { ...turnstileTestKeys, secretKey: Redacted.make(turnstileTestKeys.secretKey) };
+  const name = yield* names;
   const widget = yield* Cloudflare.Turnstile.Widget("Auth", {
+    name: name("turnstile"),
     domains: [domain.name, ...domain.aliases],
     mode: "managed",
   });
