@@ -17,7 +17,7 @@ import type { Service } from "#/lib/client/schema";
 import { pageHead } from "#/lib/seo";
 
 const limit = 5;
-const storageKey = "comparisonIds";
+const storageKey = "initiate.comparisonIds";
 
 export const Route = createFileRoute("/(platform)/services/compare/")({
   component: Page,

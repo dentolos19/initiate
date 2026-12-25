@@ -15,7 +15,8 @@ interface ThemeProviderProps {
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 const themeEvent = "theme-change";
-const storageKey = "theme";
+/** The script in `__root.tsx` reads the same key before the page shows. */
+const storageKey = "initiate.theme";
 
 const isTheme = (value: string | null): value is Theme => value === "dark" || value === "light" || value === "system";
 

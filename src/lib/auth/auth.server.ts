@@ -20,6 +20,8 @@ export function createAuth(connection: D1Database) {
       schema,
     }),
     advanced: {
+      cookiePrefix: "initiate",
+      cookies: { session_token: { name: "initiate.sessionToken" } },
       ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
     },
     emailAndPassword: {

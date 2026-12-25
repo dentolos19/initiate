@@ -9,7 +9,7 @@ import styles from "../styles.css?url";
 
 const themeScript = `(() => {
   try {
-    const storedTheme = window.localStorage.getItem("theme");
+    const storedTheme = window.localStorage.getItem("initiate.theme");
     const theme = ["dark", "light", "system"].includes(storedTheme) ? storedTheme : "system";
     const resolvedTheme = theme === "system"
       ? window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
