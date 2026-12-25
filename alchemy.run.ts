@@ -81,7 +81,7 @@ export const Captcha = Effect.gen(function* () {
   if (stage !== productionStage) return { ...turnstileTestKeys, secretKey: Redacted.make(turnstileTestKeys.secretKey) };
   const name = yield* names;
   const widget = yield* Cloudflare.Turnstile.Widget("Auth", {
-    name: name("turnstile"),
+    name: name(),
     domains: [domain.name, ...domain.aliases],
     mode: "managed",
   });
