@@ -17,7 +17,7 @@ Infisical's `prod` and `dev` environments held 13 keys each (see [0005](0005-rea
 | `OPENROUTER_REFERER` | `https://initiate.dennise.me`                         | `Cloudflare.Worker.URL`                                                 |
 | `OPENROUTER_TITLE`   | `Initiate`                                            | `Initiate (Development)` under `alchemy dev`, else `Initiate (Preview)` |
 | `EMAIL_FROM_NAME`    | `Initiate`                                            | `Initiate (Development)` under `alchemy dev`, else `Initiate (Preview)` |
-| `EMAIL_FROM_ADDRESS` | `apps@dennise.me`                                     | `apps@dennise.me`                                                       |
+| `EMAIL_FROM_ADDRESS` | `app@dennise.me`                                      | `app@dennise.me`                                                        |
 
 `Cloudflare.Worker.URL` resolves to the stage's `workers.dev` URL when deployed and to the local server under `alchemy dev`. The production auth URL lists both custom domains, which [`environment.ts`](../../src/lib/server/environment.ts) splits into the base URL and the trusted origins.
 

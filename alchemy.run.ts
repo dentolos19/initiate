@@ -154,7 +154,7 @@ export const App = Cloudflare.Website.Vite(
         CLOUDFLARE_APP_TOKEN: development ? optional("CLOUDFLARE_APP_TOKEN") : secret("CLOUDFLARE_APP_TOKEN"),
         CLOUDFLARE_ACCOUNT_ID: calls.accountId,
         REALTIMEKIT_APP_ID: calls.appId,
-        EMAIL_FROM_ADDRESS: "apps@dennise.me",
+        EMAIL_FROM_ADDRESS: "app@dennise.me",
         EMAIL_FROM_NAME: displayName,
         OPENROUTER_API_KEY: secret("OPENROUTER_API_KEY"),
         OPENROUTER_EMBEDDING_DIMENSIONS: secret("OPENROUTER_EMBEDDING_DIMENSIONS"),
