@@ -4,6 +4,16 @@
 
 `src/routeTree.gen.ts` is written by the running server. `bun x tsr generate` writes it without one.
 
+## Secrets
+
+Connect Alchemy to Infisical once.
+
+```sh
+bunx alchemy profile edit --add Infisical
+```
+
+Without Infisical access, copy [`.env.template`](../../.env.template) to `.env` and fill in your own keys, or ask the owner for them.
+
 ## Cloudflare Services
 
 - Vectorize has no local version, so the first `just start` creates an index for you in Cloudflare, such as `initiate-search-dev-dennise`. It needs `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the shell. Delete the index in the dashboard when you no longer need it.

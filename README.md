@@ -1,72 +1,49 @@
-<img alt="Initiate" src="banner.png">
+<img alt="Initiate" src="docs/banner.png">
+
+[![Website: initiate.dennise.me](https://img.shields.io/badge/Website-initiate.dennise.me-3b7dd8?style=flat-square)](https://initiate.dennise.me)
 
 ---
 
-Initiate is an AI-assisted marketplace where small and medium-sized enterprises find, compare, buy, and manage AI and digital services from solution providers. Buyers start from a business need, narrow the options with semantic search and an AI advisor, then carry the match through messaging, ordering, and delivery in one place.
+Initiate is a marketplace where small and medium-sized businesses find, compare, and buy AI and digital services. Buyers describe what they need, and an AI advisor helps them narrow it down.
+
+> [!NOTE]
+> This is a concept project and is not for use in real situations.
+
+<img alt="The Initiate marketplace" src="docs/demo.png">
 
 ## Features
 
-- **Marketplace**: Search services by keyword or meaning, get recommendations, and compare up to five services.
-- **AI Advisor**: Chat with an assistant that summarizes options and sharpens problem statements.
-- **Service Catalog**: Publish organization profiles and API, MCP, SaaS, or custom services with plans and pricing.
-- **Orders**: Track orders through milestones, invoices, payments, and refunds.
-- **Messaging and Calls**: Message, share attachments, and hold voice or video calls in personal and organization rooms.
-- **Community**: Post problems, follow topics, comment, and send or accept proposals.
-- **Resources**: Browse grants and documentation, with AI analysis of grant fit for an organization.
-- **Provider Analytics**: Review revenue, order activity, top services, and AI insights.
-- **Notifications**: Receive in-app and email notifications for orders and platform activity.
+- **Marketplace**: Search by keyword or meaning, and compare up to five services.
+- **AI Advisor**: Describe a problem and get options that fit.
+- **Orders**: Track milestones, invoices, payments, and refunds.
+- **Messaging**: Chat, share files, and hold voice or video calls.
+- **Community**: Post problems and receive proposals.
+- **Providers**: Publish services with plans and pricing, and review their performance.
 
-## Tech Stack
+## Development
 
-- [TanStack Start](https://tanstack.com/start/latest) with [React](https://react.dev) for routing, server rendering, and the user interface.
-- [Hono](https://hono.dev) for the API routes.
-- [Cloudflare Workers](https://developers.cloudflare.com/workers) for hosting, with D1, R2, Vectorize, Queues, Durable Objects, Workflows, Email, and RealtimeKit.
-- [Alchemy](https://alchemy.run) for declaring and deploying the Cloudflare resources.
-- [Infisical](https://infisical.com) for application secrets.
-- [Drizzle ORM](https://orm.drizzle.team) for the D1 schema, queries, and migrations.
-- [Better Auth](https://www.better-auth.com) for authentication.
-- [AI SDK](https://ai-sdk.dev) with [OpenRouter](https://openrouter.ai) for the advisor, summaries, and embeddings.
-- [shadcn/ui](https://ui.shadcn.com) on [Radix UI](https://www.radix-ui.com) and [Tailwind CSS](https://tailwindcss.com) for components and styling.
-- [Bun](https://bun.sh) for dependencies, linting, formatting, type checking, and tests.
-
-## Getting Started
-
-### Prerequisites
+You need:
 
 - [Bun](https://bun.sh) 1.5 or newer
 - [Node.js](https://nodejs.org) 22.23 or newer
 - [Just](https://just.systems)
-- A Cloudflare account ID and API token in the shell, since local semantic search uses a Vectorize index in Cloudflare
+- A Cloudflare account ID and API token, for semantic search
 
-### Setup
+```sh
+just setup
+just start
+```
 
-1. Install dependencies.
+Then open http://localhost:3000.
 
-   ```sh
-   just setup
-   ```
-
-2. Connect Alchemy to Infisical once. Without Infisical access, use your own or ask the owner for the secrets and put them into `.env`, following `.env.template`.
-
-   ```sh
-   bunx alchemy profile edit --add Infisical
-   ```
-
-3. Start the app, which applies the local database migrations, and open http://localhost:3000.
-
-   ```sh
-   just start
-   ```
+Secrets come from Infisical or a `.env` file. Set them up first by following [Local Development](docs/guides/development.md).
 
 ## Documentation
 
-- [Agent Instructions](AGENTS.md)
-- [Product Specifications](PRODUCT.md)
-- [Design System](DESIGN.md)
-- [Documentation Guidelines](docs/README.md)
 - [Local Development](docs/guides/development.md)
 - [Deployment](docs/guides/deployment.md)
 - [Security Checks](docs/guides/security-checks.md)
+- [Agent Instructions](AGENTS.md)
 
 ## License
 
